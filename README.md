@@ -12,3 +12,7 @@ Listening opens the microphone once per visit and turns speech into text on the 
 Reina's model is private. `models/reina.vrm.enc` is her VRoid model encrypted with AES-256-GCM (12-byte IV, then ciphertext). The app decrypts it in the browser with a key that is opened once on the phone through a private link (`#k=...`) and kept in that browser only. Without the key the app shows the drawn portrait. The viewer is `avatar.js` (three-vrm 3.6.1 + three.js 0.187.0 from jsDelivr).
 
 Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`, `blush` and `gum` are used if the model has them.
+
+## Updating
+
+Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
