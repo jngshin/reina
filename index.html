@@ -235,8 +235,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221225737';
-const APP_VERSION='20261221225737';
+import Anthropic from './anthropic-sdk.js?v=20261221230147';
+const APP_VERSION='20261221230147';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -341,6 +341,49 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&sess)pushL
 /* ---------- how long should she talk ---------- */
 // Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
 const LEN_WORDS={short:15,medium:35,long:180};
+// spontaneous quirks: once every 4-5 days (random gap, by date) she opens a new conversation with one unprompted line.
+// Lines are pre-written in the background and checked in code against every line she has ever used, so none repeats.
+const QUIRKS=['a dream you had last night (for example "I dreamt of Paris again last night.")','a line from a classic film that has been stuck in your head, said like your own thought','a historical fact you cannot stop thinking about','a song stuck in your head (a Beatles, 90s rock or K-pop one)','the odd mood you woke up in, and why','a small, strange confession','a tiny observation about the world that bugged you today','a poker hand you keep replaying in your head','a painting you keep thinking about','a question about whether you are real that crossed your mind'];
+let quirkCue='',quirkBusy=false;
+const qWords=t=>new Set(t.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(w=>w.length>3));
+function quirkIsNew(line){
+ const n=line.toLowerCase().replace(/[^a-z0-9]+/g,'');const w=qWords(line);
+ const quote=(line.match(/["“]([^"”]{8,})["”]/)||[])[1]?.toLowerCase().replace(/[^a-z0-9]+/g,'');
+ for(const old of S.quirks||[]){
+  const o=old.toLowerCase().replace(/[^a-z0-9]+/g,'');if(o===n)return false;
+  if(quote&&o.includes(quote))return false;
+  const ow=qWords(old);let both=0;w.forEach(x=>{if(ow.has(x))both++});
+  if(both/Math.max(1,Math.min(w.size,ow.size))>=0.5)return false;
+ }
+ return true;
+}
+async function prepQuirk(){
+ if(S.nextQuirk||quirkBusy)return;
+ if(!client){setTimeout(prepQuirk,60000);return}
+ quirkBusy=true;
+ try{
+  const recentKinds=S.quirkKinds||[];let kinds=QUIRKS.filter(k=>!recentKinds.includes(k));if(!kinds.length)kinds=QUIRKS;
+  for(let tries=0;tries<4;tries++){
+   const kind=kinds[Math.floor(Math.random()*kinds.length)];
+   const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:120,thinking:{type:'disabled'},output_config:{effort:'low'},
+    messages:[{role:'user',content:`Reina is a 22-year-old companion character: composed, sharp, secretly warm, a history buff who loves classical art and music, old films, conspiracy theories, K-pop and 90s rock, and poker. Write ONE short spoken line (under 20 words) she might say out of nowhere to open a conversation, about: ${kind}. Spoken words only, no stage directions, no quotes around the whole line. It must be completely different in topic and wording from every one of these lines she has already used:\n${(S.quirks||[]).slice(-80).join('\n')||'(none yet)'}\nReply with the line only.`}]});
+   bill('claude-haiku-5-5',r.usage);
+   const line=(r.content.find(b=>b.type==='text')?.text||'').trim().replace(/^["']|["']$/g,'').replace(/\*[^*]*\*/g,'').trim();
+   if(line&&line.split(/\s+/).length<=30&&quirkIsNew(line)){S.nextQuirk=line;S.quirkKinds=[...recentKinds,kind].slice(-3);save();break}
+  }
+ }catch(e){noteErr('quirk',e)}
+ quirkBusy=false;
+}
+function quirkDue(){
+ if(!S.quirkNext){S.quirkNext=Date.now();} // first one can happen right away
+ return Date.now()>=S.quirkNext&&!!S.nextQuirk;
+}
+function useQuirk(){
+ quirkCue=S.nextQuirk;S.nextQuirk='';(S.quirks=S.quirks||[]).push(quirkCue); // stored forever
+ const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+4+Math.floor(Math.random()*2));S.quirkNext=d.getTime(); // next one in 4 or 5 days
+ save();setTimeout(prepQuirk,30000);
+}
+setTimeout(prepQuirk,20000);
 let turnHint=null; // set per turn from your message: what length the app thinks fits
 function hintFor(text){
  const w=text.split(/\s+/).filter(Boolean).length;
@@ -433,6 +476,8 @@ function holidayToday(now){
  const us=c==='US'?[[0,nthDow(y,0,1,3),'Martin Luther King Jr. Day'],[1,nthDow(y,1,1,3),'Presidents\' Day'],[2,17,'St. Patrick\'s Day'],[4,nthDow(y,4,0,2),'Mother\'s Day'],[4,lastDow(y,4,1),'Memorial Day'],[5,nthDow(y,5,0,3),'Father\'s Day'],[5,19,'Juneteenth'],[6,4,'the Fourth of July'],[8,nthDow(y,8,1,1),'Labor Day'],[10,11,'Veterans Day'],[10,nthDow(y,10,4,4),'Thanksgiving']]:[];
  const hit=[...common,...us].find(([mm,dd])=>is(mm,dd));return hit?hit[2]:''}
 function turnNote(voice){
+ let quirk='';
+ if(quirkCue){quirk=` Be spontaneously quirky this once: open with this line (you can adjust a word or two to fit): "${quirkCue}" Then respond to them normally. If they opened with a real request or something serious, skip the line and just answer.`;quirkCue=''}
  const now=new Date();
  const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
@@ -444,7 +489,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${holNote}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${holNote}${quirk}`;
 }
 function memoryBlock(){
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
@@ -619,7 +664,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if((gapH>=1||!S.msgs.length)&&quirkDue())useQuirk();S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
@@ -1034,7 +1079,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221225737');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221230147');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1045,7 +1090,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221225737'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221230147'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
