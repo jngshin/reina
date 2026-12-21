@@ -294,8 +294,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221055745';
-const APP_VERSION='20261221055745';
+import Anthropic from './anthropic-sdk.js?v=20261221055926';
+const APP_VERSION='20261221055926';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -349,6 +349,13 @@ function render(){
  const lastR=[...S.msgs].reverse().find(m=>m.role==='assistant');
  if(lastR)setMood(parse(lastR.content).mood||'neutral');
 }
+let lastErr='none';
+function diag(){const d=document.getElementById('diag');if(!d)return;
+ const mic=micStream?(micStream.active?'on':'ended'):'not started';
+ d.textContent='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nlast error: '+lastErr}
+function noteErr(where,e){lastErr=where+': '+(e&&(e.name||'')+' '+(e.message||e.status||''))+' @'+new Date().toLocaleTimeString();diag()}
+setInterval(()=>{try{diag()}catch(e){}},1000);
+addEventListener('error',e=>noteErr('page',e.error||{message:e.message}));addEventListener('unhandledrejection',e=>noteErr('page',e.reason));
 function sys(t){const d=document.createElement('div');d.className='m sys';d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight}
 function setStatus(t){status.textContent=t}
 
@@ -445,7 +452,7 @@ function elSay(t,onStart){
  });
 }
 function elFail(e,t,onStart){
- elOff=true;
+ noteErr('voice',e);elOff=true;
  const why=e.status===401?'ElevenLabs rejected the key':/quota|credit|limit/i.test(e.detail||'')||e.status===429?'ElevenLabs is out of credits or busy':'ElevenLabs voice failed ('+(e.status||e.message)+')';
  sys(why+'. Her replies show as text until it works again. Check Settings › Voice key.');
  onStart?.(t);elFinishOne();
@@ -699,7 +706,7 @@ function startLive(){
  loadEars();
  live=true;micPaused=false;inSpeech=false;loud=0;setPhase('listening');
  openMic().then(()=>{if(!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
-  live=false;setPhase('idle');document.body.dataset.phase='off';
+  noteErr('mic',e);live=false;setPhase('idle');document.body.dataset.phase='off';
   sys(e&&e.name==='NotAllowedError'?micHelp():'The microphone didn’t start ('+(e&&(e.name||e.message))+'). Tap Talk again.');
  });
 }
@@ -771,7 +778,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  info(mk?'loading':'locked (open your unlock link once)');
  if(!mk)sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221055745');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221055926');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -781,7 +788,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221055745'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221055926'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vl.hidden=true;console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -809,5 +816,6 @@ $('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});
 render();spkUI();setPhase('idle');document.body.dataset.phase='off';
 if(!client)openSetup();else loadEars();
 </script>
+<div id="diag" style="position:fixed;left:6px;bottom:2px;font:10px/1.3 ui-monospace,monospace;color:#8a8a99;opacity:.85;pointer-events:none;z-index:50;max-width:96vw;white-space:pre-wrap"></div>
 </body>
 </html>
