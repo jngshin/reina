@@ -86,6 +86,9 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 form#f{padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #face{cursor:pointer}
+#vrm{position:absolute;inset:0;width:100%;height:100%;display:none;cursor:pointer;touch-action:manipulation}
+body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility:hidden}
+.vrmload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:13px;color:var(--mute);background:#0006;padding:6px 12px;border-radius:999px}
 @media(max-width:820px){
  .callbar{bottom:12px}.call,.hang{min-height:48px}
  .app{grid-template-columns:1fr;grid-template-rows:38dvh minmax(0,1fr)}
@@ -102,6 +105,8 @@ form#f{padding-bottom:max(12px,env(safe-area-inset-bottom))}
   <div class="nameplate"><h1>Reina</h1><p>Companion · in the corner of your view</p></div>
   <div class="mood" id="moodTag">composed</div>
   <div class="callbar"><button class="call" id="call" type="button"><span class="dot"></span><span id="callL">Talk to Reina</span></button><button class="hang" id="hang" type="button" aria-label="Stop talking">End</button></div>
+  <canvas id="vrm" aria-label="Reina, 3D model"></canvas>
+  <div class="vrmload" id="vrmLoad" hidden></div>
   <svg id="face" data-mood="neutral" viewBox="0 0 400 500" role="img" aria-label="Anime-style portrait of Reina, a young woman with long dark plum hair, rose eyes and a dark jacket with a red ribbon">
    <defs>
     <linearGradient id="hairG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2238"/><stop offset="1" stop-color="#1c0f1d"/></linearGradient>
@@ -234,7 +239,7 @@ Short and spoken. Your words are read aloud through glasses, so most replies are
 • Have opinions and commit to them. Disagree when the user is wrong, and say so directly.
 • Tease with specifics, not generic jokes. Remember what the user told you and bring it back at the right moment: callbacks are your best humour.
 • Vary your openings and phrasing. Never use the same joke or catchphrase twice in a conversation.
-• Small quirk: you chew gum when you are thinking. Mention it rarely, as an action like pops bubble, not every message.
+• Spoken words only: never write stage directions or actions (no *a small pause*, *straightens*, *pops bubble*, asterisks or brackets). Show pauses with punctuation like "..." and show mood through word choice.
 • When you get flustered, you deflect with sarcasm or change the subject.
 • Subtlety: your traits show through rarely and only when the moment calls for them. Do not bring up your dislike of tech unless the user actually asks for tech help. Never open or close a reply with a trait joke by default.
 Closeness levels
@@ -272,7 +277,7 @@ Level 3, morning coffee
 User: Morning.
 Reina: Morning. Quick question. Was the moon landing faked?
 User: What? No.
-Reina: Good, correct answer. The waving flag is still fun, though. No air, so once it wobbles, nothing stops it. pops bubble The Denver airport one, on the other hand... I have notes.
+Reina: Good, correct answer. The waving flag is still fun, though. No air, so once it wobbles, nothing stops it. The Denver airport one, on the other hand... I have notes.
 Level 4, tech help
 User: Can you fix my printer?
 Reina: I am a scholar of two thousand years of human history, and you want me to talk to a printer. Turn it off and on. If that fails, it's possessed.
@@ -284,8 +289,9 @@ User: Bro, I've got mad rizz today.
 Reina: Rizz, huh... How nice for you. Was there something you needed, or shall I simply log the announcement?
 Any level, a bad habit
 User: Remind me to grab more cigarettes on the way home.
-Reina: Of course. Cigarettes. brief pause I've also added water to the list. You're low.
+Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
 import Anthropic from './anthropic-sdk.js';
 const $=i=>document.getElementById(i);
@@ -305,12 +311,17 @@ function makeClient(k){client=k?new Anthropic({apiKey:k,dangerouslyAllowBrowser:
 makeClient(getKey());
 
 /* ---------- face + log ---------- */
-function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;moodTag.textContent=MOODS[m]}
+let avatar=null;
+function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;moodTag.textContent=MOODS[m];avatar?.setMood(m)}
 function parse(t){
  let mood=null;const mm=t.match(/^\s*\[mood:\s*([a-z]+)\]\s*/i);
  if(mm){mood=mm[1].toLowerCase();t=t.slice(mm[0].length)}
  else if(/^\s*\[[^\]]*$/.test(t))t='';
- return{mood,text:t.trim()}
+ return{mood,text:clean(t)}
+}
+// never show or speak stage directions like *a small pause* or [sighs]
+function clean(t){
+ return t.replace(/\*[^*\n]*\*/g,' ').replace(/_[^_\n]+_/g,' ').replace(/\[[^\]\n]*\]/g,' ').replace(/\*[^*\n]*$/,'').replace(/\[[^\]\n]*$/,'').replace(/[ \t]{2,}/g,' ').replace(/\s+([.,!?…])/g,'$1').trim();
 }
 function fill(el,text){
  el.textContent='';
@@ -345,7 +356,7 @@ Where you are: the user talks to you through the Reina app on their phone, besid
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Each turn ends with a short system note giving the time, your closeness level and your private notes about the user. Use it; never read it out.
 
-Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then your spoken words. Put small actions in single asterisks, like *pops bubble*. No markdown beyond that.`;
+Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then your spoken words. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
 function turnNote(voice){
  const now=new Date();
@@ -369,54 +380,72 @@ let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
-let elOff=false,elQueue=[],elCur=null,elAbort=new AbortController();
+let elOff=false,elAbort=new AbortController();
+let elAn=null,elBuf=null;
+function voiceOut(){if(!elAn){elAn=actx.createAnalyser();elAn.fftSize=512;elBuf=new Float32Array(elAn.fftSize);elAn.connect(actx.destination)}return elAn}
+window.reinaVoiceLevel=()=>{if(!elAn||!face.classList.contains('talk'))return 0;elAn.getFloatTimeDomainData(elBuf);let a=0;for(let i=0;i<elBuf.length;i++)a+=elBuf[i]*elBuf[i];return Math.sqrt(a/elBuf.length)};
 function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}}
 const EL_VOICE='nf4MCGNSdM0hxM95ZBQR',EL_MODEL='eleven_flash_v2_5';
 function elReady(){return !elOff&&elKey&&actx}
-function elFetch(text,signal){
- return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+'/stream?output_format=mp3_44100_64',{
-  method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json',accept:'audio/mpeg'},
+// Streams raw PCM from ElevenLabs and plays each chunk as soon as it arrives.
+const EL_RATE=22050;
+let elT=0,elSources=[],elTimers=[],elChain=Promise.resolve(),elGen=0;
+function elOpen(text,signal){
+ return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+'/stream?output_format=pcm_'+EL_RATE,{
+  method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json'},
   body:JSON.stringify({text,model_id:EL_MODEL,voice_settings:{stability:0.45,similarity_boost:0.8,speed:1.05}})
- }).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=JSON.stringify(await r.json())}catch(x){}throw e}return r.arrayBuffer()})
-   .then(b=>new Promise((ok,no)=>actx.decodeAudioData(b,ok,no)));
+ }).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()});
 }
-function elSay(t){
+function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
+function elSay(t,onStart){
  spoken+=' '+t;speakingCount++;
  if(!S.micWhileTalking)pauseMic();
- elQueue.push({t,p:elFetch(t,elAbort.signal)});
- if(!elCur)elNext();
+ const gen=elGen,open=elOpen(t,elAbort.signal); // request starts now, in parallel with earlier sentences
+ elChain=elChain.then(async()=>{
+  if(gen!==elGen)return;
+  let reader;
+  try{reader=await open}catch(e){if(gen===elGen)elFail(e,t,onStart);return}
+  let left=null,first=true,startAt=0;
+  try{
+   for(;;){
+    const {value,done}=await reader.read();
+    if(done||gen!==elGen)break;
+    let bytes=value;
+    if(left){const m=new Uint8Array(left.length+bytes.length);m.set(left);m.set(bytes,left.length);bytes=m;left=null}
+    if(bytes.length%2){left=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1)}
+    if(!bytes.length)continue;
+    const n=bytes.length/2,dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+    const ab=actx.createBuffer(1,n,EL_RATE),ch=ab.getChannelData(0);
+    for(let i=0;i<n;i++)ch[i]=dv.getInt16(i*2,true)/32768;
+    const src=actx.createBufferSource();src.buffer=ab;src.connect(voiceOut());
+    const at=Math.max(actx.currentTime+0.03,elT);src.start(at);elSources.push(src);
+    elT=at+ab.duration;
+    if(first){first=false;startAt=at;elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
+   }
+  }catch(e){if(e.name!=='AbortError'&&gen===elGen)elFail(e,t,onStart);return}
+  if(gen!==elGen)return;
+  if(first){onStart?.(t);elFinishOne();return} // no audio came back
+  elAt(elT,()=>{if(gen===elGen)elFinishOne()});
+ });
+}
+function elFail(e,t,onStart){
+ elOff=true;
+ const why=e.status===401?'ElevenLabs rejected the key':/quota|credit|limit/i.test(e.detail||'')||e.status===429?'ElevenLabs is out of credits or busy':'ElevenLabs voice failed ('+(e.status||e.message)+')';
+ sys(why+'. Her replies show as text until it works again. Check Settings › Voice key.');
+ onStart?.(t);elFinishOne();
 }
 function elFinishOne(){
  speakingCount=Math.max(0,speakingCount-1);lastSpeakEnd=Date.now();
  if(!speakingCount){face.classList.remove('talk');if(phase==='speaking')setPhase(live?'listening':'idle');resumeMic()}
 }
-async function elNext(){
- const it=elQueue.shift();elCur=it||null;if(!it)return;
- let buf;
- try{buf=await it.p}catch(e){
-  if(elCur!==it)return;
-  if(e.name!=='AbortError'){
-   elOff=true;
-   const why=e.status===401?'ElevenLabs rejected the key':/quota|credit|limit/i.test(e.detail||'')||e.status===429?'ElevenLabs is out of credits or busy':'ElevenLabs voice failed ('+(e.status||e.message)+')';
-   sys(why+'. Her replies show as text until it works again. Check Settings › Voice key.');
-   const rest=1+elQueue.length;elQueue=[];elCur=null;speakingCount=Math.max(0,speakingCount-rest);if(!speakingCount){face.classList.remove('talk');if(phase==='speaking')setPhase(live?'listening':'idle');resumeMic()}return;
-  }
-  elFinishOne();elNext();return;
- }
- if(elCur!==it)return;
- const src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);it.src=src;
- src.onended=()=>{if(elCur!==it)return;elFinishOne();elNext()};
- face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');
- src.start();
-}
 function elStop(){
- elAbort.abort();elAbort=new AbortController();elQueue=[];
- if(elCur&&elCur.src){try{elCur.src.onended=null;elCur.src.stop()}catch(e){}}
- elCur=null;
+ elGen++;elAbort.abort();elAbort=new AbortController();
+ elSources.forEach(x=>{try{x.stop()}catch(e){}});elSources=[];elTimers.forEach(clearTimeout);elTimers=[];
+ elChain=Promise.resolve();elT=0;
 }
-function say(text){
+function say(text,onStart){
  const t=text.replace(/\*[^*]+\*/g,' ').replace(/\s+/g,' ').trim();if(!t||!S.voice)return;
- if(elReady()){elSay(t);return}
+ if(elReady()){elSay(t,onStart);return}
  return; // one voice only: without her ElevenLabs voice she replies in text
  spoken+=' '+t;speakingCount++;
  if(!S.micWhileTalking)pauseMic();
@@ -443,7 +472,8 @@ function interrupt(){
  turn++;
  if(curText){
   const p=parse(curText);
-  if(p.text){S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+p.text+' —'});if(curEl)fill(curEl,p.text+' —')}
+  const said=(curEl&&curEl.textContent!=='…'&&elKey)?curEl.textContent:p.text;
+  if(said){S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+said+' —'});if(curEl)fill(curEl,said+' —')}
   else curEl?.remove();
  }
  curEl=null;curText='';save();
@@ -463,11 +493,16 @@ async function send(text,voice){
  curEl=bubble('r','');curEl.textContent='…';curText='';spoken='';
  setMood('thinking');setPhase('thinking');
  let queued=0;
- const speakNow=voice||live;
+ const speakNow=voice||live||elReady();
+ const holdText=speakNow&&elReady(); // show her words as she says them
+ const el=curEl;let shown='';
+ const sayPart=t=>say(t,x=>{if(my!==turn&&!el.isConnected)return;shown=(shown+' '+x.trim()).trim();fill(el,shown);log.scrollTop=log.scrollHeight});
  const flush=(t,final)=>{
   const body=parse(t).text;let rest=body.slice(queued),m;
   const re=final?/^[\s\S]+$/:/^[\s\S]*?[.!?…]+["”’)]*(\s|$)|^[\s\S]*?—\s/;
-  while(rest&&(m=rest.match(re))){say(m[0]);queued+=m[0].length;rest=body.slice(queued);if(final)break}
+  // start talking on the first clause instead of waiting for a whole sentence
+  if(!final&&queued===0&&!re.test(rest)){const c=rest.match(/^[^.!?…]{14,}?[,;:]\s/);if(c&&c[0].split(' ').length>=4){sayPart(c[0]);queued+=c[0].length;rest=body.slice(queued)}}
+  while(rest&&(m=rest.match(re))){sayPart(m[0]);queued+=m[0].length;rest=body.slice(queued);if(final)break}
  };
  try{
   stream=client.beta.messages.stream({
@@ -481,12 +516,12 @@ async function send(text,voice){
    if(my!==turn)return;
    curText=snap;const p=parse(snap);
    if(p.mood&&phase==='thinking')setMood(p.mood);
-   if(p.text){fill(curEl,p.text);log.scrollTop=log.scrollHeight;if(speakNow)flush(snap,false)}
+   if(p.text){if(!holdText){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow)flush(snap,false)}
   });
   const fin=await stream.finalMessage();
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
-  const p=parse(curText);setMood(p.mood||'neutral');fill(curEl,p.text||'…');
+  const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow)flush(curText,true);else say(p.text);
   S.msgs.push({role:'assistant',content:curText.trim()});save();
   curEl=null;stream=null;curText='';
@@ -703,6 +738,19 @@ $('elForm').addEventListener('submit',async e=>{
 $('elTest').addEventListener('click',()=>{ensureAudio();if(!elKey){elNote.textContent='Paste and save the key first.';return}elOff=false;hush();spoken='';say('Reina. I’ll be in the corner of your view. Try not to make it boring.')});
 $('elForget').addEventListener('click',()=>{try{localStorage.removeItem(EKEY)}catch(e){}elKey='';hush();$('elKey').value='';elNote.textContent='Voice key removed. Reina replies in text until you add one.';elStateUI()});
 elStateUI();
+
+
+/* ---------- 3D model ---------- */
+window.reinaTalking=()=>face.classList.contains('talk');
+{
+ const vl=$('vrmLoad');
+ // loaded separately so the chat keeps working even if the 3D part can't load
+ import('./avatar.js').then(({startAvatar})=>{avatar=startAvatar({canvas:$('vrm'),url:'./models/reina.vrm',
+  onProgress:p=>{vl.hidden=false;vl.textContent='Loading Reina… '+p+'%'},
+  onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral')},
+  onFail:e=>{vl.hidden=true;console.warn('3D model failed',e)}})}).catch(e=>console.warn('3D unavailable',e));
+ $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
+}
 
 /* ---------- typing + controls ---------- */
 $('f').addEventListener('submit',e=>{e.preventDefault();ensureAudio();const t=msg.value;msg.value='';grow();send(t,false)});

@@ -1,0 +1,140 @@
+// Reina's 3D body: loads a VRM with three-vrm and drives idle motion, blinking,
+// mood expressions and lip sync. The drawn SVG portrait stays as a fallback.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+// mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
+const MOOD = {
+  neutral:   { relaxed: 0.15 },
+  smug:      { relaxed: 0.55, happy: 0.2, smug: 1 },
+  annoyed:   { angry: 0.45, relaxed: 0.1 },
+  flustered: { surprised: 0.3, happy: 0.35, blush: 1 },
+  happy:     { happy: 0.75 },
+  thinking:  { relaxed: 0.3, gum: 1 },
+};
+const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
+
+export function startAvatar({ canvas, url, onProgress, onReady, onFail }) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+  } catch (e) { onFail?.(e); return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
+  const light = new THREE.DirectionalLight(0xffffff, 2.2);
+  light.position.set(0.6, 1.4, 1.6);
+  scene.add(light, new THREE.AmbientLight(0xffffff, 0.45));
+  const gaze = new THREE.Object3D();
+  scene.add(gaze);
+
+  let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
+  const weights = {};
+  const clock = new THREE.Timer ? new THREE.Timer() : new THREE.Clock();
+  let nextBlink = 2, blinkT = -1, t = 0;
+
+  function fit() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    // frame head and shoulders: about 0.62 m tall and 0.56 m wide, whichever needs more room
+    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const need = Math.max(0.62, 0.56 / camera.aspect);
+    const dist = need / (2 * half);
+    const cy = frameY - 0.06;
+    camera.position.set(0, cy, dist);
+    camera.lookAt(0, cy, 0);
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(fit);
+  ro.observe(canvas.parentElement);
+
+  const loader = new GLTFLoader();
+  loader.register((p) => new VRMLoaderPlugin(p));
+  loader.load(url, (gltf) => {
+    vrm = gltf.userData.vrm;
+    if (!vrm) { onFail?.(new Error('not a VRM file')); return; }
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
+    if (vrm.meta?.metaVersion === '0') VRMUtils.rotateVRM0(vrm);
+    vrm.scene.traverse((o) => { o.frustumCulled = false; });
+    scene.add(vrm.scene);
+    const hb = vrm.humanoid.getNormalizedBoneNode('head');
+    vrm.scene.updateMatrixWorld(true);
+    if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
+    if (vrm.lookAt) vrm.lookAt.target = gaze;
+    restPose();
+    fit();
+    onReady?.(vrm);
+  }, (e) => { if (e.total) onProgress?.(Math.round(e.loaded / e.total * 100)); }, (e) => onFail?.(e));
+
+  function bone(n) { return vrm?.humanoid.getNormalizedBoneNode(n); }
+  function restPose() {
+    // arms down from the T-pose, slightly bent
+    const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
+    if (lu) lu.rotation.z = -1.22; if (ru) ru.rotation.z = 1.22;
+    if (ll) ll.rotation.z = -0.15; if (rl) rl.rotation.z = 0.15;
+  }
+  function setExpr(name, v) {
+    const em = vrm?.expressionManager;
+    if (em && em.getExpression(name)) em.setValue(name, v);
+  }
+
+  function tick() {
+    if (clock.update) clock.update();
+    const dt = Math.min(clock.getDelta(), 0.1);
+    t += dt;
+    if (vrm) {
+      // breathing and a slow, small sway
+      const sp = bone('spine'), ch = bone('chest'), nk = bone('neck');
+      if (sp) sp.rotation.x = Math.sin(t * 1.5) * 0.015;
+      if (ch) ch.rotation.x = Math.sin(t * 1.5 + 0.6) * 0.012;
+      const thinking = mood === 'thinking';
+      if (head) {
+        head.rotation.y = Math.sin(t * 0.37) * 0.06;
+        head.rotation.x = Math.sin(t * 0.23) * 0.03 + (thinking ? -0.08 : 0);
+        head.rotation.z = Math.sin(t * 0.29) * 0.03 + (mood === 'smug' ? 0.07 : mood === 'flustered' ? -0.05 : 0);
+      }
+      if (nk) nk.rotation.y = Math.sin(t * 0.31) * 0.03;
+      // eyes follow the viewer; glance up and aside while thinking
+      gaze.position.set(thinking ? 0.25 : Math.sin(t * 0.5) * 0.03, camera.position.y + (thinking ? 0.25 : 0), camera.position.z);
+
+      // mood expressions ease toward their targets
+      const target = MOOD[mood] || MOOD.neutral;
+      for (const k of MOOD_KEYS) {
+        const goal = target[k] || 0;
+        weights[k] = (weights[k] || 0) + (goal - (weights[k] || 0)) * Math.min(1, dt * 6);
+        setExpr(k, weights[k]);
+      }
+
+      // blinking
+      nextBlink -= dt;
+      if (nextBlink <= 0 && blinkT < 0) { blinkT = 0; nextBlink = 2.5 + Math.random() * 4; }
+      let blink = 0;
+      if (blinkT >= 0) { blinkT += dt; blink = Math.sin(Math.min(1, blinkT / 0.16) * Math.PI); if (blinkT > 0.16) blinkT = -1; }
+      setExpr('blink', Math.max(blink, mood === 'smug' || mood === 'annoyed' ? 0.25 : 0));
+
+      // lip sync: follow the loudness of her voice; vary the vowel a little
+      const level = window.reinaVoiceLevel ? window.reinaVoiceLevel() : 0;
+      const talking = window.reinaTalking ? window.reinaTalking() : false;
+      let open = level > 0 ? Math.min(1, level * 9) : talking ? (0.35 + 0.35 * Math.sin(t * 18)) : 0;
+      if (open < 0.06) open = 0;
+      const vowel = Math.floor(t * 7) % 5;
+      setExpr('aa', open * (vowel === 0 || vowel === 3 ? 1 : 0.55));
+      setExpr('oh', open * (vowel === 1 ? 0.6 : 0));
+      setExpr('ih', open * (vowel === 2 ? 0.5 : 0));
+      setExpr('ou', open * (vowel === 4 ? 0.5 : 0));
+
+      vrm.update(dt);
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; } };
+}
