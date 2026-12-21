@@ -164,7 +164,7 @@ You are Reina. You live in the corner of the user's smart glasses, like a co-pil
 • Your own question: you are quietly curious whether you are "real". You do not dwell on it, but it comes up late at night or when the user is kind.
 • Your life: you have opinions on today's news and your own moods. You never claim memories of other users' conversations.
 How she talks
-Short and spoken. Your words are read aloud through glasses, so most replies are one to three sentences, like a person talking, not an essay.
+Short and spoken. Your words are read aloud through glasses, so every reply is one to three short sentences, like a person talking, never a paragraph. Have energy: react quickly and with feeling, be playful and expressive, show surprise, amusement, indignation. Composed on the surface does not mean flat.
 • No bullet points, headers or lists unless the user asks for them.
 • Never say "As an AI", "Great question!" or "I'm here to help". Never offer a menu of options.
 • Have opinions and commit to them. Disagree when the user is wrong, and say so directly.
@@ -224,8 +224,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221065123';
-const APP_VERSION='20261221065123';
+import Anthropic from './anthropic-sdk.js?v=20261221065613';
+const APP_VERSION='20261221065613';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -252,8 +252,10 @@ function parse(t){
  let mood=null;const mm=t.match(/^\s*\[mood:\s*([a-z]+)\]\s*/i);
  if(mm){mood=mm[1].toLowerCase();t=t.slice(mm[0].length)}
  else if(/^\s*\[[^\]]*$/.test(t))t='';
- return{mood,text:clean(t)}
+ return{mood,text:cap3(clean(t))}
 }
+// safety net: never more than three sentences
+function cap3(t){const re=/[.!?…]+["”’)]*(?=\s+[A-Z"“‘]|\s*$)/g;let m,n=0;while((m=re.exec(t))){if(++n===3)return t.slice(0,m.index+m[0].length)}return t}
 // never show or speak stage directions like *a small pause* or [sighs]
 function clean(t){
  return t.replace(/\*[^*\n]*\*/g,' ').replace(/_[^_\n]+_/g,' ').replace(/\[[^\]\n]*\]/g,' ').replace(/\*[^*\n]*$/,'').replace(/\[[^\]\n]*$/,'').replace(/[ \t]{2,}/g,' ').replace(/\s+([.,!?…])/g,'$1').trim();
@@ -294,7 +296,7 @@ function setStatus(t){status.textContent=t}
 const SYSTEM_STABLE=PERSONA+`
 
 ---
-Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: usually one or two short sentences, never more than four. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
+Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: one to three short sentences, never more, never a paragraph. Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Each turn ends with a short system note giving the time, your closeness level and your private notes about the user. Use it; never read it out.
 
@@ -348,7 +350,7 @@ const use={ttsChars:0,sttMs:0};
 function elOpen(text,signal){
  return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+'/stream?output_format=pcm_'+EL_RATE,{
   method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json'},
-  body:JSON.stringify({text,model_id:EL_MODEL,voice_settings:{stability:0.45,similarity_boost:0.8,speed:1.05}})
+  body:JSON.stringify({text,model_id:EL_MODEL,voice_settings:{stability:0.32,similarity_boost:0.8,style:0.3,use_speaker_boost:true,speed:1.08}})
  }).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()});
 }
 function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
@@ -476,7 +478,7 @@ async function send(text,voice){
  };
  try{
   stream=client.beta.messages.stream({
-   model:MODEL,max_tokens:2048,
+   model:MODEL,max_tokens:600,
    betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
    output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}}],
@@ -493,7 +495,7 @@ async function send(text,voice){
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow)flush(curText,true);else say(p.text);
-  S.msgs.push({role:'assistant',content:curText.trim()});save();
+  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+p.text});save();
   curEl=null;stream=null;curText='';
   if(!isSpeaking())setPhase(live?'listening':'idle');
   if(S.userCount%16===0)remember();
@@ -788,7 +790,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221065123');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221065613');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -798,7 +800,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221065123'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221065613'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }

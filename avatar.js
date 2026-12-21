@@ -6,12 +6,12 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
-  neutral:   { relaxed: 0.15 },
-  smug:      { relaxed: 0.55, happy: 0.2, smug: 1 },
-  annoyed:   { angry: 0.45, relaxed: 0.1 },
-  flustered: { surprised: 0.3, happy: 0.35, blush: 1 },
-  happy:     { happy: 0.75 },
-  thinking:  { relaxed: 0.3, gum: 1 },
+  neutral:   { relaxed: 0.25, happy: 0.12 },
+  smug:      { relaxed: 0.7, happy: 0.35, smug: 1 },
+  annoyed:   { angry: 0.75, relaxed: 0.05 },
+  flustered: { surprised: 0.55, happy: 0.45, blush: 1 },
+  happy:     { happy: 1 },
+  thinking:  { relaxed: 0.35, surprised: 0.1, gum: 1 },
 };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
