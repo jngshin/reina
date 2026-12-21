@@ -191,6 +191,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
   </div>
   <div class="prefs" id="prefs" hidden>
    <p id="elState" class="elstate"></p>
+   <p id="appInfo" class="elstate" style="color:var(--mute);font-size:13px"></p>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button></div>
   </div>
@@ -293,8 +294,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221054713';
-const APP_VERSION='20261221054713';
+import Anthropic from './anthropic-sdk.js?v=20261221054940';
+const APP_VERSION='20261221054940';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -753,8 +754,11 @@ window.reinaTalking=()=>face.classList.contains('talk');
  const hk=location.hash.match(/k=([A-Za-z0-9_-]{40,})/);
  if(hk){try{localStorage.setItem(MKEY,hk[1])}catch(e){}window.history.replaceState(null,'',location.pathname+location.search)}
  let mk='';try{mk=localStorage.getItem(MKEY)||''}catch(e){}
+ const info=t=>{$('appInfo').textContent='Version '+APP_VERSION+' · 3D model: '+t};
+ info(mk?'loading':'locked (open your unlock link once)');
+ if(!mk)sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221054713');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221054940');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -764,9 +768,9 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221054713'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
-   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral')},
-   onFail:e=>{vl.hidden=true;console.warn('3D model failed',e)}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
+  Promise.all([import('./avatar.js?v=20261221054940'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
+   onFail:e=>{vl.hidden=true;console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
 }
