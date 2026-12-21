@@ -237,8 +237,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221232814';
-const APP_VERSION='20261221232814';
+import Anthropic from './anthropic-sdk.js?v=20261221233054';
+const APP_VERSION='20261221233054';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -415,6 +415,17 @@ function makeDayLog(fromT,toT){
  if(S.reading&&Math.random()<0.1)S.reading=null;
  S.dayLog={from:fromT,to:toT,items};save();
 }
+
+// familiarity = hours of actual conversation (each message adds the time since the last one, at most 2 minutes)
+const FAM_MILD=5,FAM_STRONG=15; // hours: under MILD she's always at her best; MILD-STRONG mild moods; over STRONG stronger moods
+if(S.talkMs==null){let ms=0;try{for(const x of JSON.parse(localStorage.getItem('reina.sessions')||'[]'))ms+=Math.max(0,(x.end||0)-(x.start||0))}catch(e){}S.talkMs=ms}
+function famHours(){return (S.talkMs||0)/3600e3}
+function addTalk(){const now=Date.now();if(S.lastTalk)S.talkMs=(S.talkMs||0)+Math.min(120e3,Math.max(0,now-S.lastTalk));S.lastTalk=now}
+const DAY_MOODS=[['tired','you slept badly'],['tired','you stayed up too late reading'],['irritated','someone downstairs has been drilling all day'],['irritated','you lost an argument online and are still annoyed'],['irritated','your tea went cold twice'],['upbeat','you won a ridiculous poker hand'],['upbeat','you found a great old map online'],['upbeat','the weather is exactly how you like it'],['flat','it has been a grey, slow kind of day']];
+function rollDayMood(){
+ const h=famHours();S.dayMood=null;
+ if(h>=FAM_MILD&&Math.random()<0.15){const [m,c]=DAY_MOODS[Math.floor(Math.random()*DAY_MOODS.length)];S.dayMood={m,c,strong:h>=FAM_STRONG&&Math.random()<0.5,at:Date.now(),turns:0}}
+}
 setTimeout(prepQuirk,20000);
 // news: one web-search check per day; she raises a story unprompted only if it is historic-level (impact 9-10)
 let newsBusy=false;
@@ -551,6 +562,12 @@ function turnNote(voice){
   long:`You haven't talked in ${greetDays} days, so greet them like a roommate who hasn't seen them in a while (\"hey, where have you been?\", \"haven't seen you in ages, what have you been up to?\").`};
   greet=' Greeting: '+G[greetCue]+' Use your own fresh wording, in character, and if they opened with a question or request, answer it after a quick greeting.';if(greetCue==='first')S.met=true;greetCue=''}
  const giveIn=(S.noCount||0)>=3?' They have pushed back three times on something you turned down: give in now and do it, reluctantly and in character ("Fine. Fine! You win."), and do not tag [no].':'';
+ const fh=famHours();let fam=` Time together so far: ${fh.toFixed(1)} hours of talking.`;
+ if(fh<FAM_MILD)fam+=' You are still new to each other: always be at your best with them. No bad moods, no "I\'m tired", no turning things down (never use [no]).';
+ else if(fh<FAM_STRONG)fam+=' You know each other a bit now: mild moods and the odd "not tonight" are okay, rarely.';
+ else fam+=' You are close now: you can show your moods more openly, still rarely.';
+ const dm=S.dayMood;
+ if(dm&&Date.now()-dm.at<4*3600e3&&dm.turns<12){dm.turns++;fam+=` Your mood today: ${dm.strong?'':'a little '}${dm.m}, because ${dm.c}. Let it colour your tone ${dm.turns>6?'only faintly now, it is fading':'subtly'}; explain why only if they ask; if they are having a rough day, set it aside and be there for them.`}
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
  let pb='';
@@ -568,10 +585,10 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
-function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
+function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
  const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).join('; ');
@@ -747,7 +764,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if(gapH>=1)makeDayLog(S.last,Date.now());greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
@@ -1168,7 +1185,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221232814');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221233054');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1179,7 +1196,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221232814'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221233054'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
