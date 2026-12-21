@@ -139,6 +139,13 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
   }
   requestAnimationFrame(tick);
 
+  // her standing height in metres, from the model's world-space bounds (scale included), floor to top of head/hair
+  function height() {
+    if (!vrm) return 0;
+    vrm.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(vrm.scene, true);
+    return Math.round((box.max.y - Math.min(0, box.min.y)) * 1000) / 1000;
+  }
   // Pictures of her for describing her look: a head-and-shoulders view and a full-body view.
   function snapshot() {
     if (!vrm) return null;
@@ -157,7 +164,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
     const mats = new Set();
     vrm.scene.traverse((o) => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => x.name && mats.add(x.name)); });
     const meta = vrm.meta || {};
-    return { ...shots, hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
+    return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, setIntensity(k) { intensity = k; }, snapshot };
+  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, setIntensity(k) { intensity = k; }, snapshot, height };
 }
