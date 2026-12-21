@@ -294,8 +294,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221060529';
-const APP_VERSION='20261221060529';
+import Anthropic from './anthropic-sdk.js?v=20261221060837';
+const APP_VERSION='20261221060837';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -421,7 +421,7 @@ function elOpen(text,signal){
 }
 function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
 function elSay(t,onStart){
- spoken+=' '+t;speakingCount++;
+ spoken+=' '+t;said.push({at:Date.now(),t});speakingCount++;
  if(!S.micWhileTalking)pauseMic();
  const gen=elGen,open=elOpen(t,elAbort.signal); // request starts now, in parallel with earlier sentences
  elChain=elChain.then(async()=>{
@@ -477,7 +477,7 @@ function say(text,onStart){
  u.onstart=()=>{face.classList.add('talk');if(phase!=='speaking')setPhase('speaking')};u.onend=done;u.onerror=done;
  SY.speak(u);
 }
-function hush(){elStop();if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
+function hush(){if(speakingCount)lastSpeakEnd=Date.now();elStop();if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
 function isSpeaking(){return speakingCount>0||(SY&&SY.speaking)}
 
 /* ---------- conversation turn ---------- */
@@ -643,7 +643,7 @@ function sttBegin(){
    ws.onopen=()=>{u.open=true;u.q.splice(0).forEach(m=>ws.send(m))};
    ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(x){return}
     const t=m.message_type;
-    if(t==='partial_transcript'){if(liveEl&&!u.done&&m.text)liveEl.textContent=m.text}
+    if(t==='partial_transcript'){if(!u.done&&m.text)sttPartial(u,m.text)}
     else if(t==='committed_transcript'){if(!u.done){u.done=true;clearTimeout(u.timer);try{ws.close()}catch(x){}onTranscript(m.text||'')}}
     else if(/error|exceeded|limited|throttled/.test(t||'')){sttFallback(u,new Error(t+': '+(m.error||'')),t==='auth_error'||t==='quota_exceeded')}
    };
@@ -652,6 +652,15 @@ function sttBegin(){
   }catch(e){sttFallback(u,e,e.status===401||e.status===403)}
  })();
  return u;
+}
+function sttPartial(u,text){
+ if(herRecent()){
+  const nw=novelWords(text),all=words(text);
+  // her own voice echoing back: don't show it, don't stop her
+  if(nw.length<2||nw.length/Math.max(1,all.length)<0.5)return;
+  if(!u.barged&&(phase==='speaking'||phase==='thinking')){u.barged=true;interrupt()}
+ }
+ if(!liveEl)showLive();liveEl.textContent=text;
 }
 function sttSend(u,pcm,commit){
  const m=JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(pcm),commit:!!commit,sample_rate:16000});
@@ -681,12 +690,18 @@ function onTranscript(t){
 
 let micStream=null,actx=null,proc=null,micPaused=false,liveEl=null;
 const words=s=>s.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
+// everything she said in the last 30 s, so her own voice coming back through the speaker is recognised
+const said=[];
+function mineSet(){const now=Date.now();while(said.length&&now-said[0].at>30000)said.shift();return new Set(words(said.map(x=>x.t).join(' ')+' '+spoken))}
+function herRecent(){return isSpeaking()||phase==='speaking'||Date.now()-lastSpeakEnd<4000}
 function isEcho(t){
- if(!(isSpeaking()||Date.now()-lastSpeakEnd<1500))return false;
+ if(!herRecent())return false;
  const w=words(t);if(!w.length)return true;
- const mine=new Set(words(spoken));
+ const mine=mineSet();
  return w.filter(x=>mine.has(x)).length/w.length>=0.6;
 }
+// words you said that she didn't: used to decide whether you're really cutting in
+function novelWords(t){const mine=mineSet();return words(t).filter(x=>!mine.has(x))}
 function showLive(){
  if(!liveEl){liveEl=document.createElement('div');liveEl.id='liveU';liveEl.className='m u live';log.querySelector('.empty')?.remove();log.append(liveEl)}
  liveEl.textContent='…';log.scrollTop=log.scrollHeight;
@@ -710,13 +725,13 @@ function onFrame(buf){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
   loud=rms>thr?loud+1:0;
-  if(loud>=3){inSpeech=true;chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;showLive();utt=sttOn()?sttBegin():null;if(utt)chunks.forEach(c=>sttPush(utt,c))}
+  if(loud>=3){inSpeech=true;chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=sttOn()?sttBegin():null;if(!utt||!herRecent())showLive();if(utt)chunks.forEach(c=>sttPush(utt,c))}
   return;
  }
  chunks.push(pcm);if(utt)sttPush(utt,pcm);
  if(rms>thr*0.6){silentMs=0;speechMs+=ms}else silentMs+=ms;
  // cut her off once you've clearly been talking for a moment
- if(!barged&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
+ if(!utt&&!barged&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
  const total=chunks.length*ms;
  if(silentMs>=750||total>=15000){
   inSpeech=false;loud=0;
@@ -824,7 +839,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  info(mk?'loading':'locked (open your unlock link once)');
  if(!mk)sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221060529');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221060837');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -834,7 +849,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221060529'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221060837'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vl.hidden=true;console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
