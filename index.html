@@ -232,8 +232,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221085856';
-const APP_VERSION='20261221085856';
+import Anthropic from './anthropic-sdk.js?v=20261221161156';
+const APP_VERSION='20261221161156';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -389,10 +389,11 @@ function render(){
  if(lastR)setMood(parse(lastR.content).mood||'neutral');
 }
 let lastErr='none';
+let lastIgnored='none';function ignored(w){lastIgnored=w+' @'+new Date().toLocaleTimeString()}
 function diag(){const d=document.getElementById('diag'),f=document.getElementById('diagFull');if(!d)return;
  {const l=document.getElementById('lookInfo');if(l&&S.look&&!l.textContent)l.textContent='Her look: '+S.look}
  const mic=micStream?(micStream.active?'on':'ended'):'not started';
- const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr;
+ const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr+'\nlast ignored sound: '+lastIgnored;
  if(f)f.textContent=txt;
  d.textContent=lastErr==='none'?'':'Problem: '+lastErr+' · details in Settings';d.style.display=lastErr==='none'?'none':'block'}
 function noteErr(where,e){lastErr=where+': '+(e&&(e.name||'')+' '+(e.message||e.status||''))+' @'+new Date().toLocaleTimeString();diag()}
@@ -410,7 +411,7 @@ Where you are: the user talks to you through the Reina app on their phone, besid
 Length levels (you pick one per reply with a tag, see Reply format):
 - short (up to 15 words): banter, greetings, reactions, yes/no. "Rizz, huh... How nice for you." / "Morning. You look like you skipped breakfast."
 - medium (up to 35 words): a real question with a simple answer. Give the headline, then offer more. "Slowly, over centuries. Caesar's fire hurt it, but budget cuts and neglect finished the job. Want the culprits?"
-- long (up to 60 words): only when they ask you to explain, tell a story or go on. Still spoken, still punchy. Rhythm to copy: "Rizz, huh... How nice for you." / "Wrong. It burned slowly, over centuries. Ask me how." / "Morning. You look like you skipped breakfast." / "Printer? I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
+- long (up to 60 words): only when they ask you to explain, tell a story or go on. Still spoken, still punchy. Rhythm to copy: "Rizz, huh... How nice for you." / "Wrong. It burned slowly, over centuries. Ask me how." / "Morning. You look like you skipped breakfast." / "Printer? I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, often in a noisy place like a car, so background sounds, the radio or other people can turn into stray words. If a message seems odd, out of place or cut off, assume you misheard: never accuse them of lying or of saying something they didn't, just ask lightly or carry on.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Your memory of the user and your closeness level are in the next part of these instructions. They are your own memory from earlier chats, not something shown to the user: use them naturally, the way a friend just remembers things. Each turn ends with a short note from the app giving the local time; it is not from the user and never needs mentioning.
 
@@ -728,13 +729,18 @@ function sttBegin(){
    const r=await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',{method:'POST',headers:{'xi-api-key':elKey}});
    if(!r.ok){let d='';try{d=await r.text()}catch(x){}const e=new Error('token '+r.status+' '+d.slice(0,120));e.status=r.status;e.detail=d;throw e}
    const {token}=await r.json();if(u.done)return;
-   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&token='+encodeURIComponent(token));
+   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&include_timestamps=true&token='+encodeURIComponent(token));
    u.ws=ws;
    ws.onopen=()=>{u.open=true;u.q.splice(0).forEach(m=>ws.send(m))};
    ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(x){return}
     const t=m.message_type;
     if(t==='partial_transcript'){if(!u.done&&m.text)sttPartial(u,m.text)}
-    else if(t==='committed_transcript'){if(!u.done){u.done=true;clearTimeout(u.timer);try{ws.close()}catch(x){}onTranscript(m.text||'')}}
+    else if(t==='committed_transcript_with_timestamps'){if(!u.done){u.done=true;clearTimeout(u.timer);clearTimeout(u.wait);try{ws.close()}catch(x){}
+      const ws_=(m.words||[]).filter(w=>w.type==='word'&&typeof w.logprob==='number');const conf=ws_.length?ws_.reduce((a,w)=>a+w.logprob,0)/ws_.length:0;
+      // mumbled or noise-made words come back with low confidence: drop short ones
+      if(ws_.length&&ws_.length<=4&&conf<-1.0){ignored('unclear "'+(m.text||'')+'" ('+conf.toFixed(2)+')');onTranscript('');return}
+      onTranscript(m.text||'')}}
+    else if(t==='committed_transcript'){if(!u.done){const txt=m.text||'';clearTimeout(u.wait);u.wait=setTimeout(()=>{if(!u.done){u.done=true;clearTimeout(u.timer);try{ws.close()}catch(x){}onTranscript(txt)}},300)}}
     else if(/error|exceeded|limited|throttled/.test(t||'')){{const er=new Error(t+': '+(m.error||''));er.detail=JSON.stringify({detail:{status:t,message:m.error||''}});sttFallback(u,er,t==='auth_error'||t==='quota_exceeded')}}
    };
    ws.onerror=()=>sttFallback(u,new Error('connection failed'));
@@ -769,6 +775,9 @@ function sttFallback(u,e,fatal){
  else loadEars();
  if(u.ending&&u.audio.length){let n=0;u.audio.forEach(c=>n+=c.length);const a=new Float32Array(n);let o=0;u.audio.forEach(c=>{a.set(c,o);o+=c.length});transcribe(a)}
 }
+// a lone exclamation ("Shit.", "Ugh") is usually you reacting to the road, not talking to her
+const STRAY=/^\s*(shit|fuck|damn|dammit|ugh|ah+|oh+|hmm+|huh|uh+|um+|whoa|wow|jeez|geez|oops)[.!?,]*\s*$/i;
+function straySound(t){const last=S.msgs[S.msgs.length-1];const asked=last&&last.role==='assistant'&&/\?\s*$/.test(parse(last.content).text);return STRAY.test(t)&&!asked}
 const HALLU=/^\s*(\[[^\]]*\]|\([^)]*\)|thank you\.?|thanks for watching[.!]?|you\.?|bye\.?|\.+)\s*$/i;
 // wait a bit longer when you clearly haven't finished ("and...", "so", "um", a trailing comma)
 let pendingT='',pendTimer=0,owed=false;
@@ -793,6 +802,7 @@ let gateTimer=0,lastDecision='';
 function armGate(ms){clearTimeout(gateTimer);gateTimer=setTimeout(()=>{if(!inSpeech)openGate()},ms)}
 function onTranscript(t){
  t=(t||'').replace(/\s+/g,' ').trim();
+ if(t&&straySound(t)){ignored('stray "'+t+'"');t=''}
  if(t&&!HALLU.test(t)&&!isEcho(t)&&live&&S.voice&&elReady()){
   // draft now, speak once the turn is confirmed
   liveEl?.remove();liveEl=null;owed=false;clearTimeout(pendTimer);pendingT='';
@@ -997,7 +1007,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221085856');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221161156');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1008,7 +1018,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221085856'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221161156'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
