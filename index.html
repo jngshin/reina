@@ -124,6 +124,10 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <p id="appInfo" class="elstate" style="color:var(--mute);font-size:13px"></p>
    <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p>
    <p id="diagFull" style="color:var(--mute);font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0"></p>
+   <label style="display:block;margin:8px 0">Emotion: <b id="emoV"></b>/10<br><input type="range" id="emo" min="1" max="10" step="1" style="width:100%"></label>
+   <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
+    <p style="font-size:12px;color:var(--mute)">Log key (GitHub, optional): sends each session's numbers to your private reina-logs repo.</p>
+    <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p></details>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button></div>
   </div>
@@ -227,8 +231,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221083427';
-const APP_VERSION='20261221083427';
+import Anthropic from './anthropic-sdk.js?v=20261221084518';
+const APP_VERSION='20261221084518';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -277,11 +281,49 @@ async function learnLook(hash){
   const img=u=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:u.split(',')[1]}});
   const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:220,thinking:{type:'disabled'},output_config:{effort:'low'},
    messages:[{role:'user',content:[img(shot.bust),img(shot.full),{type:'text',text:'These two renders show the 3D avatar body of Reina, a companion character. Describe what she looks like in two or three plain, factual sentences, written as "You have..." / "You are wearing...": hair (colour, length, style), eyes, face, outfit item by item with colours, shoes and accessories. No opinions, no guesses about anything not visible. Hints from the file, which may help with names of items: model name "'+shot.hints.name+'", materials: '+shot.hints.materials.join(', ')}]}]});
+  bill('claude-haiku-5-5',r.usage);
   const d=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(' ').trim();
   if(d){S.look=d;S.lookHash=hash;save();const f=document.getElementById('lookInfo');if(f)f.textContent='Her look: '+d}
  }catch(e){noteErr('look',e);setTimeout(()=>{lookBusy=false;learnLook(hash)},120000);return}
  lookBusy=false;
 }
+/* ---------- usage and cost, per session ---------- */
+// $ per million tokens: [input, output]; cache writes cost 1.25x input, cache reads 0.1x
+const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-opus-5-5':[4,20]};
+const SESSION_GAP=30*60*1000;
+let sess=null;
+try{sess=JSON.parse(localStorage.getItem('reina.sess')||'null')}catch(e){}
+function newSess(){const d=new Date();return{id:d.toISOString().replace(/[:.]/g,'-'),startLocal:d.toString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,start:Date.now(),end:Date.now(),talkMs:0,claude:{},ttsChars:0,sttSec:0,turns:0}}
+function curSess(){const now=Date.now();if(!sess||now-sess.end>SESSION_GAP){if(sess)archiveSess(sess);sess=newSess()}sess.end=now;return sess}
+function archiveSess(x){try{const all=JSON.parse(localStorage.getItem('reina.sessions')||'[]');all.push(x);while(all.length>60)all.shift();localStorage.setItem('reina.sessions',JSON.stringify(all))}catch(e){}pushLog(x,true)}
+function saveSess(){try{localStorage.setItem('reina.sess',JSON.stringify(sess))}catch(e){}}
+function bill(model,u){if(!u)return;const c=curSess().claude,m=c[model]||(c[model]={in:0,out:0,cacheW:0,cacheR:0,calls:0});
+ m.in+=u.input_tokens||0;m.out+=u.output_tokens||0;m.cacheW+=u.cache_creation_input_tokens||0;m.cacheR+=u.cache_read_input_tokens||0;m.calls++;saveSess()}
+function claudeUSD(c){let d=0;for(const [k,m] of Object.entries(c||{})){const [pi,po]=PRICE[k]||[4,20];d+=(m.in*pi+m.cacheW*pi*1.25+m.cacheR*pi*0.1+m.out*po)/1e6}return d}
+function sessLine(x){const min=Math.max(1,Math.round((x.end-x.start)/60000));return new Date(x.start).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+min+' min · '+x.turns+' replies\n  brain (Claude) $'+claudeUSD(x.claude).toFixed(4)+' · voice '+x.ttsChars+' chars ≈ '+Math.round(x.ttsChars/2)+' credits · listening '+Math.round(x.sttSec/60*10)/10+' min'}
+function costUI(){const el=document.getElementById('costTxt');if(!el)return;let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}
+ const rows=[...(sess?[sess]:[]),...all.slice(-6).reverse()];el.textContent=rows.length?'This session first:\n'+rows.map(sessLine).join('\n'):'No sessions yet.'}
+setInterval(()=>{if(sess){sess.ttsChars=(sess._tts0||0)+use.ttsChars;sess.sttSec=(sess._stt0||0)+use.sttMs/1000;saveSess()}costUI()},5000);
+// visiting resumes the open session, so keep this visit's counters on top of what it had
+if(sess){sess._tts0=sess.ttsChars||0;sess._stt0=sess.sttSec||0}
+// send the numbers (never any chat text) to the user's own private GitHub repo, if they gave a log key
+const LOGKEY='reina.logkey',LOGREPO='jngshin/reina-logs';
+let logShas={};
+async function pushLog(x,final){
+ let k='';try{k=localStorage.getItem(LOGKEY)||''}catch(e){}if(!k||!x)return;
+ const {_tts0,_stt0,...clean}=x;const body={...clean,endLocal:new Date(x.end).toString(),minutes:Math.round((x.end-x.start)/6000)/10,claudeUSD:+claudeUSD(x.claude).toFixed(5),ttsCredits:Math.round(x.ttsChars/2),final:!!final,app:APP_VERSION};
+ const path='sessions/'+x.id+'.json',url='https://api.github.com/repos/'+LOGREPO+'/contents/'+path;
+ const h={Authorization:'Bearer '+k,Accept:'application/vnd.github+json'};
+ try{
+  if(!logShas[path]){const g=await fetch(url,{headers:h});if(g.ok)logShas[path]=(await g.json()).sha}
+  const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'session '+x.id,content:btoa(JSON.stringify(body,null,1)),...(logShas[path]?{sha:logShas[path]}:{})})});
+  if(r.ok){logShas[path]=(await r.json()).content.sha;const n=document.getElementById('logNote');if(n)n.textContent='Last sent '+new Date().toLocaleTimeString()}
+  else{const n=document.getElementById('logNote');if(n)n.textContent='Log send failed ('+r.status+'). Check the key and that the reina-logs repo exists.'}
+ }catch(e){noteErr('log',e)}
+}
+// send every few minutes while active, and when you leave the app
+setInterval(()=>{if(sess&&Date.now()-sess.end<5*60000)pushLog(sess,false)},4*60000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sess)pushLog(sess,false)});
 /* ---------- how long should she talk ---------- */
 // Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
 const LEN_WORDS={short:15,medium:35,long:60};
@@ -361,11 +403,13 @@ Length levels (you pick one per reply with a tag, see Reply format):
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Your memory of the user and your closeness level are in the next part of these instructions. They are your own memory from earlier chats, not something shown to the user: use them naturally, the way a friend just remembers things. Each turn ends with a short note from the app giving the local time; it is not from the user and never needs mentioning.
 
+Write for the ear: real spoken reactions, like "oh", "ugh", "hm", "wait", "haha" when something is funny, "..." when you hesitate, "?!" when you can't believe it, and a mix of very short and longer sentences. Still no stage directions. How strongly you show feeling follows the emotion level in the app note: 1 is reserved, 10 is openly expressive.
+
 Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
 function turnNote(voice){
  const now=new Date();
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}.`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.`;
 }
 function memoryBlock(){
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
@@ -412,10 +456,14 @@ const EL_RATE=22050;
 let elT=0,elSources=[],elTimers=[],elChain=Promise.resolve(),elGen=0,elLastStart=Promise.resolve();
 // what this visit has used, so you can see where credits go
 const use={ttsChars:0,sttMs:0};
+// voice gets looser and more colourful as the emotion level rises, and each mood nudges it
+const MOOD_VOICE={neutral:[0.05,0],thinking:[0.05,0],happy:[-0.06,0.1],smug:[-0.02,0.08],annoyed:[-0.03,0.06],flustered:[-0.1,0.15]};
+function voiceFor(m){const e=S.emo||7,[ds,dy]=MOOD_VOICE[m]||[0,0];const k=e/10;
+ return{stability:+Math.min(0.75,Math.max(0.15,0.55-0.035*e+ds*k*1.5)).toFixed(2),similarity_boost:0.8,style:+Math.min(0.65,Math.max(0,0.03*e+dy*k*1.5)).toFixed(2),use_speaker_boost:true,speed:1.0}}
 function elOpen(text,signal,prev){
  return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+'/stream?output_format=pcm_'+EL_RATE,{
   method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json'},
-  body:JSON.stringify({text,model_id:EL_MODEL,...(prev?{previous_text:prev.slice(-300)}:{}),voice_settings:{stability:0.42,similarity_boost:0.8,style:0.12,use_speaker_boost:true,speed:1.0}})
+  body:JSON.stringify({text,model_id:EL_MODEL,...(prev?{previous_text:prev.slice(-300)}:{}),voice_settings:voiceFor(face.dataset.mood)})
  }).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()});
 }
 function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
@@ -568,6 +616,7 @@ async function send(text,voice,redo){
    if(p.text){if(!holdText){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow)flush(snap,false)}
   });
   const fin=await stream.finalMessage();
+  bill(fin.model||MODEL,fin.usage);curSess().turns++;saveSess();
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
@@ -601,6 +650,7 @@ Recent conversation:
 ${recent}
 
 Rules for closeness: move up at most one level, only if the recent conversation had a real moment (the user shared something personal, made her laugh, or won an argument); never drop more than one level. Notes keep concrete facts worth calling back later (names, plans, preferences, running jokes, arguments she lost), under 700 characters.`}]});
+  bill('claude-haiku-5-5',r.usage);
   const txt=r.content.find(b=>b.type==='text')?.text;const out=JSON.parse(txt);
   if(typeof out.notes==='string')S.notes=out.notes.slice(0,900);
   if(Number.isInteger(out.level))S.level=Math.max(1,Math.min(5,Math.max(S.level-1,Math.min(S.level+1,out.level))));
@@ -721,6 +771,7 @@ async function turnDone(t){
   const r=await Promise.race([client.messages.create({model:'claude-haiku-5-5',max_tokens:4,thinking:{type:'disabled'},output_config:{effort:'low'},
    system:'You judge live speech. Given what a person has said so far, answer with one word: complete if they have finished their thought and expect a reply, incomplete if they are clearly mid-sentence or about to continue, unsure otherwise.',
    messages:[{role:'user',content:t.slice(-400)}]}),new Promise(r=>setTimeout(()=>r(null),1500))]);
+  if(r)bill('claude-haiku-5-5',r.usage);
   const w=(r?.content?.[0]?.text||'').toLowerCase();
   return /incomplete/.test(w)?'incomplete':/complete/.test(w)?'complete':'unsure';
  }catch(e){return unfinished(t)?'incomplete':'unsure'}
@@ -902,7 +953,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221083427');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221084518');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -913,8 +964,8 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221083427'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
-   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');learnLook(modelHash)},
+  Promise.all([import('./avatar.js?v=20261221084518'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
@@ -934,6 +985,16 @@ $('reset').addEventListener('click',()=>{
 const spk=$('spk');
 function spkUI(){spk.setAttribute('aria-pressed',S.voice);spk.textContent=S.voice?'Voice on':'Voice off'}
 spk.addEventListener('click',()=>{S.voice=!S.voice;save();spkUI();if(!S.voice)hush()});
+const emo=$('emo');S.emo=S.emo||7;emo.value=S.emo;$('emoV').textContent=S.emo;
+function applyEmo(){$('emoV').textContent=S.emo;avatar?.setIntensity?.(0.55+S.emo*0.07)}
+emo.addEventListener('input',()=>{S.emo=+emo.value;save();applyEmo()});
+$('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim();const n=$('logNote');
+ if(!k){try{localStorage.removeItem(LOGKEY)}catch(e){}n.textContent='Log key removed.';return}
+ n.textContent='Checking…';
+ try{const r=await fetch('https://api.github.com/repos/'+LOGREPO,{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'}});
+  if(!r.ok){n.textContent='That key can’t see '+LOGREPO+' ('+r.status+'). Make sure the repo exists and the key has access to it.';return}
+  try{localStorage.setItem(LOGKEY,k)}catch(e){}$('logKey').value='';n.textContent='Saved. Sessions will be sent automatically.';if(sess)pushLog(sess,false)}catch(e){n.textContent='Couldn’t reach GitHub: '+e.message}});
+try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
 const mwt=$('mwt');mwt.checked=S.micWhileTalking;
 mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
 $('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});

@@ -31,6 +31,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
   const gaze = new THREE.Object3D();
   scene.add(gaze);
 
+  let intensity = 1;
   let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
   const weights = {};
   const clock = new THREE.Timer ? new THREE.Timer() : new THREE.Clock();
@@ -108,7 +109,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
       // mood expressions ease toward their targets
       const target = MOOD[mood] || MOOD.neutral;
       for (const k of MOOD_KEYS) {
-        const goal = target[k] || 0;
+        const goal = Math.min(1, (target[k] || 0) * (k === 'blush' || k === 'gum' || k === 'smug' ? 1 : intensity));
         weights[k] = (weights[k] || 0) + (goal - (weights[k] || 0)) * Math.min(1, dt * 6);
         setExpr(k, weights[k]);
       }
@@ -158,5 +159,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
     const meta = vrm.meta || {};
     return { ...shots, hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, snapshot };
+  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, setIntensity(k) { intensity = k; }, snapshot };
 }
