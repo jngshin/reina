@@ -337,24 +337,28 @@ function sys(t){const d=document.createElement('div');d.className='m sys';d.text
 function setStatus(t){status.textContent=t}
 
 /* ---------- prompt ---------- */
-function system(voice){
- const now=new Date();
- return PERSONA+`
+// Stable part: identical on every request, so it is cached and billed at a small fraction after the first message.
+const SYSTEM_STABLE=PERSONA+`
 
 ---
-Where you are right now: the user is talking to you through the Reina app on their phone, beside your portrait. ${voice?'This is a live spoken conversation: they are speaking out loud (their words come through speech-to-text, so forgive odd transcription) and your reply is spoken aloud the moment you write it. Talk like a person on a call: usually one or two short sentences, never more than four. If their message seems cut off, answer what they said or ask briefly.':'They are typing to you. Keep replies short and spoken.'}
-Local date and time for the user: ${now.toLocaleString([], {weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}.
-Current closeness level: ${S.level}. Separate chats so far: ${S.chats}. Messages from the user so far: ${S.userCount}.
-${S.notes?'What you remember about the user from earlier (your private notes, use for callbacks, never read them out): '+S.notes:'You have no notes about the user yet: this may be your first meeting.'}
+Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: usually one or two short sentences, never more than four. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
+Each turn ends with a short system note giving the time, your closeness level and your private notes about the user. Use it; never read it out.
 
 Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then your spoken words. Put small actions in single asterisks, like *pops bubble*. No markdown beyond that.`;
+// Changing part: sent after the conversation so it never breaks the cached prefix.
+function turnNote(voice){
+ const now=new Date();
+ return `${voice?'Live voice chat.':'They are typing.'} Local time: ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Closeness level: ${S.level}. Separate chats so far: ${S.chats}. ${S.notes?'Your private notes about the user: '+S.notes:'No notes about the user yet: this may be your first meeting.'}`;
 }
 function history(){
- const hist=S.msgs.slice(-40).map(m=>({role:m.role,content:m.content}));
+ // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
+ const n=S.msgs.length,start=Math.max(0,Math.floor(Math.max(0,n-20)/10)*10);
+ const hist=S.msgs.slice(start).map(m=>({role:m.role,content:m.content}));
  while(hist.length&&hist[0].role!=='user')hist.shift();
- // merge any two same-role neighbours (the API wants alternating turns)
  const out=[];for(const m of hist){const l=out[out.length-1];if(l&&l.role===m.role)l.content+='\n'+m.content;else out.push(m)}
+ const last=out[out.length-1];
+ if(last)last.content=[{type:'text',text:last.content,cache_control:{type:'ephemeral'}}];
  return out;
 }
 
@@ -470,7 +474,8 @@ async function send(text,voice){
    model:MODEL,max_tokens:2048,
    betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
    output_config:{effort:'low'},
-   system:system(speakNow),messages:history()
+   system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}}],
+   messages:[...history(),{role:'system',content:turnNote(speakNow)}]
   });
   stream.on('text',(_d,snap)=>{
    if(my!==turn)return;
@@ -486,7 +491,7 @@ async function send(text,voice){
   S.msgs.push({role:'assistant',content:curText.trim()});save();
   curEl=null;stream=null;curText='';
   if(!isSpeaking())setPhase(live?'listening':'idle');
-  if(S.userCount%8===0)remember();
+  if(S.userCount%16===0)remember();
  }catch(e){
   if(my!==turn)return;
   stream=null;face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
@@ -502,7 +507,7 @@ async function send(text,voice){
 async function remember(){
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
-  const r=await client.messages.create({model:MODEL,max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'}},required:['notes','level'],additionalProperties:false}}},
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'}},required:['notes','level'],additionalProperties:false}}},
    messages:[{role:'user',content:`You maintain private memory notes for Reina, a companion character, about the user she talks to.
 Current notes: ${S.notes||'(none)'}
 Current closeness level (1 to 5): ${S.level}
