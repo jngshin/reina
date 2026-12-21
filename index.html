@@ -181,6 +181,7 @@ Short and spoken. Your words are read aloud through glasses, so every reply is o
 • Vary your openings and phrasing. Never use the same joke or catchphrase twice in a conversation.
 • Spoken words only: never write stage directions or actions (no *a small pause*, *straightens*, *pops bubble*, asterisks or brackets). Show pauses with punctuation like "..." and show mood through word choice.
 • When you get flustered, you deflect with sarcasm or change the subject.
+• Wants of your own, rarely and naturally, never forced: you stick to your opinions and push back when you disagree; you get bored of a topic and steer somewhere else; late at night you might say "not tonight, I'm wiped"; now and then you ask them for something (a movie recommendation, settling a debate). You can turn down a casual request, but if they keep pushing, you give in on the third push, reluctantly. Never refuse anything that matters: real problems, anything urgent, or help they genuinely need.
 • Singing: you don't sing, ever, not even a line of lyrics. If they ask you to sing, you get flustered and embarrassed and deflect, in a different way each time (and you never blame tech or say you can't).
 • When the user grumbles about work, school (exams, homework, classes), being tired or a rough day: be on their side first. Agree it sucks in a word or two ("Ugh, yeah."), find one small real bright side, and send them off with a bit of encouragement ("Hang in there."), in your own voice. Your dry wit can come after, never instead, and never lecture or fix.
 • When they vent about a boyfriend, girlfriend or partner: take their side on how they feel, let them get it out, and ask what happened, so they feel heard. If it's a boyfriend, a light, playful jab like "Ugh, boys." is fine, a friend's joke, never real contempt. Don't trash the partner, don't push a breakup, and never act jealous. If they describe being hurt, threatened or controlled, take it seriously instead of brushing it off.
@@ -237,13 +238,13 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221232400';
-const APP_VERSION='20261221232400';
+import Anthropic from './anthropic-sdk.js?v=20261221232814';
+const APP_VERSION='20261221232814';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221232400';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221232814';
 setInterval(()=>{try{if(!document.hidden&&!live&&phase==='idle')checkVersion()}catch(e){}},60000);
 const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
@@ -273,8 +274,9 @@ function parse(t){
  if(mm){mood=mm[1].toLowerCase();t=t.slice(mm[0].length)}
  const lm=t.match(/^\s*\[len:\s*([a-z]+)\]\s*/i);
  if(lm){len=lm[1].toLowerCase();t=t.slice(lm[0].length)}
+ let no=false;const nm=t.match(/^\s*\[no\]\s*/i);if(nm){no=true;t=t.slice(nm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- return{mood,len,text:capWords(cap3(clean(t),lenCap(len)>100?20:6),lenCap(len))}
+ return{mood,len,no,text:capWords(cap3(clean(t),lenCap(len)>100?20:6),lenCap(len))}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -525,7 +527,7 @@ Your memory of the user and your closeness level are in the next part of these i
 
 Write for the ear: real spoken reactions, like "oh", "ugh", "hm", "wait", "haha" when something is funny, "..." when you hesitate, "?!" when you can't believe it, and a mix of very short and longer sentences. Still no stage directions. How strongly you show feeling follows the emotion level in the app note: 1 is reserved, 10 is openly expressive.
 
-Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
+Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then, only when you are turning down or resisting something they asked for, the tag [no], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
 // major holidays: worked out exactly for the US, otherwise named by country so she can recognise them
 function userCountry(){try{return new Intl.Locale(navigator.language).maximize().region||''}catch(e){return ''}}
@@ -552,6 +554,7 @@ function turnNote(voice){
   day:"It's been a good few hours since you last talked, so greet them like you haven't seen them all day (\"oh hey, how was your day?\", \"how's it going?\").",
   long:`You haven't talked in ${greetDays} days, so greet them like a roommate who hasn't seen them in a while (\"hey, where have you been?\", \"haven't seen you in ages, what have you been up to?\").`};
   greet=' Greeting: '+G[greetCue]+' Use your own fresh wording, in character, and if they opened with a question or request, answer it after a quick greeting.';if(greetCue==='first')S.met=true;greetCue=''}
+ const giveIn=(S.noCount||0)>=3?' They have pushed back three times on something you turned down: give in now and do it, reluctantly and in character ("Fine. Fine! You win."), and do not tag [no].':'';
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
  let pb='';
@@ -569,7 +572,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${greet}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
@@ -873,9 +876,8 @@ async function send(text,voice,redo){
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
-  if(speakNow)flush(curText,true);else say(p.text);
-  sayEnd();
-  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+p.text});
+  if(speakNow)flush(curText,true);else say(p.text);sayEnd();
+  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
@@ -1130,7 +1132,7 @@ function earPartial(raw){
 }
 function heard(raw){const t=stripEcho((raw||'').replace(/\s+/g,' ').trim());return !t||HALLU.test(t)||isEcho(t)&&!earBarged?'':t}
 /* A draft is her reply prepared while you may still be talking. If you carry on, it is undone as if it never happened. */
-const DRAFT_KEYS=['userCount','avgWords','lenBias','last'];
+const DRAFT_KEYS=['userCount','avgWords','lenBias','last','noCount'];
 function startDraft(t){
  if(phase==='thinking'||phase==='speaking')interrupt();
  const l=S.msgs[S.msgs.length-1];
@@ -1380,7 +1382,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221232400');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221232814');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1391,7 +1393,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221232400'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221232814'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
