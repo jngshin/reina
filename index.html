@@ -294,8 +294,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221054940';
-const APP_VERSION='20261221054940';
+import Anthropic from './anthropic-sdk.js?v=20261221055429';
+const APP_VERSION='20261221055429';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -389,9 +389,31 @@ let elOff=false,elAbort=new AbortController();
 let elAn=null,elBuf=null;
 function voiceOut(){if(!elAn){elAn=actx.createAnalyser();elAn.fftSize=512;elBuf=new Float32Array(elAn.fftSize);elAn.connect(actx.destination)}return elAn}
 window.reinaVoiceLevel=()=>{if(!elAn||!face.classList.contains('talk'))return 0;elAn.getFloatTimeDomainData(elBuf);let a=0;for(let i=0;i<elBuf.length;i++)a+=elBuf[i]*elBuf[i];return Math.sqrt(a/elBuf.length)};
-function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}}
+// iPhone: the ring/silent switch mutes web audio unless the page plays as media. Two fixes, both done on a tap:
+// ask for a "playback" audio session, and keep a silent <audio> looping so iOS treats her voice like music.
+let silentEl=null;
+function silentWav(){const n=2205,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,22050,true);v.setUint32(28,44100,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function setAudioSession(t){try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
+function ensureAudio(){
+ try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume().catch(()=>{})}catch(e){}
+ setAudioSession(micStream&&micStream.active?'play-and-record':'playback');
+ try{if(!silentEl){silentEl=new Audio(silentWav());silentEl.loop=true;silentEl.setAttribute('playsinline','');silentEl.volume=0.01}if(silentEl.paused)silentEl.play().catch(()=>{})}catch(e){}
+}
+// unlock sound on the very first touch or key press anywhere, not only on Talk
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,ensureAudio,{capture:true,passive:true}));
+let voiceWarned=false;
+function voiceWhyNot(){
+ if(!S.voice)return 'Voice is switched off. Tap “Voice off” at the bottom to turn it back on.';
+ if(!elKey)return 'Reina has no voice key on this phone yet. Open Settings › Voice key and paste your ElevenLabs key.';
+ if(elOff)return '';
+ if(!actx||actx.state!=='running')return 'Tap anywhere on the screen once so your phone lets her speak.';
+ return '';
+}
 const EL_VOICE='nf4MCGNSdM0hxM95ZBQR',EL_MODEL='eleven_flash_v2_5';
 function elReady(){return !elOff&&elKey&&actx}
+function warnNoVoice(){if(voiceWarned)return;const w=voiceWhyNot();if(w){voiceWarned=true;sys(w)}}
 // Streams raw PCM from ElevenLabs and plays each chunk as soon as it arrives.
 const EL_RATE=22050;
 let elT=0,elSources=[],elTimers=[],elChain=Promise.resolve(),elGen=0;
@@ -498,6 +520,7 @@ async function send(text,voice){
  curEl=bubble('r','');curEl.textContent='…';curText='';spoken='';
  setMood('thinking');setPhase('thinking');
  let queued=0;
+ ensureAudio();if(!elReady())warnNoVoice();
  const speakNow=voice||live||elReady();
  const holdText=speakNow&&elReady(); // show her words as she says them
  const el=curEl;let shown='';
@@ -672,6 +695,7 @@ async function openMic(){
  proc=actx.createScriptProcessor(2048,1,1);
  proc.onaudioprocess=e=>onFrame(e.inputBuffer.getChannelData(0));
  src.connect(proc);proc.connect(actx.destination);
+ setAudioSession('play-and-record');
  return true;
 }
 function micHelp(){
@@ -721,7 +745,7 @@ $('keyForget').addEventListener('click',()=>{try{localStorage.removeItem(KKEY)}c
 
 /* ---------- setup: ElevenLabs ---------- */
 const elSetup=$('elSetup'),elNote=$('elNote');
-function elStateUI(){$('elState').textContent=elKey?'Voice: on':'Voice: off. Tap Voice key to give Reina her voice.'}
+function elStateUI(){$('elState').textContent=elKey?(elOff?'Voice: paused after an ElevenLabs error. Tap Hear her to retry.':'Voice: on'):'Voice: off. Tap Voice key to give Reina her voice.'}
 async function elCheck(k){
  const r=await fetch('https://api.elevenlabs.io/v1/voices/'+EL_VOICE,{headers:{'xi-api-key':k}});
  if(!r.ok){const e=new Error('check');e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}
@@ -758,7 +782,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  info(mk?'loading':'locked (open your unlock link once)');
  if(!mk)sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221054940');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221055429');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -768,7 +792,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221054940'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221055429'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vl.hidden=true;console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
