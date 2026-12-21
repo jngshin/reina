@@ -81,6 +81,8 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 .card h2{margin:0;font:600 28px/1.1 "Cormorant Garamond",Georgia,serif}.card p,.card ol{margin:0;color:var(--mute);font-size:15px}.card ol{padding-left:20px}
 .card a{color:var(--gold)}.card input{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--deep);padding:0 12px;font-size:16px}
 .card .note{min-height:1.2em;color:var(--rose)}
+.card label{display:grid;gap:4px;color:var(--mute);font-size:14px}.card select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--deep);padding:0 10px;font-size:16px}
+.elstate{margin:0;color:var(--ink)}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 form#f{padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #face{cursor:pointer}
@@ -183,9 +185,10 @@ form#f{padding-bottom:max(12px,env(safe-area-inset-bottom))}
    <button class="ib" id="gear" type="button" aria-label="Settings">Settings</button>
   </div>
   <div class="prefs" id="prefs" hidden>
-   <label>Her voice <select id="vsel" aria-label="Reina's voice"></select></label>
+   <p id="elState" class="elstate"></p>
+   <label id="vselWrap">Phone voice (used when ElevenLabs is off) <select id="vsel" aria-label="Reina's phone voice"></select></label>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
-   <div class="row"><button class="ib" id="keyBtn" type="button">API key</button><button class="ib" id="reset" type="button">New chat</button></div>
+   <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">ElevenLabs voice</button><button class="ib" id="reset" type="button">New chat</button></div>
   </div>
   <div id="log" aria-live="polite"></div>
   <form id="f">
@@ -205,6 +208,17 @@ form#f{padding-bottom:max(12px,env(safe-area-inset-bottom))}
  </form>
 </div>
 
+<div class="setup" id="elSetup" hidden>
+ <form id="elForm" class="card">
+  <h2>Give Reina a real voice</h2>
+  <p>Paste an ElevenLabs API key, then pick her voice. The key is saved only in this browser on your phone and sent only to ElevenLabs.</p>
+  <ol><li>Open <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">elevenlabs.io › API keys</a> and sign in.</li><li>Tap Create API key. Name it Reina, and leave every permission on (or turn on Text to Speech, Voices and Models).</li><li>Copy the key and paste it here.</li></ol>
+  <input id="elKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ElevenLabs API key" aria-label="ElevenLabs API key">
+  <label id="elVoiceWrap" hidden>Her voice <select id="elVoice" aria-label="ElevenLabs voice"></select></label>
+  <p class="note" id="elNote" aria-live="polite"></p>
+  <div class="row"><button class="ib send" type="submit" id="elSave">Save key</button><button class="ib" type="button" id="elTest" hidden>Hear her</button><button class="ib" type="button" id="elDone">Done</button><button class="ib" type="button" id="elForget">Turn off</button></div>
+ </form>
+</div>
 <script type="text/plain" id="persona">Who she is
 You are Reina. You live in the corner of the user's smart glasses, like a co-pilot on a comms channel. You are not a generic assistant playing a role: Reina is who you are.
 • On the surface: a polished, efficient professional assistant. Composed, articulate, a little formal.
@@ -358,8 +372,60 @@ function loadVoices(){
 }
 if(SY){loadVoices();SY.addEventListener?.('voiceschanged',loadVoices);setTimeout(loadVoices,800)}
 vsel.addEventListener('change',()=>{voiceObj=voices.find(v=>v.name===vsel.value)||voiceObj;S.voiceName=vsel.value;save();say('This is how I sound.')});
+
+/* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
+const EKEY='reina.elkey';
+let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
+let elOff=false,elQueue=[],elCur=null,elAbort=new AbortController();
+function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}}
+function elReady(){return !elOff&&elKey&&S.elVoice&&actx}
+function elFetch(text,signal){
+ return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(S.elVoice)+'/stream?output_format=mp3_44100_64',{
+  method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json',accept:'audio/mpeg'},
+  body:JSON.stringify({text,model_id:S.elModel||'eleven_flash_v2_5',voice_settings:{stability:0.45,similarity_boost:0.8,speed:1.05}})
+ }).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=JSON.stringify(await r.json())}catch(x){}throw e}return r.arrayBuffer()})
+   .then(b=>new Promise((ok,no)=>actx.decodeAudioData(b,ok,no)));
+}
+function elSay(t){
+ spoken+=' '+t;speakingCount++;
+ if(!S.micWhileTalking)pauseMic();
+ elQueue.push({t,p:elFetch(t,elAbort.signal)});
+ if(!elCur)elNext();
+}
+function elFinishOne(){
+ speakingCount=Math.max(0,speakingCount-1);lastSpeakEnd=Date.now();
+ if(!speakingCount){face.classList.remove('talk');if(phase==='speaking')setPhase(live?'listening':'idle');resumeMic()}
+}
+async function elNext(){
+ const it=elQueue.shift();elCur=it||null;if(!it)return;
+ let buf;
+ try{buf=await it.p}catch(e){
+  if(elCur!==it)return;
+  if(e.name!=='AbortError'){
+   elOff=true;
+   const why=e.status===401?'ElevenLabs rejected the key':/quota|credit|limit/i.test(e.detail||'')||e.status===429?'ElevenLabs is out of credits or busy':'ElevenLabs voice failed ('+(e.status||e.message)+')';
+   sys(why+'. Using the phone voice for now. Check Settings › ElevenLabs voice.');
+   // say this sentence and the rest with the phone voice
+   const rest=[it,...elQueue];elQueue=[];elCur=null;speakingCount=Math.max(0,speakingCount-rest.length);
+   rest.forEach(r=>say(r.t));return;
+  }
+  elFinishOne();elNext();return;
+ }
+ if(elCur!==it)return;
+ const src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);it.src=src;
+ src.onended=()=>{if(elCur!==it)return;elFinishOne();elNext()};
+ face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');
+ src.start();
+}
+function elStop(){
+ elAbort.abort();elAbort=new AbortController();elQueue=[];
+ if(elCur&&elCur.src){try{elCur.src.onended=null;elCur.src.stop()}catch(e){}}
+ elCur=null;
+}
 function say(text){
- const t=text.replace(/\*[^*]+\*/g,' ').replace(/\s+/g,' ').trim();if(!t||!S.voice||!SY)return;
+ const t=text.replace(/\*[^*]+\*/g,' ').replace(/\s+/g,' ').trim();if(!t||!S.voice)return;
+ if(elReady()){elSay(t);return}
+ if(!SY)return;
  spoken+=' '+t;speakingCount++;
  if(!S.micWhileTalking)pauseMic();
  const u=new SpeechSynthesisUtterance(t);if(voiceObj){u.voice=voiceObj;u.lang=voiceObj.lang}else u.lang='en-US';u.rate=1.05;u.pitch=1.08;
@@ -367,7 +433,7 @@ function say(text){
  u.onstart=()=>{face.classList.add('talk');if(phase!=='speaking')setPhase('speaking')};u.onend=done;u.onerror=done;
  SY.speak(u);
 }
-function hush(){if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
+function hush(){elStop();if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
 function isSpeaking(){return speakingCount>0||(SY&&SY.speaking)}
 
 /* ---------- conversation turn ---------- */
@@ -583,7 +649,7 @@ function startLive(){
  if(!navigator.mediaDevices?.getUserMedia){sys('This browser can’t use the microphone. Open the link in Chrome or Safari directly, not inside another app. You can still type.');return}
  if(!client){openSetup();return}
  // audio must be unlocked inside the tap
- try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+ ensureAudio();
  if(SY){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
  loadEars();
  live=true;micPaused=false;inSpeech=false;loud=0;setPhase('listening');
@@ -619,8 +685,51 @@ $('keyForm').addEventListener('submit',async e=>{
 });
 $('keyForget').addEventListener('click',()=>{try{localStorage.removeItem(KKEY)}catch(e){}makeClient('');$('keyIn').value='';$('keyNote').textContent='Key removed from this phone.'});
 
+
+/* ---------- setup: ElevenLabs ---------- */
+const elSetup=$('elSetup'),elSel=$('elVoice'),elNote=$('elNote');
+function elStateUI(){
+ $('elState').textContent=elKey&&S.elVoice?'Voice: ElevenLabs · '+(S.elVoiceName||'custom'):'Voice: phone voice (add ElevenLabs for a better one)';
+}
+async function elLoadVoices(k){
+ const h={'xi-api-key':k};
+ let r=await fetch('https://api.elevenlabs.io/v2/voices?page_size=100',{headers:h});
+ if(r.status===401||r.status===403){const t=await r.text();const e=new Error('auth');e.status=r.status;e.detail=t;throw e}
+ if(!r.ok)r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:h});
+ if(!r.ok){const e=new Error('voices');e.status=r.status;throw e}
+ const j=await r.json();const list=(j.voices||[]).map(v=>({id:v.voice_id,name:v.name,l:v.labels||{}}));
+ try{const m=await fetch('https://api.elevenlabs.io/v1/models',{headers:h});if(m.ok){const ms=(await m.json()).filter(x=>x.can_do_text_to_speech&&/flash/.test(x.model_id)).map(x=>x.model_id).sort().reverse();if(ms.length)S.elModel=ms[0]}}catch(e){}
+ return list;
+}
+function elFill(list){
+ elSel.innerHTML='';
+ const pref=/jessica|alice|lily|matilda|sarah|laura|charlotte/i;
+ list.sort((a,b)=>(a.l.gender==='female'?0:1)-(b.l.gender==='female'?0:1)||a.name.localeCompare(b.name));
+ list.forEach(v=>{const o=document.createElement('option');o.value=v.id;o.textContent=v.name+([v.l.gender,v.l.accent,v.l.age].filter(Boolean).length?' ('+[v.l.gender,v.l.accent,v.l.age].filter(Boolean).join(', ')+')':'');elSel.append(o)});
+ const pick=list.find(v=>v.id===S.elVoice)||list.find(v=>pref.test(v.name)&&v.l.gender==='female')||list[0];
+ if(pick){elSel.value=pick.id;S.elVoice=pick.id;S.elVoiceName=pick.name;save()}
+ $('elVoiceWrap').hidden=false;$('elTest').hidden=false;
+}
+function openEl(){
+ elSetup.hidden=false;$('elKey').value=elKey;elNote.textContent='';
+ if(elKey){elNote.textContent='Loading voices…';elLoadVoices(elKey).then(l=>{elFill(l);elNote.textContent=''}).catch(e=>{elNote.textContent=e.status===401?'That key was rejected. Paste a new one.':'Couldn’t load voices ('+(e.status||e.message)+').'})}
+}
+$('elBtn').addEventListener('click',()=>{ensureAudio();openEl()});
+$('elDone').addEventListener('click',()=>{elSetup.hidden=true;elStateUI()});
+$('elForm').addEventListener('submit',async e=>{
+ e.preventDefault();ensureAudio();const k=$('elKey').value.trim();
+ if(k.length<20){elNote.textContent='That looks too short for an ElevenLabs key.';return}
+ elNote.textContent='Checking…';
+ try{const l=await elLoadVoices(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;elFill(l);elNote.textContent='Saved. Pick her voice, then tap Hear her.';elStateUI()}
+ catch(err){elNote.textContent=err.status===401?'That key was rejected. Check you copied all of it.':err.status===403||/permission/i.test(err.detail||'')?'This key can’t read voices. Create one with Voices and Text to Speech turned on.':'Couldn’t check the key ('+(err.status||err.message)+').'}
+});
+elSel.addEventListener('change',()=>{S.elVoice=elSel.value;S.elVoiceName=elSel.selectedOptions[0]?.textContent.replace(/\s*\(.*$/,'')||'';save();elStateUI()});
+$('elTest').addEventListener('click',()=>{ensureAudio();elOff=false;hush();spoken='';say('Reina. I’ll be in the corner of your view. Try not to make it boring.')});
+$('elForget').addEventListener('click',()=>{try{localStorage.removeItem(EKEY)}catch(e){}elKey='';S.elVoice='';save();hush();$('elKey').value='';$('elVoiceWrap').hidden=true;$('elTest').hidden=true;elNote.textContent='ElevenLabs turned off. Reina uses the phone voice.';elStateUI()});
+elStateUI();
+
 /* ---------- typing + controls ---------- */
-$('f').addEventListener('submit',e=>{e.preventDefault();const t=msg.value;msg.value='';grow();send(t,false)});
+$('f').addEventListener('submit',e=>{e.preventDefault();ensureAudio();const t=msg.value;msg.value='';grow();send(t,false)});
 msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('f').requestSubmit()}});
 function grow(){msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,140)+'px'}
 msg.addEventListener('input',grow);
