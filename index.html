@@ -744,11 +744,26 @@ elStateUI();
 window.reinaTalking=()=>face.classList.contains('talk');
 {
  const vl=$('vrmLoad');
- // loaded separately so the chat keeps working even if the 3D part can't load
- import('./avatar.js').then(({startAvatar})=>{avatar=startAvatar({canvas:$('vrm'),url:'./models/reina.vrm',
-  onProgress:p=>{vl.hidden=false;vl.textContent='Loading Reina… '+p+'%'},
-  onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral')},
-  onFail:e=>{vl.hidden=true;console.warn('3D model failed',e)}})}).catch(e=>console.warn('3D unavailable',e));
+ // Her model is stored encrypted; the key arrives once through a private link (#k=...) and stays on this phone.
+ const MKEY='reina.modelkey';
+ const hk=location.hash.match(/k=([A-Za-z0-9_-]{40,})/);
+ if(hk){try{localStorage.setItem(MKEY,hk[1])}catch(e){}window.history.replaceState(null,'',location.pathname+location.search)}
+ let mk='';try{mk=localStorage.getItem(MKEY)||''}catch(e){}
+ async function loadModel(){
+  const r=await fetch('./models/reina.vrm.enc');if(!r.ok)throw new Error('model '+r.status);
+  const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
+  const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
+  const raw=Uint8Array.from(atob(mk.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-mk.length%4)%4)),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},key,all.slice(12));
+ }
+ if(mk&&window.crypto?.subtle){
+  // loaded separately so the chat keeps working even if the 3D part can't load
+  Promise.all([import('./avatar.js'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral')},
+   onFail:e=>{vl.hidden=true;console.warn('3D model failed',e)}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
+ }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
 }
 

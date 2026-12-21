@@ -15,7 +15,7 @@ const MOOD = {
 };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
-export function startAvatar({ canvas, url, onProgress, onReady, onFail }) {
+export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -55,7 +55,7 @@ export function startAvatar({ canvas, url, onProgress, onReady, onFail }) {
 
   const loader = new GLTFLoader();
   loader.register((p) => new VRMLoaderPlugin(p));
-  loader.load(url, (gltf) => {
+  const onLoad = (gltf) => {
     vrm = gltf.userData.vrm;
     if (!vrm) { onFail?.(new Error('not a VRM file')); return; }
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -70,7 +70,9 @@ export function startAvatar({ canvas, url, onProgress, onReady, onFail }) {
     restPose();
     fit();
     onReady?.(vrm);
-  }, (e) => { if (e.total) onProgress?.(Math.round(e.loaded / e.total * 100)); }, (e) => onFail?.(e));
+  };
+  if (data) loader.parse(data, '', onLoad, (e) => onFail?.(e));
+  else loader.load(url, onLoad, (e) => { if (e.total) onProgress?.(Math.round(e.loaded / e.total * 100)); }, (e) => onFail?.(e));
 
   function bone(n) { return vrm?.humanoid.getNormalizedBoneNode(n); }
   function restPose() {

@@ -9,6 +9,6 @@ Listening opens the microphone once per visit and turns speech into text on the 
 
 ## Her 3D model
 
-`models/reina.vrm` is the model the app shows (three-vrm 3.6.1 + three.js 0.187.0, loaded from jsDelivr). Until Reina's own model is ready it is pixiv's `VRM1_Constraint_Twist_Sample.vrm` from the three-vrm repository (VRM Public License 1.0: redistribution and modification allowed, credit not required). To swap in her real model, replace `models/reina.vrm` with her VRoid export (VRM 1.0 or 0.x). If the model can't load, the app falls back to the drawn portrait.
+Reina's model is private. `models/reina.vrm.enc` is her VRoid model encrypted with AES-256-GCM (12-byte IV, then ciphertext). The app decrypts it in the browser with a key that is opened once on the phone through a private link (`#k=...`) and kept in that browser only. Without the key the app shows the drawn portrait. The viewer is `avatar.js` (three-vrm 3.6.1 + three.js 0.187.0 from jsDelivr).
 
 Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`, `blush` and `gum` are used if the model has them.
