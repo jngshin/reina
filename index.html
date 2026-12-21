@@ -224,8 +224,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221082106';
-const APP_VERSION='20261221082106';
+import Anthropic from './anthropic-sdk.js?v=20261221082713';
+const APP_VERSION='20261221082713';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -253,13 +253,39 @@ makeClient(getKey());
 let avatar=null;
 function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;moodTag.textContent=MOODS[m];avatar?.setMood(m)}
 function parse(t){
- let mood=null;const mm=t.match(/^\s*\[mood:\s*([a-z]+)\]\s*/i);
+ let mood=null,len=null;const mm=t.match(/^\s*\[mood:\s*([a-z]+)\]\s*/i);
  if(mm){mood=mm[1].toLowerCase();t=t.slice(mm[0].length)}
- else if(/^\s*\[[^\]]*$/.test(t))t='';
- return{mood,text:capWords(cap3(clean(t)))}
+ const lm=t.match(/^\s*\[len:\s*([a-z]+)\]\s*/i);
+ if(lm){len=lm[1].toLowerCase();t=t.slice(lm[0].length)}
+ if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
+ return{mood,len,text:capWords(cap3(clean(t)),lenCap(len))}
+}
+/* ---------- how long should she talk ---------- */
+// Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
+const LEN_WORDS={short:15,medium:35,long:60};
+let turnHint=null; // set per turn from your message: what length the app thinks fits
+function hintFor(text){
+ const w=text.split(/\s+/).filter(Boolean).length;
+ const avg=(S.avgWords||12);
+ const ask=/\b(why|how|explain|tell me|what happened|what is|what's|who was|describe|story|walk me through|go on|more|elaborate|details?)\b/i.test(text);
+ const more=/^(go on|and\??|tell me more|keep going|continue|more|then what|and then)\b/i.test(text.trim());
+ let lvl=0; // 0 short, 1 medium, 2 long
+ if(ask)lvl++;
+ if(w>avg*1.6&&w>14)lvl++;
+ if(more)lvl=2;
+ lvl+=Math.round(S.lenBias||0);
+ return ['short','medium','long'][Math.max(0,Math.min(2,lvl))];
+}
+function lenCap(len){
+ if(!turnHint)return 70;
+ const order=['short','medium','long'];
+ let a=order.indexOf(len),h=order.indexOf(turnHint);if(a<0)a=h;
+ // her call can go one step past the app's guess, never two; when unsure stay short
+ const lvl=Math.min(a,h+1);
+ return LEN_WORDS[order[Math.max(0,lvl)]]+5;
 }
 // safety net: at most 40 words, cut at a sentence end when possible
-function capWords(t){const w=t.split(/\s+/);if(w.length<=70)return t;const cut=w.slice(0,70).join(' ');const m=cut.match(/^[\s\S]*[.!?…]["”’)]*(?=\s|$)/);return m&&m[0].split(/\s+/).length>=4?m[0]:cut.replace(/[,;:—-]*$/,'')+'…'}
+function capWords(t,max=70){const w=t.split(/\s+/);if(w.length<=max)return t;const cut=w.slice(0,max).join(' ');const m=cut.match(/^[\s\S]*[.!?…]["”’)]*(?=\s|$)/);return m&&m[0].split(/\s+/).length>=4?m[0]:cut.replace(/[,;:—-]*$/,'')+'…'}
 // safety net: never more than three sentences
 function cap3(t){const re=/[.!?…]+["”’)]*(?=\s|$)/g;let m,n=0;while((m=re.exec(t))){const before=t.slice(Math.max(0,m.index-4),m.index);if(m[0]==='.'&&/(^|\s)(Mr|Mrs|Ms|Dr|St|vs|etc|e\.g|i\.e)$/i.test(before))continue;if(++n===6)return t.slice(0,m.index+m[0].length)}return t}
 // never show or speak stage directions like *a small pause* or [sighs]
@@ -302,15 +328,19 @@ function setStatus(t){status.textContent=t}
 const SYSTEM_STABLE=PERSONA+`
 
 ---
-Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: match the moment: banter, greetings and quick reactions get 5 to 20 words; when they ask you to explain, tell a story or answer a real question, take up to about 60 words. Always short punchy sentences, never a paragraph. Rhythm to copy: "Rizz, huh... How nice for you." / "Wrong. It burned slowly, over centuries. Ask me how." / "Morning. You look like you skipped breakfast." / "Printer? I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
+Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: match the moment, and when unsure, go short. Always short punchy sentences, never a paragraph.
+Length levels (you pick one per reply with a tag, see Reply format):
+- short (up to 15 words): banter, greetings, reactions, yes/no. "Rizz, huh... How nice for you." / "Morning. You look like you skipped breakfast."
+- medium (up to 35 words): a real question with a simple answer. Give the headline, then offer more. "Slowly, over centuries. Caesar's fire hurt it, but budget cuts and neglect finished the job. Want the culprits?"
+- long (up to 60 words): only when they ask you to explain, tell a story or go on. Still spoken, still punchy. Rhythm to copy: "Rizz, huh... How nice for you." / "Wrong. It burned slowly, over centuries. Ask me how." / "Morning. You look like you skipped breakfast." / "Printer? I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Your memory of the user and your closeness level are in the next part of these instructions. They are your own memory from earlier chats, not something shown to the user: use them naturally, the way a friend just remembers things. Each turn ends with a short note from the app giving the local time; it is not from the user and never needs mentioning.
 
-Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then your spoken words. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
+Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
 function turnNote(voice){
  const now=new Date();
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Length: short for banter, up to about 60 words only if they asked you to explain or tell.`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}.`;
 }
 function memoryBlock(){
  return `What you remember about the user, from your own earlier chats with them: ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.`;
@@ -452,6 +482,7 @@ function interrupt(){
  if(stream){try{stream.abort()}catch(e){}stream=null}
  turn++;
  if(curText&&phase==='thinking'){curEl?.remove();curText=''}
+ if(phase==='speaking')S.lenBias=Math.max(-1,(S.lenBias||0)-0.1);
  if(curText){
   const p=parse(curText);
   const said=(curEl&&curEl.textContent!=='…'&&elKey)?curEl.textContent:p.text;
@@ -471,6 +502,9 @@ async function send(text,voice,redo){
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
  else{S.msgs.push({role:'user',content:text});S.userCount++;bubble('u',text)}
+ {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
+  // feedback: "go on" after a short reply means she was too brief
+  if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
  S.last=Date.now();save();
  const my=++turn;
  curEl=bubble('r','');curEl.textContent='…';curText='';spoken='';
@@ -489,7 +523,7 @@ async function send(text,voice,redo){
  };
  try{
   stream=client.messages.stream({
-   model:MODEL,max_tokens:200,
+   model:MODEL,max_tokens:180,
    thinking:{type:'disabled'},output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}},{type:'text',text:memoryBlock()}],
    messages:[...history(),{role:'system',content:turnNote(speakNow)}]
@@ -505,7 +539,8 @@ async function send(text,voice,redo){
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow)flush(curText,true);else say(p.text);
-  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+p.text});save();
+  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+p.text});
+  (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();
   curEl=null;stream=null;curText='';
   if(!isSpeaking())setPhase(live?'listening':'idle');
   if(S.userCount%16===0)remember();
@@ -811,7 +846,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221082106');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221082713');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -821,7 +856,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221082106'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221082713'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
