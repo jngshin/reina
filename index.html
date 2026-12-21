@@ -235,8 +235,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221230300';
-const APP_VERSION='20261221230300';
+import Anthropic from './anthropic-sdk.js?v=20261221230313';
+const APP_VERSION='20261221230313';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -393,7 +393,7 @@ async function newsCheck(){
  newsBusy=true;
  try{
   const ctry=userCountry()||'US';
-  const msgs=[{role:'user',content:`Today is ${new Date().toDateString()}. Search the news once or twice for today's biggest world headlines and the biggest headlines in country code ${ctry}. ${S.notes?'Also search once for real news from the last day or two tied to the interests, work, studies or hobbies in these notes about the user: '+S.notes.slice(0,500)+' '}Then reply with JSON only, no other text: {"stories":[{"headline":"...","what":"one plain sentence of what happened","impact":1-10,"serious":true|false,"personal":true|false}]} with at most 6 stories. personal = it matters specifically because of the user's interests in the notes (only if it clearly does). Impact scale: 10 = historic, the kind of thing everyone will remember where they were (a war starting, a head of state dying, a huge disaster, a world-changing event); 9 = major news nearly everyone is talking about; 7-8 = big national news; 5-6 = notable; below 5 = routine. Be strict: most days nothing is above 8. serious = involves deaths, disaster, violence or real suffering. Only include facts the search results support.`}];
+  const msgs=[{role:'user',content:`Today is ${new Date().toDateString()}. Search the news once or twice for today's biggest world headlines and the biggest headlines in country code ${ctry}. ${S.notes?'Also search once for real news from the last day or two tied to the interests, work, studies or hobbies in these notes about the user: '+S.notes.slice(0,500)+' ':''}Then reply with JSON only, no other text: {"stories":[{"headline":"...","what":"one plain sentence of what happened","impact":1-10,"serious":true|false,"personal":true|false}]} with at most 6 stories. personal = it matters specifically because of the user's interests in the notes (only if it clearly does). Impact scale: 10 = historic, the kind of thing everyone will remember where they were (a war starting, a head of state dying, a huge disaster, a world-changing event); 9 = major news nearly everyone is talking about; 7-8 = big national news; 5-6 = notable; below 5 = routine. Be strict: most days nothing is above 8. serious = involves deaths, disaster, violence or real suffering. Only include facts the search results support.`}];
   let r;
   for(let i=0;i<3;i++){
    r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1500,output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:4}],messages:msgs});
@@ -1109,7 +1109,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221230300');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221230313');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1120,7 +1120,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221230300'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221230313'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
