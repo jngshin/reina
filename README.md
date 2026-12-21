@@ -5,7 +5,13 @@ Open the GitHub Pages site in Chrome (or Safari) on iPhone, paste your own Claud
 
 `anthropic-sdk.js` is `@anthropic-ai/sdk` 1.23.0 bundled for the browser with esbuild.
 
-Listening opens the microphone once per visit and turns speech into text on the phone with a small speech model (Moonshine tiny, falling back to Whisper tiny) run by @huggingface/transformers 4.3.2 (loaded from jsDelivr). The model downloads once, then the browser caches it.
+## Voice
+
+`voice.js` holds the two live ElevenLabs connections; `index.html` decides what to do with them.
+
+- Listening: Scribe v3 Live with turn prediction, one connection per visit. Sound is only sent while someone is talking, because every second sent is billed. When the model thinks you are probably done, the reply is drafted; it is spoken only once the turn is confirmed, and undone if you carry on.
+- Speaking: Eleven v4 Turbo over the text-to-dialogue WebSocket, one connection per reply. Settings has a switch back to Flash v2.5.
+- If either fails, the app says so and uses the earlier path (Scribe v2 per phrase, then a small on-phone model run by @huggingface/transformers 4.3.2; Flash v2.5 for speech).
 
 ## Her 3D model
 
