@@ -126,8 +126,8 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <p id="diagFull" style="color:var(--mute);font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0"></p>
    <label style="display:block;margin:8px 0">Emotion: <b id="emoV"></b>/10<br><input type="range" id="emo" min="1" max="10" step="1" style="width:100%"></label>
    <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
-    <p style="font-size:12px;color:var(--mute)">Log key (GitHub, optional): sends each session's numbers to your private reina-logs repo.</p>
-    <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p></details>
+    <p style="font-size:12px;color:var(--mute)">Every conversation's text transcript (no audio) and its numbers are saved on this phone. With a log key (GitHub), they're also sent to your private reina-logs repo.</p>
+    <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p><div class="row"><button class="ib" id="trDl" type="button">Download all transcripts</button></div></details>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button></div>
   </div>
@@ -231,8 +231,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221084558';
-const APP_VERSION='20261221084558';
+import Anthropic from './anthropic-sdk.js?v=20261221085734';
+const APP_VERSION='20261221085734';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -295,8 +295,13 @@ let sess=null;
 try{sess=JSON.parse(localStorage.getItem('reina.sess')||'null')}catch(e){}
 function newSess(){const d=new Date();return{id:d.toISOString().replace(/[:.]/g,'-'),startLocal:d.toString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,start:Date.now(),end:Date.now(),talkMs:0,claude:{},ttsChars:0,sttSec:0,turns:0}}
 function curSess(){const now=Date.now();if(!sess||now-sess.end>SESSION_GAP){if(sess)archiveSess(sess);sess=newSess()}sess.end=now;return sess}
-function archiveSess(x){try{const all=JSON.parse(localStorage.getItem('reina.sessions')||'[]');all.push(x);while(all.length>60)all.shift();localStorage.setItem('reina.sessions',JSON.stringify(all))}catch(e){}pushLog(x,true)}
+function archiveSess(x){try{const all=JSON.parse(localStorage.getItem('reina.sessions')||'[]');all.push(x);
+ // keep as much as the phone allows; the private repo is the permanent copy
+ for(;;){try{localStorage.setItem('reina.sessions',JSON.stringify(all));break}catch(e){if(all.length<=1)break;all.shift()}}}catch(e){}pushLog(x,true)}
 function saveSess(){try{localStorage.setItem('reina.sess',JSON.stringify(sess))}catch(e){}}
+function note(who,text){if(!text)return;const x=curSess();(x.lines=x.lines||[]).push({at:Date.now(),who,text});saveSess()}
+function transcriptMd(x){const fmt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+ return '# Conversation with Reina, '+new Date(x.start).toLocaleString([], {weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(x.timeZone?' ('+x.timeZone+')':'')+'\n\n'+(x.lines||[]).map(l=>'**'+fmt(l.at)+' '+(l.who==='u'?'You':'Reina')+':** '+l.text).join('\n\n')+'\n'}
 function bill(model,u){if(!u)return;const c=curSess().claude,m=c[model]||(c[model]={in:0,out:0,cacheW:0,cacheR:0,calls:0});
  m.in+=u.input_tokens||0;m.out+=u.output_tokens||0;m.cacheW+=u.cache_creation_input_tokens||0;m.cacheR+=u.cache_read_input_tokens||0;m.calls++;saveSess()}
 function claudeUSD(c){let d=0;for(const [k,m] of Object.entries(c||{})){const [pi,po]=PRICE[k]||[4,20];d+=(m.in*pi+m.cacheW*pi*1.25+m.cacheR*pi*0.1+m.out*po)/1e6}return d}
@@ -311,12 +316,17 @@ const LOGKEY='reina.logkey',LOGREPO='jngshin/reina-logs';
 let logShas={};
 async function pushLog(x,final){
  let k='';try{k=localStorage.getItem(LOGKEY)||''}catch(e){}if(!k||!x)return;
- const {_tts0,_stt0,...clean}=x;const body={...clean,endLocal:new Date(x.end).toString(),minutes:Math.round((x.end-x.start)/6000)/10,claudeUSD:+claudeUSD(x.claude).toFixed(5),ttsCredits:Math.round(x.ttsChars/2),final:!!final,app:APP_VERSION};
+ const {_tts0,_stt0,lines,...clean}=x;const body={...clean,endLocal:new Date(x.end).toString(),minutes:Math.round((x.end-x.start)/6000)/10,claudeUSD:+claudeUSD(x.claude).toFixed(5),ttsCredits:Math.round(x.ttsChars/2),final:!!final,app:APP_VERSION};
  const path='sessions/'+x.id+'.json',url='https://api.github.com/repos/'+LOGREPO+'/contents/'+path;
  const h={Authorization:'Bearer '+k,Accept:'application/vnd.github+json'};
  try{
   if(!logShas[path]){const g=await fetch(url,{headers:h});if(g.ok)logShas[path]=(await g.json()).sha}
-  const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'session '+x.id,content:btoa(JSON.stringify(body,null,1)),...(logShas[path]?{sha:logShas[path]}:{})})});
+  const b64=t=>btoa(unescape(encodeURIComponent(t)));
+  const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'session '+x.id,content:b64(JSON.stringify(body,null,1)),...(logShas[path]?{sha:logShas[path]}:{})})});
+  if(lines&&lines.length){const tp='transcripts/'+x.id+'.md',tu='https://api.github.com/repos/'+LOGREPO+'/contents/'+tp;
+   if(!logShas[tp]){const g=await fetch(tu,{headers:h});if(g.ok)logShas[tp]=(await g.json()).sha}
+   const tr=await fetch(tu,{method:'PUT',headers:h,body:JSON.stringify({message:'transcript '+x.id,content:b64(transcriptMd(x)),...(logShas[tp]?{sha:logShas[tp]}:{})})});
+   if(tr.ok)logShas[tp]=(await tr.json()).content.sha}
   if(r.ok){logShas[path]=(await r.json()).content.sha;const n=document.getElementById('logNote');if(n)n.textContent='Last sent '+new Date().toLocaleTimeString()}
   else{const n=document.getElementById('logNote');if(n)n.textContent='Log send failed ('+r.status+'). Check the key and that the reina-logs repo exists.'}
  }catch(e){noteErr('log',e)}
@@ -567,7 +577,7 @@ function interrupt(){
  if(curText){
   const p=parse(curText);
   const said=(curEl&&curEl.textContent!=='…'&&elKey)?curEl.textContent:p.text;
-  if(said){S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+said+' —'});if(curEl)fill(curEl,said+' —')}
+  if(said){note('r',said+' —');S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+said+' —'});if(curEl)fill(curEl,said+' —')}
   else curEl?.remove();
  }
  curEl=null;curText='';save();
@@ -583,6 +593,7 @@ async function send(text,voice,redo){
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
  else{S.msgs.push({role:'user',content:text});S.userCount++;bubble('u',text)}
+ if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
   if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
@@ -622,6 +633,7 @@ async function send(text,voice,redo){
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow)flush(curText,true);else say(p.text);
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+p.text});
+  note('r',p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
@@ -953,7 +965,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221084558');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221085734');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -964,7 +976,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221084558'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221085734'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -988,6 +1000,9 @@ spk.addEventListener('click',()=>{S.voice=!S.voice;save();spkUI();if(!S.voice)hu
 const emo=$('emo');S.emo=S.emo||7;emo.value=S.emo;$('emoV').textContent=S.emo;
 function applyEmo(){$('emoV').textContent=S.emo;avatar?.setIntensity?.(0.55+S.emo*0.07)}
 emo.addEventListener('input',()=>{S.emo=+emo.value;save();applyEmo()});
+$('trDl').addEventListener('click',()=>{let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess)all.push(sess);
+ const md=all.filter(x=>x.lines&&x.lines.length).map(transcriptMd).join('\n---\n\n')||'No transcripts yet.\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='reina-transcripts.md';document.body.append(a);a.click();a.remove()});
 $('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim();const n=$('logNote');
  if(!k){try{localStorage.removeItem(LOGKEY)}catch(e){}n.textContent='Log key removed.';return}
  n.textContent='Checking…';
