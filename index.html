@@ -234,8 +234,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221162736';
-const APP_VERSION='20261221162736';
+import Anthropic from './anthropic-sdk.js?v=20261221182757';
+const APP_VERSION='20261221182757';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -421,13 +421,33 @@ Write for the ear: real spoken reactions, like "oh", "ugh", "hm", "wait", "haha"
 
 Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
+// major holidays: worked out exactly for the US, otherwise named by country so she can recognise them
+function userCountry(){try{return new Intl.Locale(navigator.language).maximize().region||''}catch(e){return ''}}
+function nthDow(y,m,dow,n){const d=new Date(y,m,1);let c=0;for(;;){if(d.getDay()===dow&&++c===n)return d.getDate();d.setDate(d.getDate()+1)}}
+function lastDow(y,m,dow){const d=new Date(y,m+1,0);while(d.getDay()!==dow)d.setDate(d.getDate()-1);return d.getDate()}
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return [mo-1,da]}
+function holidayToday(now){
+ const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),c=userCountry();const is=(mm,dd)=>m===mm&&d===dd;const [em,ed]=easter(y);
+ const common=[[0,1,'New Year\'s Day'],[1,14,'Valentine\'s Day'],[9,31,'Halloween'],[11,24,'Christmas Eve'],[11,25,'Christmas'],[11,31,'New Year\'s Eve'],[em,ed,'Easter']];
+ const us=c==='US'?[[0,nthDow(y,0,1,3),'Martin Luther King Jr. Day'],[1,nthDow(y,1,1,3),'Presidents\' Day'],[2,17,'St. Patrick\'s Day'],[4,nthDow(y,4,0,2),'Mother\'s Day'],[4,lastDow(y,4,1),'Memorial Day'],[5,nthDow(y,5,0,3),'Father\'s Day'],[5,19,'Juneteenth'],[6,4,'the Fourth of July'],[8,nthDow(y,8,1,1),'Labor Day'],[10,11,'Veterans Day'],[10,nthDow(y,10,4,4),'Thanksgiving']]:[];
+ const hit=[...common,...us].find(([mm,dd])=>is(mm,dd));return hit?hit[2]:''}
 function turnNote(voice){
  const now=new Date();
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.`;
+ const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
+ if(bday)S.bdayWished=now.getFullYear();
+ const today=now.getFullYear()+'-'+md,hol=holidayToday(now),ctry=userCountry();
+ let holNote='';
+ if(S.holWished!==today){
+  if(hol)holNote=' Today is '+hol+': greet them for it now (for example "Hey, merry Christmas!"), in your own way.';
+  else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
+  if(holNote&&hol)S.holWished=today;
+ }
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${holNote}`;
 }
 function memoryBlock(){
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
- return `What you remember about the user, from your own earlier chats with them: ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${look}`;
+ return `What you remember about the user, from your own earlier chats with them: ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}`;
 }
 function history(){
  // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
@@ -642,7 +662,7 @@ async function send(text,voice,redo){
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
   if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
-  if(S.userCount%16===0)remember();
+  if(S.userCount%16===0||/\b(birthday|bday|born on|born in)\b/i.test(text||''))remember();
  }catch(e){
   if(my!==turn)return;
   stream=null;face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
@@ -658,10 +678,11 @@ async function send(text,voice,redo){
 async function remember(){
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
-  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'}},required:['notes','level'],additionalProperties:false}}},
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'}},required:['notes','level','birthday'],additionalProperties:false}}},
    messages:[{role:'user',content:`You maintain private memory notes for Reina, a companion character, about the user she talks to.
 Current notes: ${S.notes||'(none)'}
 Current closeness level (1 to 5): ${S.level}
+User's birthday so far: ${S.birthday||'unknown'}. If the conversation reveals the user's own birthday, return it as MM-DD (for example 03-14); otherwise return the current value, or an empty string if unknown.
 Recent conversation:
 ${recent}
 
@@ -669,6 +690,7 @@ Rules for closeness: move up at most one level, only if the recent conversation 
   bill('claude-haiku-5-5',r.usage);
   const txt=r.content.find(b=>b.type==='text')?.text;const out=JSON.parse(txt);
   if(typeof out.notes==='string')S.notes=out.notes.slice(0,900);
+  if(typeof out.birthday==='string'&&/^\d{2}-\d{2}$/.test(out.birthday))S.birthday=out.birthday;
   if(Number.isInteger(out.level))S.level=Math.max(1,Math.min(5,Math.max(S.level-1,Math.min(S.level+1,out.level))));
   save();
  }catch(e){}
@@ -1009,7 +1031,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221162736');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221182757');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1020,7 +1042,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221162736'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221182757'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
