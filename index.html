@@ -294,8 +294,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221055926';
-const APP_VERSION='20261221055926';
+import Anthropic from './anthropic-sdk.js?v=20261221060529';
+const APP_VERSION='20261221060529';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -622,8 +622,53 @@ function loadEars(){
  worker.postMessage({t:'load'});
 }
 function transcribe(audio){
- if(!asrReady){pendingAudio.push(audio);return}
+ if(!asrReady){loadEars();pendingAudio.push(audio);return}
  worker.postMessage({t:'asr',id:++jobId,audio},[audio.buffer]);
+}
+/* ---------- ElevenLabs Scribe (realtime speech to text), with the on-phone model as a fallback ---------- */
+let sttOff=false;
+function sttOn(){return !!elKey&&!sttOff}
+function b64pcm(f){const b=new Uint8Array(f.length*2),v=new DataView(b.buffer);for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}
+ let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});sys(why);loadEars()}
+function sttBegin(){
+ const u={q:[],ws:null,open:false,ending:false,done:false,audio:[],timer:0};
+ (async()=>{
+  try{
+   const r=await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',{method:'POST',headers:{'xi-api-key':elKey}});
+   if(!r.ok){let d='';try{d=await r.text()}catch(x){}const e=new Error('token '+r.status+' '+d.slice(0,120));e.status=r.status;throw e}
+   const {token}=await r.json();if(u.done)return;
+   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&token='+encodeURIComponent(token));
+   u.ws=ws;
+   ws.onopen=()=>{u.open=true;u.q.splice(0).forEach(m=>ws.send(m))};
+   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(x){return}
+    const t=m.message_type;
+    if(t==='partial_transcript'){if(liveEl&&!u.done&&m.text)liveEl.textContent=m.text}
+    else if(t==='committed_transcript'){if(!u.done){u.done=true;clearTimeout(u.timer);try{ws.close()}catch(x){}onTranscript(m.text||'')}}
+    else if(/error|exceeded|limited|throttled/.test(t||'')){sttFallback(u,new Error(t+': '+(m.error||'')),t==='auth_error'||t==='quota_exceeded')}
+   };
+   ws.onerror=()=>sttFallback(u,new Error('connection failed'));
+   ws.onclose=()=>{if(u.ending&&!u.done)sttFallback(u,new Error('closed early'))};
+  }catch(e){sttFallback(u,e,e.status===401||e.status===403)}
+ })();
+ return u;
+}
+function sttSend(u,pcm,commit){
+ const m=JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(pcm),commit:!!commit,sample_rate:16000});
+ if(u.open&&u.ws.readyState===1)u.ws.send(m);else u.q.push(m);
+}
+function sttPush(u,pcm){u.audio.push(pcm);sttSend(u,pcm,false)}
+function sttEnd(u,keep){
+ if(!keep){u.done=true;try{u.ws&&u.ws.close()}catch(x){}return}
+ u.ending=true;sttSend(u,new Float32Array(1600),true); // 100 ms of silence carries the commit
+ u.timer=setTimeout(()=>sttFallback(u,new Error('no reply in 6s')),6000);
+}
+function sttFallback(u,e,fatal){
+ if(u.done)return;u.done=true;clearTimeout(u.timer);try{u.ws&&u.ws.close()}catch(x){}
+ noteErr('ears',e);
+ if(fatal)sttDisable(e&&/401|auth|permission/i.test(String(e.message))?'Your ElevenLabs key can’t do Speech to Text yet, so she’s using the weaker on-phone listener. Turn on Speech to Text for the key (see the chat) and reload.':'ElevenLabs listening stopped ('+(e.message||'error')+'). Using the on-phone listener for now.',e);
+ else loadEars();
+ if(u.ending&&u.audio.length){let n=0;u.audio.forEach(c=>n+=c.length);const a=new Float32Array(n);let o=0;u.audio.forEach(c=>{a.set(c,o);o+=c.length});transcribe(a)}
 }
 const HALLU=/^\s*(\[[^\]]*\]|\([^)]*\)|thank you\.?|thanks for watching[.!]?|you\.?|bye\.?|\.+)\s*$/i;
 function onTranscript(t){
@@ -647,7 +692,7 @@ function showLive(){
  liveEl.textContent='…';log.scrollTop=log.scrollHeight;
 }
 // voice activity detection
-let floor=0.004,inSpeech=false,loud=0,silentMs=0,speechMs=0,chunks=[],pre=[],barged=false;
+let floor=0.004,inSpeech=false,loud=0,silentMs=0,speechMs=0,chunks=[],pre=[],barged=false,utt=null;
 function down(b,sr){
  const r=sr/16000,n=Math.floor(b.length/r),o=new Float32Array(n);
  for(let i=0;i<n;i++){const s=Math.floor(i*r),e=Math.max(s+1,Math.floor((i+1)*r));let a=0;for(let j=s;j<e&&j<b.length;j++)a+=b[j];o[i]=a/(e-s)}
@@ -665,16 +710,17 @@ function onFrame(buf){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
   loud=rms>thr?loud+1:0;
-  if(loud>=3){inSpeech=true;chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;showLive()}
+  if(loud>=3){inSpeech=true;chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;showLive();utt=sttOn()?sttBegin():null;if(utt)chunks.forEach(c=>sttPush(utt,c))}
   return;
  }
- chunks.push(pcm);
+ chunks.push(pcm);if(utt)sttPush(utt,pcm);
  if(rms>thr*0.6){silentMs=0;speechMs+=ms}else silentMs+=ms;
  // cut her off once you've clearly been talking for a moment
  if(!barged&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
  const total=chunks.length*ms;
  if(silentMs>=750||total>=15000){
   inSpeech=false;loud=0;
+  if(utt){const u=utt;utt=null;sttEnd(u,speechMs>=300);if(speechMs<300){liveEl?.remove();liveEl=null}chunks=[];return}
   if(speechMs>=300){
    let n=0;chunks.forEach(c=>n+=c.length);const a=new Float32Array(n);let o=0;chunks.forEach(c=>{a.set(c,o);o+=c.length});
    transcribe(a);
@@ -703,9 +749,9 @@ function startLive(){
  // audio must be unlocked inside the tap
  ensureAudio();
  if(SY){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
- loadEars();
+ if(!sttOn())loadEars();
  live=true;micPaused=false;inSpeech=false;loud=0;setPhase('listening');
- openMic().then(()=>{if(!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
+ openMic().then(()=>{if(!sttOn()&&!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
   noteErr('mic',e);live=false;setPhase('idle');document.body.dataset.phase='off';
   sys(e&&e.name==='NotAllowedError'?micHelp():'The microphone didn’t start ('+(e&&(e.name||e.message))+'). Tap Talk again.');
  });
@@ -753,10 +799,10 @@ $('elForm').addEventListener('submit',async e=>{
  e.preventDefault();ensureAudio();const k=$('elKey').value.trim();
  if(k.length<20){elNote.textContent='That looks too short for an ElevenLabs key.';return}
  elNote.textContent='Checking…';
- try{await elCheck(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI()}
+ try{await elCheck(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI()}
  catch(err){
   if(err.status===401&&/permission|missing/i.test(err.detail||'')){ // key works but can't read voices: still usable for speech
-   elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI();return}
+   elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI();return}
   elNote.textContent=err.status===401?'That key was rejected. Check you copied all of it.':err.status===404?'Reina’s voice isn’t available to this account. Add it to your ElevenLabs voices, then try again.':'Couldn’t check the key ('+(err.status||err.message)+').';
  }
 });
@@ -778,7 +824,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  info(mk?'loading':'locked (open your unlock link once)');
  if(!mk)sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221055926');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221060529');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -788,7 +834,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221055926'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221060529'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vl.hidden=true;console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vl.hidden=true;console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
