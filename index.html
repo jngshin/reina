@@ -235,8 +235,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221230740';
-const APP_VERSION='20261221230740';
+import Anthropic from './anthropic-sdk.js?v=20261221230804';
+const APP_VERSION='20261221230804';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -344,7 +344,9 @@ const LEN_WORDS={short:15,medium:35,long:180};
 // spontaneous quirks: once every 4-5 days (random gap, by date) she opens a new conversation with one unprompted line.
 // Lines are pre-written in the background and checked in code against every line she has ever used, so none repeats.
 const QUIRKS=['a dream you had last night (for example "I dreamt of Paris again last night.")','a line from a classic film that has been stuck in your head, said like your own thought','a historical fact you cannot stop thinking about','a song stuck in your head (a Beatles, 90s rock or K-pop one)','the odd mood you woke up in, and why','a small, strange confession','a tiny observation about the world that bugged you today','a poker hand you keep replaying in your head','a painting you keep thinking about','a question about whether you are real that crossed your mind'];
-let quirkCue='',quirkBusy=false,newsCue=null;
+let quirkCue='',quirkBusy=false,newsCue=null,turnSnap=null;
+// a dropped draft must not use up one-time cues (birthday, holiday, quirk, news): put them back
+function restoreTurnState(){const t=turnSnap;if(!t)return;quirkCue=t.quirkCue;newsCue=t.newsCue;S.bdayWished=t.bdayWished;S.holWished=t.holWished;S.pbWished=JSON.parse(t.pbWished);turnSnap=null;save()}
 const qWords=t=>new Set(t.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(w=>w.length>3));
 function quirkIsNew(line){
  const n=line.toLowerCase().replace(/[^a-z0-9]+/g,'');const w=qWords(line);
@@ -504,6 +506,7 @@ function holidayToday(now){
  const us=c==='US'?[[0,nthDow(y,0,1,3),'Martin Luther King Jr. Day'],[1,nthDow(y,1,1,3),'Presidents\' Day'],[2,17,'St. Patrick\'s Day'],[4,nthDow(y,4,0,2),'Mother\'s Day'],[4,lastDow(y,4,1),'Memorial Day'],[5,nthDow(y,5,0,3),'Father\'s Day'],[5,19,'Juneteenth'],[6,4,'the Fourth of July'],[8,nthDow(y,8,1,1),'Labor Day'],[10,11,'Veterans Day'],[10,nthDow(y,10,4,4),'Thanksgiving']]:[];
  const hit=[...common,...us].find(([mm,dd])=>is(mm,dd));return hit?hit[2]:''}
 function turnNote(voice){
+ turnSnap={quirkCue,newsCue,bdayWished:S.bdayWished,holWished:S.holWished,pbWished:JSON.stringify(S.pbWished||{})};
  let quirk='';
  if(newsCue){const n=newsCue;quirk=` ${n.p&&n.i<9?'News you saw today that ties into what they care about':'Big news today (you saw it)'}: ${n.h}. ${n.w} ${n.p&&n.i<9?'Mention it briefly':'This is historic-level, so mention it briefly'} in your own words with your honest take, once.${n.s?' It is serious: be sober and caring, no jokes, no sass, no conspiracy angle.':''} If they opened with something urgent of their own, deal with that first.`;newsCue=null}
  if(quirkCue){quirk=` Be spontaneously quirky this once: open with this line (you can adjust a word or two to fit): "${quirkCue}" Then respond to them normally. If they opened with a real request or something serious, skip the line and just answer.`;quirkCue=''}
@@ -681,7 +684,7 @@ function setPhase(p){
 }
 function interrupt(){
  if(phase!=='thinking'&&phase!=='speaking')return false;
- {const g=speakGate;if(!g.open){if(g.msg&&S.msgs[S.msgs.length-1]===g.msg)S.msgs.pop();g.el?.remove()}speakGate={open:true,q:[]}}
+ {const g=speakGate;if(!g.open){if(g.msg&&S.msgs[S.msgs.length-1]===g.msg)S.msgs.pop();g.el?.remove();restoreTurnState()}speakGate={open:true,q:[]}}
  hush();
  if(stream){try{stream.abort()}catch(e){}stream=null}
  turn++;
@@ -1126,7 +1129,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221230740');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221230804');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1137,7 +1140,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221230740'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221230804'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
