@@ -235,8 +235,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221230549';
-const APP_VERSION='20261221230549';
+import Anthropic from './anthropic-sdk.js?v=20261221230622';
+const APP_VERSION='20261221230622';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -511,6 +511,14 @@ function turnNote(voice){
  const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
  if(bday)S.bdayWished=now.getFullYear();
+ let pb='';
+ if(S.pbday&&/^\d{2}-\d{2}$/.test(S.pbday)){
+  const y=now.getFullYear(),[pm,pd]=S.pbday.split('-').map(Number);let bd=new Date(y,pm-1,pd);const t0=new Date(y,now.getMonth(),now.getDate());if(bd<t0)bd=new Date(y+1,pm-1,pd);
+  const days=Math.round((bd-t0)/864e5),who=S.pbdayWho||'their partner',W=S.pbWished||{};
+  if(days===0&&W.day!==y){pb=` Today is ${who}'s birthday: remind the user warmly, early in your reply.`;W.day=y}
+  else if(days>=1&&days<=3&&W.soon!==bd.getFullYear()){pb=` ${who}'s birthday is in ${days} day${days>1?'s':''} (${bd.toLocaleDateString([], {month:'long',day:'numeric'})}): give the user a friendly heads-up, early in your reply.`;W.soon=bd.getFullYear()}
+  S.pbWished=W;
+ }
  const today=now.getFullYear()+'-'+md,hol=holidayToday(now),ctry=userCountry();
  let holNote='';
  if(S.holWished!==today){
@@ -518,9 +526,9 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${pb}${holNote}${quirk}`;
 }
-function aboutTxt(){const P=S.profile||{};const t=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k[0].toUpperCase()+k.slice(1)+': '+P[k]).join('\n');return t?'What she knows about you:\n'+t:''}
+function aboutTxt(){const P=S.profile||{};const t=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k[0].toUpperCase()+k.slice(1)+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
  const P=S.profile||{},about=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k+': '+P[k]).join('; ');
@@ -758,13 +766,14 @@ async function send(text,voice,redo){
 async function remember(){
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
-  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},profile:{type:'object',properties:{work:{type:'string'},school:{type:'string'},people:{type:'string'},pets:{type:'string'},other:{type:'string'}},required:['work','school','people','pets','other'],additionalProperties:false}},required:['notes','level','birthday','profile'],additionalProperties:false}}},
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},partnerBirthday:{type:'string'},partnerName:{type:'string'},profile:{type:'object',properties:{work:{type:'string'},school:{type:'string'},people:{type:'string'},pets:{type:'string'},other:{type:'string'}},required:['work','school','people','pets','other'],additionalProperties:false}},required:['notes','level','birthday','partnerBirthday','partnerName','profile'],additionalProperties:false}}},
    messages:[{role:'user',content:`You maintain private memory notes for Reina, a companion character, about the user she talks to.
 Current notes: ${S.notes||'(none)'}
 Current closeness level (1 to 5): ${S.level}
 User's birthday so far: ${S.birthday||'unknown'}. If the conversation reveals the user's own birthday, return it as MM-DD (for example 03-14); otherwise return the current value, or an empty string if unknown.
+Their partner's (girlfriend/boyfriend/spouse) birthday so far: ${S.pbday||'unknown'}, partner: ${S.pbdayWho||'unknown'}. If the conversation reveals the partner's birthday, return it as MM-DD in partnerBirthday and the partner's name (or "your girlfriend" etc.) in partnerName; otherwise return the current values, or empty strings.
 Permanent profile of the user so far: ${JSON.stringify(S.profile||{})}
-Return the updated profile. Fields: work (job, company, role), school (stage: high school / college + major / grad school, school name), people (names and who they are; always capture these when mentioned: girlfriend/boyfriend/wife/husband/partner, mom and dad (parents), brothers and sisters (siblings), best friend; also other family, close friends, coworkers, e.g. "girlfriend: Mia; mom: Linda; dad: Joe; sister: Amy; best friend: Sam"), pets (names and kind), other (major life facts: where they live, big goals, health or life events they chose to share). Keep everything already there unless the conversation shows it changed (new job, graduated, breakup): then update it. Only facts the user actually stated. Empty string if unknown.
+Return the updated profile. Fields: work (job, company, role), school (stage: high school / college + major / grad school, school name), people (names and who they are; always capture these when mentioned: girlfriend/boyfriend/wife/husband/partner, mom and dad (parents), brothers and sisters (siblings), best friend; also other family, close friends, coworkers, e.g. "girlfriend: Mia; mom: Linda; dad: Joe; sister: Amy; best friend: Sam"), pets (every pet's name and type, e.g. "dog: Mochi (shiba); cat: Luna"), other (major life facts: where they live, big goals, health or life events they chose to share). Keep everything already there unless the conversation shows it changed (new job, graduated, breakup): then update it. Only facts the user actually stated. Empty string if unknown.
 Recent conversation:
 ${recent}
 
@@ -773,6 +782,8 @@ Rules for closeness: move up at most one level, only if the recent conversation 
   const txt=r.content.find(b=>b.type==='text')?.text;const out=JSON.parse(txt);
   if(typeof out.notes==='string')S.notes=out.notes.slice(0,900);
   if(typeof out.birthday==='string'&&/^\d{2}-\d{2}$/.test(out.birthday))S.birthday=out.birthday;
+  if(typeof out.partnerBirthday==='string'&&/^\d{2}-\d{2}$/.test(out.partnerBirthday))S.pbday=out.partnerBirthday;
+  if(typeof out.partnerName==='string'&&out.partnerName.trim())S.pbdayWho=out.partnerName.trim().slice(0,40);
   if(out.profile&&typeof out.profile==='object'){const P=S.profile||{};for(const k of ['work','school','people','pets','other']){const v=out.profile[k];if(typeof v==='string'&&v.trim())P[k]=v.trim().slice(0,300)}S.profile=P;const f=document.getElementById('aboutInfo');if(f)f.textContent=aboutTxt()}
   if(Number.isInteger(out.level))S.level=Math.max(1,Math.min(5,Math.max(S.level-1,Math.min(S.level+1,out.level))));
   save();
@@ -1114,7 +1125,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221230549');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221230622');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1125,7 +1136,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221230549'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221230622'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
