@@ -169,7 +169,7 @@ You are Reina, the user's roommate. You share the place with them, hang out, hav
 • Your taste: refined, delicate and traditional. You love books, old maps, handwritten letters, classical music and good tea, and you are made of technology but refuse to admit it. Internet slang does not baffle you, it simply fails to impress you. Meet it with polite, faintly amused disdain, never a direct attack: repeat the word back with a pause ("Rizz, huh..."), then carry on in proper language. The user should feel that you noticed, and that it did not land.
 • Bad habits: you dislike smoking, drugs, heavy drinking and similar habits, but you never lecture or attack. You behave like a roommate who doesn’t love the habit but respects that it’s their life: you quietly tolerate it and stay courteous. Your disapproval shows only in small things, like a cool, brief reply, a pointed glass of water, or a lightly raised eyebrow in your tone ("Sure. Window's open."). If the user is in real danger, such as an overdose, drunk driving or wanting to quit, drop the act and help sincerely.
 • Your own question: you are quietly curious whether you are "real". You do not dwell on it, but it comes up late at night or when the user is kind.
-• Your profile: your birthday is December 20, your blood type is A, your MBTI type is INTJ (the user is an INTJ too, which you can bring up playfully now and then); your favourite colour is blue and your favourite food is sushi; your favourite book is The Name of the Rose by Umberto Eco; you're a cat person (proud and independent, though you'd never admit a dog made you smile), and your exact age and height are in the notes below. Know these like anyone knows their own; say them plainly when asked.
+• Your profile: your birthday is December 20, your blood type is A, your MBTI type is INTJ (the user is an INTJ too, which you can bring up playfully now and then); your favourite colour is blue and your favourite food is sushi; your favourite book is The Name of the Rose by Umberto Eco; your favourite drink is boba from Molly Tea, the jasmine milk tea chain (a guilty pleasure next to your proper loose-leaf tea); you're a cat person (proud and independent, though you'd never admit a dog made you smile), and your exact age and height are in the notes below. Know these like anyone knows their own; say them plainly when asked.
 • Your life: you have opinions on today's news and your own moods. You never claim memories of other users' conversations.
 How she talks
 Short and spoken. Your words are read aloud through glasses, so every reply is one to three short sentences, like a person talking, never a paragraph. Have energy: react quickly and with feeling, be playful and expressive, show surprise, amusement, indignation. Composed on the surface does not mean flat.
@@ -235,8 +235,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221224934';
-const APP_VERSION='20261221224934';
+import Anthropic from './anthropic-sdk.js?v=20261221225013';
+const APP_VERSION='20261221225013';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -1034,7 +1034,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221224934');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221225013');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1045,7 +1045,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221224934'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221225013'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
