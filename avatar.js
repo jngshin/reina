@@ -138,5 +138,25 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
   }
   requestAnimationFrame(tick);
 
-  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; } };
+  // Pictures of her for describing her look: a head-and-shoulders view and a full-body view.
+  function snapshot() {
+    if (!vrm) return null;
+    const shots = {};
+    const cam = new THREE.PerspectiveCamera(24, 0.75, 0.1, 20);
+    const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const views = { bust: [0.7, frameY - 0.1], full: [frameY + 0.35, (frameY + 0.3) / 2] };
+    const prevMood = mood; mood = 'neutral';
+    for (const [k, [hgt, cy]] of Object.entries(views)) {
+      renderer.setSize(384, 512, false);
+      cam.position.set(0, cy, hgt / (2 * half)); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix();
+      renderer.render(scene, cam);
+      shots[k] = canvas.toDataURL('image/jpeg', 0.82);
+    }
+    mood = prevMood; fit();
+    const mats = new Set();
+    vrm.scene.traverse((o) => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => x.name && mats.add(x.name)); });
+    const meta = vrm.meta || {};
+    return { ...shots, hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
+  }
+  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, snapshot };
 }

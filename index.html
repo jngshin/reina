@@ -122,6 +122,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
   <div class="prefs" id="prefs" hidden>
    <p id="elState" class="elstate"></p>
    <p id="appInfo" class="elstate" style="color:var(--mute);font-size:13px"></p>
+   <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p>
    <p id="diagFull" style="color:var(--mute);font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0"></p>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button></div>
@@ -226,8 +227,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221083148';
-const APP_VERSION='20261221083148';
+import Anthropic from './anthropic-sdk.js?v=20261221083427';
+const APP_VERSION='20261221083427';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -263,6 +264,23 @@ function parse(t){
  if(lm){len=lm[1].toLowerCase();t=t.slice(lm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
  return{mood,len,text:capWords(cap3(clean(t)),lenCap(len))}
+}
+/* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
+let lookBusy=false;
+async function learnLook(hash){
+ if(!hash||lookBusy)return;
+ if(S.lookHash===hash&&S.look)return;
+ if(!client){setTimeout(()=>learnLook(hash),30000);return} // wait until the Claude key is set
+ const shot=avatar?.snapshot?.();if(!shot)return;
+ lookBusy=true;
+ try{
+  const img=u=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:u.split(',')[1]}});
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:220,thinking:{type:'disabled'},output_config:{effort:'low'},
+   messages:[{role:'user',content:[img(shot.bust),img(shot.full),{type:'text',text:'These two renders show the 3D avatar body of Reina, a companion character. Describe what she looks like in two or three plain, factual sentences, written as "You have..." / "You are wearing...": hair (colour, length, style), eyes, face, outfit item by item with colours, shoes and accessories. No opinions, no guesses about anything not visible. Hints from the file, which may help with names of items: model name "'+shot.hints.name+'", materials: '+shot.hints.materials.join(', ')}]}]});
+  const d=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(' ').trim();
+  if(d){S.look=d;S.lookHash=hash;save();const f=document.getElementById('lookInfo');if(f)f.textContent='Her look: '+d}
+ }catch(e){noteErr('look',e);setTimeout(()=>{lookBusy=false;learnLook(hash)},120000);return}
+ lookBusy=false;
 }
 /* ---------- how long should she talk ---------- */
 // Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
@@ -319,6 +337,7 @@ function render(){
 }
 let lastErr='none';
 function diag(){const d=document.getElementById('diag'),f=document.getElementById('diagFull');if(!d)return;
+ {const l=document.getElementById('lookInfo');if(l&&S.look&&!l.textContent)l.textContent='Her look: '+S.look}
  const mic=micStream?(micStream.active?'on':'ended'):'not started';
  const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr;
  if(f)f.textContent=txt;
@@ -349,7 +368,8 @@ function turnNote(voice){
  return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}.`;
 }
 function memoryBlock(){
- return `What you remember about the user, from your own earlier chats with them: ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.`;
+ const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
+ return `What you remember about the user, from your own earlier chats with them: ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${look}`;
 }
 function history(){
  // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
@@ -882,7 +902,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221083148');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221083427');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -892,8 +912,9 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221083148'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
-   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
+  let modelHash='';
+  Promise.all([import('./avatar.js?v=20261221083427'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
