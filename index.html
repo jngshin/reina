@@ -224,8 +224,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221074947';
-const APP_VERSION='20261221074947';
+import Anthropic from './anthropic-sdk.js?v=20261221080235';
+const APP_VERSION='20261221080235';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -354,19 +354,20 @@ const EL_RATE=22050;
 let elT=0,elSources=[],elTimers=[],elChain=Promise.resolve(),elGen=0,elLastStart=Promise.resolve();
 // what this visit has used, so you can see where credits go
 const use={ttsChars:0,sttMs:0};
-function elOpen(text,signal){
+function elOpen(text,signal,prev){
  return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+'/stream?output_format=pcm_'+EL_RATE,{
   method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json'},
-  body:JSON.stringify({text,model_id:EL_MODEL,voice_settings:{stability:0.32,similarity_boost:0.8,style:0.3,use_speaker_boost:true,speed:1.08}})
+  body:JSON.stringify({text,model_id:EL_MODEL,...(prev?{previous_text:prev.slice(-300)}:{}),voice_settings:{stability:0.42,similarity_boost:0.8,style:0.12,use_speaker_boost:true,speed:1.0}})
  }).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()});
 }
 function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
 function elSay(t,onStart){
+ const prev=spoken.trim(); // earlier sentences of this reply, so each sentence continues the same intonation
  spoken+=' '+t;said.push({at:Date.now(),t});speakingCount++;
  if(!S.micWhileTalking)pauseMic();
  const gen=elGen,signal=elAbort.signal,prevStart=elLastStart;let markStart;elLastStart=new Promise(r=>markStart=r);
  // ask for the next sentence only once the one before it starts playing, so cutting her off doesn't pay for lines she never says
- const open=prevStart.then(()=>{if(gen!==elGen)throw Object.assign(new Error('stopped'),{name:'AbortError'});use.ttsChars+=t.length;return elOpen(t,signal)});
+ const open=prevStart.then(()=>{if(gen!==elGen)throw Object.assign(new Error('stopped'),{name:'AbortError'});use.ttsChars+=t.length;return elOpen(t,signal,prev)});
  open.catch(()=>{});
  elChain=elChain.then(async()=>{
   if(gen!==elGen)return;
@@ -479,9 +480,8 @@ async function send(text,voice){
  const flush=(t,final)=>{
   const body=parse(t).text;let rest=body.slice(queued),m;
   const re=final?/^[\s\S]+$/:/^[\s\S]*?[.!?…]+["”’)]*\s|^[\s\S]*?—\s/; // wait for the space after, so "huh..." isn't split mid-ellipsis
-  // start talking on the first clause instead of waiting for a whole sentence
-  if(!final&&queued===0&&!re.test(rest)){const c=rest.match(/^[^.!?…]{14,}?[,;:]\s/);if(c&&c[0].split(' ').length>=4){sayPart(c[0]);queued+=c[0].length;rest=body.slice(queued)}}
-  while(rest&&(m=rest.match(re))){sayPart(m[0]);queued+=m[0].length;rest=body.slice(queued);if(final)break}
+  // group short bits like "Oh!" with the next sentence so she says them in one breath
+  while(rest&&(m=rest.match(re))){let piece=m[0];if(!final){while(piece.trim().length<40){const more=rest.slice(piece.length).match(re);if(!more)break;piece+=more[0]}if(piece.trim().length<40&&piece.length===m[0].length&&rest.slice(piece.length).trim())break}sayPart(piece);queued+=piece.length;rest=body.slice(queued);if(final)break}
  };
  try{
   stream=client.messages.stream({
@@ -796,7 +796,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221074947');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221080235');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -806,7 +806,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221074947'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221080235'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
