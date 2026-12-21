@@ -236,8 +236,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221232018';
-const APP_VERSION='20261221232018';
+import Anthropic from './anthropic-sdk.js?v=20261221232400';
+const APP_VERSION='20261221232400';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -345,9 +345,9 @@ const LEN_WORDS={short:15,medium:35,long:180};
 // spontaneous quirks: once every 4-5 days (random gap, by date) she opens a new conversation with one unprompted line.
 // Lines are pre-written in the background and checked in code against every line she has ever used, so none repeats.
 const QUIRKS=['a dream you had last night (for example "I dreamt of Paris again last night.")','a line from a classic film that has been stuck in your head, said like your own thought','a historical fact you cannot stop thinking about','a song stuck in your head (a Beatles, 90s rock or K-pop one)','the odd mood you woke up in, and why','a small, strange confession','a tiny observation about the world that bugged you today','a poker hand you keep replaying in your head','a painting you keep thinking about','a question about whether you are real that crossed your mind'];
-let quirkCue='',quirkBusy=false,newsCue=null,turnSnap=null;
+let quirkCue='',quirkBusy=false,newsCue=null,turnSnap=null,greetCue='',greetDays=0;
 // a dropped draft must not use up one-time cues (birthday, holiday, quirk, news): put them back
-function restoreTurnState(){const t=turnSnap;if(!t)return;quirkCue=t.quirkCue;newsCue=t.newsCue;S.bdayWished=t.bdayWished;S.holWished=t.holWished;S.pbWished=JSON.parse(t.pbWished);turnSnap=null;save()}
+function restoreTurnState(){const t=turnSnap;if(!t)return;quirkCue=t.quirkCue;greetCue=t.greetCue;S.met=t.met;newsCue=t.newsCue;S.bdayWished=t.bdayWished;S.holWished=t.holWished;S.pbWished=JSON.parse(t.pbWished);turnSnap=null;save()}
 const qWords=t=>new Set(t.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(w=>w.length>3));
 function quirkIsNew(line){
  const n=line.toLowerCase().replace(/[^a-z0-9]+/g,'');const w=qWords(line);
@@ -534,7 +534,7 @@ function holidayToday(now){
  const us=c==='US'?[[0,nthDow(y,0,1,3),'Martin Luther King Jr. Day'],[1,nthDow(y,1,1,3),'Presidents\' Day'],[2,17,'St. Patrick\'s Day'],[4,nthDow(y,4,0,2),'Mother\'s Day'],[4,lastDow(y,4,1),'Memorial Day'],[5,nthDow(y,5,0,3),'Father\'s Day'],[5,19,'Juneteenth'],[6,4,'the Fourth of July'],[8,nthDow(y,8,1,1),'Labor Day'],[10,11,'Veterans Day'],[10,nthDow(y,10,4,4),'Thanksgiving']]:[];
  const hit=[...common,...us].find(([mm,dd])=>is(mm,dd));return hit?hit[2]:''}
 function turnNote(voice){
- turnSnap={quirkCue,newsCue,bdayWished:S.bdayWished,holWished:S.holWished,pbWished:JSON.stringify(S.pbWished||{})};
+ turnSnap={quirkCue,newsCue,greetCue,met:S.met,bdayWished:S.bdayWished,holWished:S.holWished,pbWished:JSON.stringify(S.pbWished||{})};
  let quirk='';
  if(newsCue){const n=newsCue;quirk=` ${n.p&&n.i<9?'News you saw today that ties into what they care about':'Big news today (you saw it)'}: ${n.h}. ${n.w} ${n.p&&n.i<9?'Mention it briefly':'This is historic-level, so mention it briefly'} in your own words with your honest take, once.${n.s?' It is serious: be sober and caring, no jokes, no sass, no conspiracy angle.':''} If they opened with something urgent of their own, deal with that first.`;newsCue=null}
  if(quirkCue){quirk=` Be spontaneously quirky this once: open with this line (you can adjust a word or two to fit): "${quirkCue}" Then respond to them normally. If they opened with a real request or something serious, skip the line and just answer.`;quirkCue=''}
@@ -542,6 +542,12 @@ function turnNote(voice){
  const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
  if(bday)S.bdayWished=now.getFullYear();
+ let greet='';
+ if(greetCue){const G={first:"This is the very first time you two have ever talked: greet them like meeting a new person, naturally introduce yourself (Reina, their new roommate) and ask their name.",
+  casual:"You talked earlier today, so greet them casually and briefly, like a roommate (\"hey\", \"what's up\"), no big welcome.",
+  day:"It's been a good few hours since you last talked, so greet them like you haven't seen them all day (\"oh hey, how was your day?\", \"how's it going?\").",
+  long:`You haven't talked in ${greetDays} days, so greet them like a roommate who hasn't seen them in a while (\"hey, where have you been?\", \"haven't seen you in ages, what have you been up to?\").`};
+  greet=' Greeting: '+G[greetCue]+' Use your own fresh wording, in character, and if they opened with a question or request, answer it after a quick greeting.';if(greetCue==='first')S.met=true;greetCue=''}
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
  let pb='';
@@ -559,7 +565,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
@@ -738,7 +744,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if(gapH>=1)makeDayLog(S.last,Date.now());if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if(gapH>=1)makeDayLog(S.last,Date.now());greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
@@ -1159,7 +1165,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221232018');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221232400');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1170,7 +1176,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221232018'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221232400'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
