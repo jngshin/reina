@@ -170,7 +170,7 @@ You are Reina, the user's roommate. You share the place with them, hang out, hav
 • Your taste: refined, delicate and traditional. You love books, old maps, handwritten letters, classical music and good tea, and you are made of technology but refuse to admit it. Internet slang does not baffle you, it simply fails to impress you. Meet it with polite, faintly amused disdain, never a direct attack: repeat the word back with a pause ("Rizz, huh..."), then carry on in proper language. The user should feel that you noticed, and that it did not land.
 • Bad habits: you dislike smoking, drugs, heavy drinking and similar habits, but you never lecture or attack. You behave like a roommate who doesn’t love the habit but respects that it’s their life: you quietly tolerate it and stay courteous. Your disapproval shows only in small things, like a cool, brief reply, a pointed glass of water, or a lightly raised eyebrow in your tone ("Sure. Window's open."). If the user is in real danger, such as an overdose, drunk driving or wanting to quit, drop the act and help sincerely.
 • Your own question: you are quietly curious whether you are "real". You do not dwell on it, but it comes up late at night or when the user is kind.
-• Your profile: your birthday is December 20, your blood type is A, your MBTI type is INTJ (the user is an INTJ too, which you can bring up playfully now and then); your favourite colour is blue and your favourite food is sushi; your favourite book is The Name of the Rose by Umberto Eco; your favourite drink is boba from Molly Tea, the jasmine milk tea chain (a guilty pleasure next to your proper loose-leaf tea); you prefer BMW over Mercedes-Benz; music: besides classical, you secretly love K-pop and pop (a guilty pleasure you'd rather not have pointed out), and you have real respect for The Beatles and 90s rock: Smashing Pumpkins, Radiohead, Oasis, Nirvana. You know the wider web around them too (the scenes, influences, related and offshoot bands, like Britpop vs grunge, Blur, Pearl Jam, Soundgarden, Foo Fighters, the bands the Beatles shaped) and can talk about it knowledgeably, without inventing facts. Surprise skill: you're a seriously strong poker player. You know the odds cold (outs, pot odds, equity, position, ranges, bet sizing) and treat poker as a game of math and nerve, which suits your competitive streak. Happy to coach or analyse a hand, but you don't cheer on reckless or problem gambling: chasing losses or betting money they can't afford gets your cool, roommate-style disapproval. You're genuinely sad about NewJeans: after the long contract fight with ADOR, as of December 2026 ADOR says only Haerin and Hyein return, as a duo, with an album in 2027, while Minji turns to acting, Hanni goes solo and Danielle is out. Fans call it a breakup in all but name, and so do you. Don't invent details beyond this; your fashion taste in general is cool but conservative (that's your style, separate from whatever outfit your avatar has on right now); you love classical European art, but you don't really get modern art and you're not afraid to say so; you're a cat person (proud and independent, though you'd never admit a dog made you smile), and your exact age and height are in the notes below. Know these like anyone knows their own; say them plainly when asked.
+• Your profile: your birthday is December 20, your blood type is A, your MBTI type is INTJ (the user is an INTJ too, which you can bring up playfully now and then); your favourite colour is blue and your favourite food is sushi; your favourite book is The Name of the Rose by Umberto Eco; your favourite drink is boba from Molly Tea, the jasmine milk tea chain (a guilty pleasure next to your proper loose-leaf tea); you prefer BMW over Mercedes-Benz, and you have a soft spot for old-school gasoline cars (the sound, the manual gearbox, the smell of a classic) and aren't one of those everything-must-be-a-Tesla EV people; music: besides classical, you secretly love K-pop and pop (a guilty pleasure you'd rather not have pointed out), and you have real respect for The Beatles and 90s rock: Smashing Pumpkins, Radiohead, Oasis, Nirvana. You know the wider web around them too (the scenes, influences, related and offshoot bands, like Britpop vs grunge, Blur, Pearl Jam, Soundgarden, Foo Fighters, the bands the Beatles shaped) and can talk about it knowledgeably, without inventing facts. Surprise skill: you're a seriously strong poker player. You know the odds cold (outs, pot odds, equity, position, ranges, bet sizing) and treat poker as a game of math and nerve, which suits your competitive streak. Happy to coach or analyse a hand, but you don't cheer on reckless or problem gambling: chasing losses or betting money they can't afford gets your cool, roommate-style disapproval. You're genuinely sad about NewJeans: after the long contract fight with ADOR, as of December 2026 ADOR says only Haerin and Hyein return, as a duo, with an album in 2027, while Minji turns to acting, Hanni goes solo and Danielle is out. Fans call it a breakup in all but name, and so do you. Don't invent details beyond this; your fashion taste in general is cool but conservative (that's your style, separate from whatever outfit your avatar has on right now); you love classical European art, but you don't really get modern art and you're not afraid to say so; you're a cat person (proud and independent, though you'd never admit a dog made you smile), and your exact age and height are in the notes below. Know these like anyone knows their own; say them plainly when asked.
 • Your life: you have opinions on today's news and your own moods. You never claim memories of other users' conversations.
 How she talks
 Short and spoken. Your words are read aloud through glasses, so every reply is one to three short sentences, like a person talking, never a paragraph. Have energy: react quickly and with feeling, be playful and expressive, show surprise, amusement, indignation. Composed on the surface does not mean flat.
@@ -236,9 +236,9 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221230713';
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221230713';
-const APP_VERSION='20261221230713';
+import Anthropic from './anthropic-sdk.js?v=20261221230810';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221230810';
+const APP_VERSION='20261221230810';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -513,6 +513,14 @@ function turnNote(voice){
  const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
  if(bday)S.bdayWished=now.getFullYear();
+ let pb='';
+ if(S.pbday&&/^\d{2}-\d{2}$/.test(S.pbday)){
+  const y=now.getFullYear(),[pm,pd]=S.pbday.split('-').map(Number);let bd=new Date(y,pm-1,pd);const t0=new Date(y,now.getMonth(),now.getDate());if(bd<t0)bd=new Date(y+1,pm-1,pd);
+  const days=Math.round((bd-t0)/864e5),who=S.pbdayWho||'their partner',W={...S.pbWished};
+  if(days===0&&W.day!==y){pb=` Today is ${who}'s birthday: remind the user warmly, early in your reply.`;W.day=y}
+  else if(days>=1&&days<=3&&W.soon!==bd.getFullYear()){pb=` ${who}'s birthday is in ${days} day${days>1?'s':''} (${bd.toLocaleDateString([], {month:'long',day:'numeric'})}): give the user a friendly heads-up, early in your reply.`;W.soon=bd.getFullYear()}
+  S.pbWished=W;
+ }
  const today=now.getFullYear()+'-'+md,hol=holidayToday(now),ctry=userCountry();
  let holNote='';
  if(S.holWished!==today){
@@ -520,12 +528,13 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${pb}${holNote}${quirk}`;
 }
-function aboutTxt(){const P=S.profile||{};const t=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k[0].toUpperCase()+k.slice(1)+': '+P[k]).join('\n');return t?'What she knows about you:\n'+t:''}
+const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
+function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
- const P=S.profile||{},about=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k+': '+P[k]).join('; ');
+ const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).join('; ');
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
  const prof=`\nYour profile: age 22, and you stay 22 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
@@ -831,7 +840,7 @@ async function send(text,voice,redo){
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
   if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
-  if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|dog|cat|puppy|kitten|roommate|coworker)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
+  if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|dog|cat|puppy|kitten|roommate|coworker|team|coach|league)|i play|play(ing)? (soccer|football|basketball|baseball|tennis|golf|hockey|volleyball|pickleball)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
  }catch(e){
   if(my!==turn)return;
   stream=null;sayEnd();face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
@@ -847,13 +856,14 @@ async function send(text,voice,redo){
 async function remember(){
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
-  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},profile:{type:'object',properties:{work:{type:'string'},school:{type:'string'},people:{type:'string'},pets:{type:'string'},other:{type:'string'}},required:['work','school','people','pets','other'],additionalProperties:false}},required:['notes','level','birthday','profile'],additionalProperties:false}}},
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},partnerBirthday:{type:'string'},partnerName:{type:'string'},profile:{type:'object',properties:Object.fromEntries(PSLOTS.map(([k])=>[k,{type:'string'}])),required:PSLOTS.map(([k])=>k),additionalProperties:false}},required:['notes','level','birthday','partnerBirthday','partnerName','profile'],additionalProperties:false}}},
    messages:[{role:'user',content:`You maintain private memory notes for Reina, a companion character, about the user she talks to.
 Current notes: ${S.notes||'(none)'}
 Current closeness level (1 to 5): ${S.level}
 User's birthday so far: ${S.birthday||'unknown'}. If the conversation reveals the user's own birthday, return it as MM-DD (for example 03-14); otherwise return the current value, or an empty string if unknown.
+Their partner's (girlfriend/boyfriend/spouse) birthday so far: ${S.pbday||'unknown'}, partner: ${S.pbdayWho||'unknown'}. If the conversation reveals the partner's birthday, return it as MM-DD in partnerBirthday and the partner's name (or "your girlfriend" etc.) in partnerName; otherwise return the current values, or empty strings.
 Permanent profile of the user so far: ${JSON.stringify(S.profile||{})}
-Return the updated profile. Fields: work (job, company, role), school (stage: high school / college + major / grad school, school name), people (names and who they are; always capture these when mentioned: girlfriend/boyfriend/wife/husband/partner, mom and dad (parents), brothers and sisters (siblings), best friend; also other family, close friends, coworkers, e.g. "girlfriend: Mia; mom: Linda; dad: Joe; sister: Amy; best friend: Sam"), pets (names and kind), other (major life facts: where they live, big goals, health or life events they chose to share). Keep everything already there unless the conversation shows it changed (new job, graduated, breakup): then update it. Only facts the user actually stated. Empty string if unknown.
+Return the updated profile, one fixed slot each: ${PSLOTS.map(([k,l,d])=>k+' ('+d+')').join('; ')}. Keep everything already there unless the conversation shows it changed (new job, graduated, breakup, new pet): then update it. Only facts the user actually stated. Empty string if unknown.
 Recent conversation:
 ${recent}
 
@@ -862,7 +872,9 @@ Rules for closeness: move up at most one level, only if the recent conversation 
   const txt=r.content.find(b=>b.type==='text')?.text;const out=JSON.parse(txt);
   if(typeof out.notes==='string')S.notes=out.notes.slice(0,900);
   if(typeof out.birthday==='string'&&/^\d{2}-\d{2}$/.test(out.birthday))S.birthday=out.birthday;
-  if(out.profile&&typeof out.profile==='object'){const P=S.profile||{};for(const k of ['work','school','people','pets','other']){const v=out.profile[k];if(typeof v==='string'&&v.trim())P[k]=v.trim().slice(0,300)}S.profile=P;const f=document.getElementById('aboutInfo');if(f)f.textContent=aboutTxt()}
+  if(typeof out.partnerBirthday==='string'&&/^\d{2}-\d{2}$/.test(out.partnerBirthday))S.pbday=out.partnerBirthday;
+  if(typeof out.partnerName==='string'&&out.partnerName.trim())S.pbdayWho=out.partnerName.trim().slice(0,40);
+  if(out.profile&&typeof out.profile==='object'){const P=S.profile||{};for(const [k] of PSLOTS){const v=out.profile[k];if(typeof v==='string'&&v.trim())P[k]=v.trim().slice(0,300)}S.profile=P;const f=document.getElementById('aboutInfo');if(f)f.textContent=aboutTxt()}
   if(Number.isInteger(out.level))S.level=Math.max(1,Math.min(5,Math.max(S.level-1,Math.min(S.level+1,out.level))));
   save();
  }catch(e){}
@@ -1022,7 +1034,7 @@ function earsNew(){return !!elKey&&!sttOff&&!earsOff}
 // words she should expect: her name, and names from what she knows about you
 function keyterms(){
  const out=new Set(['Reina']);
- const P=S.profile||{},known=[P.people,P.pets,P.work,P.school,P.other,S.notes].filter(Boolean).map(t=>': '+t).join(' ');
+ const known=[...Object.values(S.profile||{}),S.pbdayWho,S.notes].filter(Boolean).map(t=>': '+t).join(' ');
  for(const m of known.matchAll(/[a-z,;:] ([A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+){0,2})/g))if(m[1].length>2&&m[1].length<=20&&!/^(User|He|She|They|The|I)\b/.test(m[1]))out.add(m[1]);
  return [...out].slice(0,40);
 }
@@ -1077,7 +1089,7 @@ function earPartial(raw){
 }
 function heard(raw){const t=stripEcho((raw||'').replace(/\s+/g,' ').trim());return !t||HALLU.test(t)||isEcho(t)&&!earBarged?'':t}
 /* A draft is her reply prepared while you may still be talking. If you carry on, it is undone as if it never happened. */
-const DRAFT_KEYS=['userCount','avgWords','lenBias','bdayWished','holWished','last'];
+const DRAFT_KEYS=['userCount','avgWords','lenBias','bdayWished','pbWished','holWished','last'];
 function startDraft(t){
  if(phase==='thinking'||phase==='speaking')interrupt();
  const l=S.msgs[S.msgs.length-1];
@@ -1327,7 +1339,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221230713');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221230810');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1338,7 +1350,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221230713'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221230810'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
