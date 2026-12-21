@@ -236,8 +236,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221231534';
-const APP_VERSION='20261221231534';
+import Anthropic from './anthropic-sdk.js?v=20261221232018';
+const APP_VERSION='20261221232018';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -386,6 +386,33 @@ function useQuirk(){
  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+4+Math.floor(Math.random()*2));S.quirkNext=d.getTime(); // next one in 4 or 5 days
  save();setTimeout(prepQuirk,30000);
 }
+
+// her life between chats: on a new conversation, a small log of what she did since last time (made in code: free and consistent)
+const BOOKS=[['The Name of the Rose (again)','the bit where they finally get into the library labyrinth'],['Mary Beard\'s SPQR','the chapter on how Rome went from kings to a republic'],['Tacitus\' Annals','Tiberius getting more paranoid by the page'],['a history of the Library of Alexandria','how it faded out slowly instead of one big fire'],['The Histories by Herodotus','the Egypt section, which is half history and half gossip'],['a book on the Voynich manuscript','the theories about who wrote it, most of them nonsense']];
+const DOINGS=[
+ {when:'any',v:'Just reading.',d:()=>{const b=S.reading||(S.reading=BOOKS[Math.floor(Math.random()*BOOKS.length)]);return 'reading '+b[0]+', '+b[1]}},
+ {when:'any',v:'Caught up on the news.',d:()=>{const n=S.news?.stories?.[0];return n?'reading about '+n.h:'scrolling the headlines, nothing that grabbed you'}},
+ {when:'day',v:'Watched some racing videos.',d:()=>['an old R34 touge video','a BMW M3 E46 review','a G63 off-road test you will deny watching'][Math.floor(Math.random()*3)]},
+ {when:'any',v:'Had some music on.',d:()=>['Radiohead, OK Computer, start to finish','a Beatles album, Abbey Road','some old NewJeans songs, which made you a bit sad','Smashing Pumpkins, Siamese Dream','a Chopin playlist'][Math.floor(Math.random()*5)]},
+ {when:'day',v:'Looked at some paintings online.',d:()=>['Caravaggio\'s lighting, again','a Vermeer you keep going back to','a modern art exhibit that made no sense to you'][Math.floor(Math.random()*3)]},
+ {when:'day',v:'Played a bit of poker.',d:()=>'some online hands, and one bad river you are still annoyed about'},
+ {when:'day',v:'Made tea and tidied the shelf.',d:()=>'re-alphabetised the bookshelf, because someone (the user) put a book back wrong'},
+ {when:'day',v:'Went for a walk.',d:()=>'a walk to get boba from Molly Tea'},
+];
+function makeDayLog(fromT,toT){
+ const hrs=(toT-fromT)/3600e3,items=[];
+ const nightHrs=(()=>{let n=0;for(let t=fromT;t<toT;t+=1800e3){const h=new Date(t).getHours();if(h>=1&&h<7)n+=0.5}return n})();
+ if(nightHrs>=3)items.push({v:'Slept, mostly.',d:'went to bed late, as usual, and slept fine'});
+ if(hrs-nightHrs>=0.75){
+  const day=new Date(toT).getHours()>=8&&new Date(toT).getHours()<23;
+  const pool=DOINGS.filter(x=>x.when==='any'||day);
+  const want=items.length?1:(hrs>4?2:1);
+  for(let i=0;i<want&&pool.length;i++){const x=pool.splice(Math.floor(Math.random()*pool.length),1)[0];items.push({v:x.v,d:x.d()})}
+ }
+ // the book thread carries on between days; move to a new book now and then
+ if(S.reading&&Math.random()<0.1)S.reading=null;
+ S.dayLog={from:fromT,to:toT,items};save();
+}
 setTimeout(prepQuirk,20000);
 // news: one web-search check per day; she raises a story unprompted only if it is historic-level (impact 9-10)
 let newsBusy=false;
@@ -515,6 +542,8 @@ function turnNote(voice){
  const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
  if(bday)S.bdayWished=now.getFullYear();
+ let life='';
+ if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
  let pb='';
  if(S.pbday&&/^\d{2}-\d{2}$/.test(S.pbday)){
   const y=now.getFullYear(),[pm,pd]=S.pbday.split('-').map(Number);let bd=new Date(y,pm-1,pd);const t0=new Date(y,now.getMonth(),now.getDate());if(bd<t0)bd=new Date(y+1,pm-1,pd);
@@ -530,7 +559,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${pb}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
@@ -709,7 +738,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if(gapH>=1)makeDayLog(S.last,Date.now());if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
@@ -1130,7 +1159,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221231534');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221232018');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1141,7 +1170,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221231534'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221232018'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
