@@ -463,86 +463,140 @@ Rules for closeness: move up at most one level, only if the recent conversation 
  }catch(e){}
 }
 
-/* ---------- hands-free listening (iPhone speech recognition, used by Chrome and Safari) ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,recOn=false,micPaused=false,buf='',partial='',lastHeard=0,liveEl=null,sessionFinal='',lastAll='';
+/* ---------- hands-free listening ----------
+   The mic is opened once (one permission prompt) and stays open for the whole visit.
+   Speech is detected on the phone and turned into text on the phone by a small
+   speech model, so nothing restarts between sentences. */
+const WORKER_SRC=`
+import {pipeline, env} from '__TJS__';
+env.allowLocalModels=false;
+let asr=null;
+const MODELS=[['onnx-community/moonshine-tiny-ONNX',{dtype:'q8'}],['Xenova/whisper-tiny.en',{dtype:'q8'}],['Xenova/whisper-tiny.en',{}]];
+async function load(){
+  const files={};
+  const prog=p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];let a=0,b=0;for(const k in files){a+=files[k][0];b+=files[k][1]}postMessage({t:'prog',pct:Math.round(a/b*100)})}};
+  for(const [m,o] of MODELS){
+    try{asr=await pipeline('automatic-speech-recognition',m,Object.assign({device:'wasm',progress_callback:prog},o));postMessage({t:'ready',m});return}
+    catch(e){postMessage({t:'warn',m,e:String(e&&e.message||e)})}
+  }
+  postMessage({t:'fail'});
+}
+onmessage=async e=>{
+  const d=e.data;
+  if(d.t==='load')load();
+  else if(d.t==='asr'){
+    try{const out=await asr(d.audio);postMessage({t:'text',id:d.id,text:String(out&&out.text||'').trim()})}
+    catch(err){postMessage({t:'text',id:d.id,text:'',err:String(err)})}
+  }
+};`;
+let worker=null,asrReady=false,asrFailed=false,asrPct=0,jobId=0;const pendingAudio=[];
+function loadEars(){
+ if(worker)return;
+ try{worker=new Worker(URL.createObjectURL(new Blob([WORKER_SRC.replace('__TJS__','https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')],{type:'text/javascript'})),{type:'module'})}catch(e){asrFailed=true;return}
+ worker.onmessage=e=>{
+  const d=e.data;
+  if(d.t==='prog'){asrPct=d.pct;if(!asrReady&&(live||phase==='idle'))setStatus('Getting her ears ready… '+d.pct+'%')}
+  else if(d.t==='ready'){asrReady=true;setPhase(phase);pendingAudio.splice(0).forEach(a=>transcribe(a))}
+  else if(d.t==='fail'){asrFailed=true;sys('Couldn’t load speech recognition on this phone. Check your connection and reload. You can still type.')}
+  else if(d.t==='text')onTranscript(d.text);
+ };
+ worker.onerror=()=>{asrFailed=true;sys('Speech recognition crashed. Reload the page to try again.')};
+ worker.postMessage({t:'load'});
+}
+function transcribe(audio){
+ if(!asrReady){pendingAudio.push(audio);return}
+ worker.postMessage({t:'asr',id:++jobId,audio},[audio.buffer]);
+}
+const HALLU=/^\s*(\[[^\]]*\]|\([^)]*\)|thank you\.?|thanks for watching[.!]?|you\.?|bye\.?|\.+)\s*$/i;
+function onTranscript(t){
+ t=(t||'').replace(/\s+/g,' ').trim();
+ liveEl?.remove();liveEl=null;
+ if(!t||HALLU.test(t))return;
+ if(isEcho(t))return;
+ send(t,true);
+}
+
+let micStream=null,actx=null,proc=null,micPaused=false,liveEl=null;
 const words=s=>s.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 function isEcho(t){
- if(!(isSpeaking()||Date.now()-lastSpeakEnd<900))return false;
+ if(!(isSpeaking()||Date.now()-lastSpeakEnd<1500))return false;
  const w=words(t);if(!w.length)return true;
  const mine=new Set(words(spoken));
  return w.filter(x=>mine.has(x)).length/w.length>=0.6;
 }
 function showLive(){
- const t=(buf+' '+partial).trim();
- if(!t){liveEl?.remove();liveEl=null;return}
  if(!liveEl){liveEl=document.createElement('div');liveEl.id='liveU';liveEl.className='m u live';log.querySelector('.empty')?.remove();log.append(liveEl)}
- liveEl.textContent=t;log.scrollTop=log.scrollHeight;
+ liveEl.textContent='…';log.scrollTop=log.scrollHeight;
+}
+// voice activity detection
+let floor=0.004,inSpeech=false,loud=0,silentMs=0,speechMs=0,chunks=[],pre=[],barged=false;
+function down(b,sr){
+ const r=sr/16000,n=Math.floor(b.length/r),o=new Float32Array(n);
+ for(let i=0;i<n;i++){const s=Math.floor(i*r),e=Math.max(s+1,Math.floor((i+1)*r));let a=0;for(let j=s;j<e&&j<b.length;j++)a+=b[j];o[i]=a/(e-s)}
+ return o;
+}
+function onFrame(buf){
+ if(!live||micPaused)return;
+ const sr=actx.sampleRate,ms=buf.length/sr*1000;
+ let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
+ const rms=Math.sqrt(sum/buf.length);
+ const pcm=down(buf,sr);
+ const herTurn=isSpeaking();
+ const thr=herTurn?Math.max(0.035,floor*6):Math.max(0.012,floor*3.2);
+ if(!inSpeech){
+  floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
+  pre.push(pcm);if(pre.length>8)pre.shift();
+  loud=rms>thr?loud+1:0;
+  if(loud>=3){inSpeech=true;chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;showLive()}
+  return;
+ }
+ chunks.push(pcm);
+ if(rms>thr*0.6){silentMs=0;speechMs+=ms}else silentMs+=ms;
+ // cut her off once you've clearly been talking for a moment
+ if(!barged&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
+ const total=chunks.length*ms;
+ if(silentMs>=750||total>=15000){
+  inSpeech=false;loud=0;
+  if(speechMs>=300){
+   let n=0;chunks.forEach(c=>n+=c.length);const a=new Float32Array(n);let o=0;chunks.forEach(c=>{a.set(c,o);o+=c.length});
+   transcribe(a);
+  }else{liveEl?.remove();liveEl=null}
+  chunks=[];
+ }
+}
+function pauseMic(){micPaused=true}
+function resumeMic(){micPaused=false}
+async function openMic(){
+ if(micStream&&micStream.active)return true;
+ micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ const src=actx.createMediaStreamSource(micStream);
+ proc=actx.createScriptProcessor(2048,1,1);
+ proc.onaudioprocess=e=>onFrame(e.inputBuffer.getChannelData(0));
+ src.connect(proc);proc.connect(actx.destination);
+ return true;
 }
 function micHelp(){
- const app=/CriOS/.test(navigator.userAgent)?'Chrome':/FxiOS/.test(navigator.userAgent)?'Firefox':/EdgiOS/.test(navigator.userAgent)?'Edge':'Safari';
- return 'Reina can’t hear you yet. On your iPhone open Settings › Apps › '+app+' and turn on Microphone and Speech Recognition, and check Settings › General › Keyboard › Enable Dictation is on. Then reload this page and tap Talk again.';
+ const ua=navigator.userAgent,app=/CriOS/.test(ua)?'Chrome':/FxiOS/.test(ua)?'Firefox':/EdgiOS/.test(ua)?'Edge':'Safari';
+ return /iPhone|iPad/.test(ua)?'Reina can’t hear you. On your iPhone open Settings › Apps › '+app+' and turn on Microphone, then reload this page and tap Talk again.':'Reina can’t hear you. Allow the microphone for this site in your browser, then tap Talk again.';
 }
-let heardAny=false;
-function makeRec(){
- const r=new SR();r.continuous=true;r.interimResults=true;r.lang=navigator.language||'en-US';
- r.onresult=e=>{
-  let fin='',inter='';
-  for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else inter+=x[0].transcript}
-  // Safari often keeps everything as one growing result; treat the whole session's text as the utterance
-  let all='';for(let i=0;i<e.results.length;i++)all+=e.results[i][0].transcript+' ';
-  all=all.trim();lastAll=all;
-  const fresh=all.slice(sessionFinal.length).trim();
-  if(!fresh)return;
-  if(isEcho(fresh)){sessionFinal=all;return}
-  partial=fresh;lastHeard=Date.now();
-  if((phase==='speaking'||phase==='thinking')&&words(buf+' '+partial).length>=2)interrupt();
-  showLive();
- };
- r.onstart=()=>{heardAny=true};
- r.onend=()=>{recOn=false;if(live&&!micPaused)setTimeout(startRec,60)};
- r.onerror=e=>{
-  if(e.error==='not-allowed'||e.error==='service-not-allowed'){live=false;setPhase('idle');document.body.dataset.phase='off';sys(micHelp())}
- };
- return r;
-}
-function startRec(){
- if(recOn||!live||micPaused)return;
- // each recognition session starts from empty text
- sessionFinal='';lastAll='';
- try{rec=makeRec();rec.start();recOn=true}catch(e){recOn=false}
-}
-function stopRec(){try{rec&&rec.abort()}catch(e){}recOn=false}
-function commit(){
- const t=(buf+' '+partial).trim();
- // remember what this session already produced so the same words aren't sent twice
- if(rec&&recOn){stopRec()}
- buf='';partial='';liveEl?.remove();liveEl=null;
- if(t)send(t,true);
- if(live&&!micPaused)setTimeout(startRec,80);
-}
-function pauseMic(){if(!live)return;micPaused=true;if(partial||buf){/* keep */}stopRec()}
-function resumeMic(){if(!micPaused)return;micPaused=false;if(live)startRec()}
-setInterval(()=>{
- if(!live||!(partial||buf))return;
- const quiet=Date.now()-lastHeard;
- if(quiet>900)commit();
-},120);
-
 function startLive(){
- if(!SR){sys('This browser can’t turn speech into text. On iPhone, open the link in Chrome or Safari directly, not inside another app. You can still type.');return}
+ if(!navigator.mediaDevices?.getUserMedia){sys('This browser can’t use the microphone. Open the link in Chrome or Safari directly, not inside another app. You can still type.');return}
  if(!client){openSetup();return}
- live=true;micPaused=false;setPhase('listening');heardAny=false;
- setTimeout(()=>{if(live&&!heardAny){live=false;stopRec();setPhase('idle');document.body.dataset.phase='off';sys(micHelp())}},4000);
- // unlock speech output inside this tap
+ // audio must be unlocked inside the tap
+ try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
  if(SY){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
- startRec();
+ loadEars();
+ live=true;micPaused=false;inSpeech=false;loud=0;setPhase('listening');
+ openMic().then(()=>{if(!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
+  live=false;setPhase('idle');document.body.dataset.phase='off';sys(micHelp());
+ });
 }
 function endLive(){
- live=false;stopRec();
- if(partial||buf){const t=(buf+' '+partial).trim();buf='';partial='';liveEl?.remove();liveEl=null;send(t,true)}
+ // the mic stays open (but ignored) so you aren't asked for permission again this visit
+ live=false;inSpeech=false;chunks=[];liveEl?.remove();liveEl=null;
  setPhase(phase);document.body.dataset.phase='off';
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
 $('hang').addEventListener('click',()=>{hush();if(stream||phase==='speaking')interrupt();if(live)endLive()});
 $('face').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking'){interrupt()}});
@@ -560,7 +614,7 @@ $('keyForm').addEventListener('submit',async e=>{
   const c=new Anthropic({apiKey:k,dangerouslyAllowBrowser:true,maxRetries:0});
   await c.models.retrieve(MODEL);
   try{localStorage.setItem(KKEY,k)}catch(err){}
-  makeClient(k);setup.hidden=true;note.textContent='';setStatus('Ready');
+  makeClient(k);setup.hidden=true;note.textContent='';setStatus('Ready');loadEars();
  }catch(err){note.textContent=err?.status===401?'That key was rejected. Check you copied all of it.':'Couldn’t check the key: '+(err?.message||'network error').slice(0,120)}
 });
 $('keyForget').addEventListener('click',()=>{try{localStorage.removeItem(KKEY)}catch(e){}makeClient('');$('keyIn').value='';$('keyNote').textContent='Key removed from this phone.'});
@@ -584,7 +638,7 @@ mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
 $('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});
 
 render();spkUI();setPhase('idle');document.body.dataset.phase='off';
-if(!client)openSetup();
+if(!client)openSetup();else loadEars();
 </script>
 </body>
 </html>
