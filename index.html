@@ -224,8 +224,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221082713';
-const APP_VERSION='20261221082713';
+import Anthropic from './anthropic-sdk.js?v=20261221083025';
+const APP_VERSION='20261221083025';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -454,7 +454,12 @@ function elStop(){
  elSources.forEach(x=>{try{x.stop()}catch(e){}});elSources=[];elTimers.forEach(clearTimeout);elTimers=[];
  elChain=Promise.resolve();elLastStart=Promise.resolve();elT=0;
 }
+// her reply can be drafted while you pause, but she only starts talking once your turn is confirmed
+let speakGate={open:true,q:[]};
+function closeGate(){speakGate={open:false,q:[]}}
+function openGate(){const g=speakGate;if(g.open)return;g.open=true;g.q.splice(0).forEach(a=>say(...a));if(!isSpeaking()&&phase==='thinking'&&!stream)setPhase(live?'listening':'idle')}
 function say(text,onStart){
+ if(!speakGate.open){speakGate.q.push([text,onStart]);return}
  const t=text.replace(/\*[^*]+\*/g,' ').replace(/\s+/g,' ').trim();if(!t||!S.voice)return;
  if(elReady()){elSay(t,onStart);return}
  return; // one voice only: without her ElevenLabs voice she replies in text
@@ -478,6 +483,7 @@ function setPhase(p){
 }
 function interrupt(){
  if(phase!=='thinking'&&phase!=='speaking')return false;
+ {const g=speakGate;if(!g.open){if(g.msg&&S.msgs[S.msgs.length-1]===g.msg)S.msgs.pop();g.el?.remove()}speakGate={open:true,q:[]}}
  hush();
  if(stream){try{stream.abort()}catch(e){}stream=null}
  turn++;
@@ -541,8 +547,9 @@ async function send(text,voice,redo){
   if(speakNow)flush(curText,true);else say(p.text);
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+p.text});
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();
+  if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
-  if(!isSpeaking())setPhase(live?'listening':'idle');
+  if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
   if(S.userCount%16===0)remember();
  }catch(e){
   if(my!==turn)return;
@@ -680,8 +687,30 @@ function payOwed(){if(owed&&!pendingT&&phase!=='thinking'&&phase!=='speaking'){o
 function unfinished(t){return /(,|…|\.\.\.|-|\b(and|so|um+|uh+|like|but|because|cause|or|the|a|an|to|of|with|my|i|if|then|that|which|is|was|you)[.,]?)\s*$/i.test(t)}
 function flushPending(){clearTimeout(pendTimer);if(pendingT){owed=false;const x=pendingT;pendingT='';liveEl?.remove();liveEl=null;send(x,true)}}
 function holdPending(){clearTimeout(pendTimer)}
+// Is the thought finished? One tiny Haiku call per pause decides how long to wait.
+async function turnDone(t){
+ if(!client)return unfinished(t)?'incomplete':'unsure';
+ try{
+  const r=await Promise.race([client.messages.create({model:'claude-haiku-5-5',max_tokens:4,thinking:{type:'disabled'},output_config:{effort:'low'},
+   system:'You judge live speech. Given what a person has said so far, answer with one word: complete if they have finished their thought and expect a reply, incomplete if they are clearly mid-sentence or about to continue, unsure otherwise.',
+   messages:[{role:'user',content:t.slice(-400)}]}),new Promise(r=>setTimeout(()=>r(null),1500))]);
+  const w=(r?.content?.[0]?.text||'').toLowerCase();
+  return /incomplete/.test(w)?'incomplete':/complete/.test(w)?'complete':'unsure';
+ }catch(e){return unfinished(t)?'incomplete':'unsure'}
+}
+let gateTimer=0,lastDecision='';
+function armGate(ms){clearTimeout(gateTimer);gateTimer=setTimeout(()=>{if(!inSpeech)openGate()},ms)}
 function onTranscript(t){
  t=(t||'').replace(/\s+/g,' ').trim();
+ if(t&&!HALLU.test(t)&&!isEcho(t)&&live&&S.voice&&elReady()){
+  // draft now, speak once the turn is confirmed
+  liveEl?.remove();liveEl=null;owed=false;clearTimeout(pendTimer);pendingT='';
+  if(phase==='thinking'||phase==='speaking')interrupt();
+  closeGate();send(t,true);
+  const all=(S.msgs[S.msgs.length-1]||{}).content||t;const t0=Date.now();
+  turnDone(all).then(d=>{lastDecision=d;const left=(d==='complete'?150:d==='incomplete'?2400:700)-(Date.now()-t0);armGate(Math.max(0,left))});
+  return;
+ }
  if(!t||HALLU.test(t)||isEcho(t)){if(!pendingT){liveEl?.remove();liveEl=null;payOwed()}else flushPending();return}
  if(pendingT){t=pendingT+' '+t;pendingT=''}
  clearTimeout(pendTimer);
@@ -728,7 +757,7 @@ function onFrame(buf){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
   loud=rms>thr?loud+1:0;
-  if(loud>=3){inSpeech=true;holdPending();chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
+  if(loud>=3){inSpeech=true;holdPending();clearTimeout(gateTimer);chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
   return;
  }
  chunks.push(pcm);if(utt)sttPush(utt,pcm);
@@ -738,9 +767,9 @@ function onFrame(buf){
  // cut her off once you've clearly been talking for a moment
  if(!utt&&!barged&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
  const total=chunks.length*ms;
- if(silentMs>=1100||total>=20000){
+ if(silentMs>=600||total>=20000){
   inSpeech=false;loud=0;
-  if(utt){const u=utt;utt=null;sttEnd(u,speechMs>=300);if(speechMs<300){if(pendingT)flushPending();else{liveEl?.remove();liveEl=null;payOwed()}}chunks=[];return}
+  if(utt){const u=utt;utt=null;sttEnd(u,speechMs>=300);if(speechMs<300){if(!speakGate.open)armGate(250);if(pendingT)flushPending();else{liveEl?.remove();liveEl=null;payOwed()}}chunks=[];return}
   if(speechMs>=300){
    let n=0;chunks.forEach(c=>n+=c.length);const a=new Float32Array(n);let o=0;chunks.forEach(c=>{a.set(c,o);o+=c.length});
    transcribe(a);
@@ -846,7 +875,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221082713');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221083025');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -856,7 +885,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221082713'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221083025'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -864,7 +893,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
 }
 
 /* ---------- typing + controls ---------- */
-$('f').addEventListener('submit',e=>{e.preventDefault();ensureAudio();const t=msg.value;msg.value='';grow();send(t,false)});
+$('f').addEventListener('submit',e=>{e.preventDefault();ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};const t=msg.value;msg.value='';grow();send(t,false)});
 msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('f').requestSubmit()}});
 function grow(){msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,140)+'px'}
 msg.addEventListener('input',grow);
