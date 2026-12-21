@@ -224,8 +224,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221073645';
-const APP_VERSION='20261221073645';
+import Anthropic from './anthropic-sdk.js?v=20261221074036';
+const APP_VERSION='20261221074036';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -255,7 +255,7 @@ function parse(t){
  return{mood,text:cap3(clean(t))}
 }
 // safety net: never more than three sentences
-function cap3(t){const re=/[.!?…]+["”’)]*(?=\s+[A-Z"“‘]|\s*$)/g;let m,n=0;while((m=re.exec(t))){if(++n===3)return t.slice(0,m.index+m[0].length)}return t}
+function cap3(t){const re=/[.!?…]+["”’)]*(?=\s|$)/g;let m,n=0;while((m=re.exec(t))){const before=t.slice(Math.max(0,m.index-4),m.index);if(m[0]==='.'&&/(^|\s)(Mr|Mrs|Ms|Dr|St|vs|etc|e\.g|i\.e)$/i.test(before))continue;if(++n===3)return t.slice(0,m.index+m[0].length)}return t}
 // never show or speak stage directions like *a small pause* or [sighs]
 function clean(t){
  return t.replace(/\*[^*\n]*\*/g,' ').replace(/_[^_\n]+_/g,' ').replace(/\[[^\]\n]*\]/g,' ').replace(/\*[^*\n]*$/,'').replace(/\[[^\]\n]*$/,'').replace(/[ \t]{2,}/g,' ').replace(/\s+([.,!?…])/g,'$1').trim();
@@ -296,7 +296,7 @@ function setStatus(t){status.textContent=t}
 const SYSTEM_STABLE=PERSONA+`
 
 ---
-Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: one to three short sentences, never more, never a paragraph. Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
+Where you are: the user talks to you through the Reina app on their phone, beside your portrait. Your replies are usually spoken aloud as you write them, so talk like a person on a call: usually one or two short sentences, three at the very most, never a paragraph. Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, so forgive odd transcription; if a message seems cut off, answer what they said or ask briefly.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Each turn ends with a short system note giving the time, your closeness level and your private notes about the user. Use it; never read it out.
 
@@ -471,15 +471,15 @@ async function send(text,voice){
  const sayPart=t=>say(t,x=>{if(my!==turn&&!el.isConnected)return;shown=(shown+' '+x.trim()).trim();fill(el,shown);log.scrollTop=log.scrollHeight});
  const flush=(t,final)=>{
   const body=parse(t).text;let rest=body.slice(queued),m;
-  const re=final?/^[\s\S]+$/:/^[\s\S]*?[.!?…]+["”’)]*(\s|$)|^[\s\S]*?—\s/;
+  const re=final?/^[\s\S]+$/:/^[\s\S]*?[.!?…]+["”’)]*\s|^[\s\S]*?—\s/; // wait for the space after, so "huh..." isn't split mid-ellipsis
   // start talking on the first clause instead of waiting for a whole sentence
   if(!final&&queued===0&&!re.test(rest)){const c=rest.match(/^[^.!?…]{14,}?[,;:]\s/);if(c&&c[0].split(' ').length>=4){sayPart(c[0]);queued+=c[0].length;rest=body.slice(queued)}}
   while(rest&&(m=rest.match(re))){sayPart(m[0]);queued+=m[0].length;rest=body.slice(queued);if(final)break}
  };
  try{
   stream=client.messages.stream({
-   model:MODEL,max_tokens:600,
-   output_config:{effort:'low'},
+   model:MODEL,max_tokens:220,
+   thinking:{type:'disabled'},output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}}],
    messages:[...history(),{role:'system',content:turnNote(speakNow)}]
   });
@@ -789,7 +789,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221073645');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221074036');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -799,7 +799,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
-  Promise.all([import('./avatar.js?v=20261221073645'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221074036'),loadModel()]).then(([{startAvatar},data])=>{avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on')},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
