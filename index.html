@@ -122,7 +122,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
   <div class="prefs" id="prefs" hidden>
    <p id="elState" class="elstate"></p>
    <p id="appInfo" class="elstate" style="color:var(--mute);font-size:13px"></p>
-   <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p>
+   <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p><p id="aboutInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0;white-space:pre-line"></p>
    <p id="diagFull" style="color:var(--mute);font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0"></p>
    <label style="display:block;margin:8px 0">Emotion: <b id="emoV"></b>/10<br><input type="range" id="emo" min="1" max="10" step="1" style="width:100%"></label>
    <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
@@ -236,9 +236,9 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221230605';
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221230605';
-const APP_VERSION='20261221230605';
+import Anthropic from './anthropic-sdk.js?v=20261221230713';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221230713';
+const APP_VERSION='20261221230713';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -395,7 +395,7 @@ async function newsCheck(){
  newsBusy=true;
  try{
   const ctry=userCountry()||'US';
-  const msgs=[{role:'user',content:`Today is ${new Date().toDateString()}. Search the news once or twice for today's biggest world headlines and the biggest headlines in country code ${ctry}. ${S.notes?'Also search once for real news from the last day or two tied to the interests, work, studies or hobbies in these notes about the user: '+S.notes.slice(0,500)+' ':''}Then reply with JSON only, no other text: {"stories":[{"headline":"...","what":"one plain sentence of what happened","impact":1-10,"serious":true|false,"personal":true|false}]} with at most 6 stories. personal = it matters specifically because of the user's interests in the notes (only if it clearly does). Impact scale: 10 = historic, the kind of thing everyone will remember where they were (a war starting, a head of state dying, a huge disaster, a world-changing event); 9 = major news nearly everyone is talking about; 7-8 = big national news; 5-6 = notable; below 5 = routine. Be strict: most days nothing is above 8. serious = involves deaths, disaster, violence or real suffering. Only include facts the search results support.`}];
+  const msgs=[{role:'user',content:`Today is ${new Date().toDateString()}. Search the news once or twice for today's biggest world headlines and the biggest headlines in country code ${ctry}. ${(S.notes||S.profile)?'Also search once for real news from the last day or two tied to the interests, work, studies or hobbies in these notes about the user: '+(JSON.stringify(S.profile||{})+' '+(S.notes||'')).slice(0,700)+' ':''}Then reply with JSON only, no other text: {"stories":[{"headline":"...","what":"one plain sentence of what happened","impact":1-10,"serious":true|false,"personal":true|false}]} with at most 6 stories. personal = it matters specifically because of the user's interests in the notes (only if it clearly does). Impact scale: 10 = historic, the kind of thing everyone will remember where they were (a war starting, a head of state dying, a huge disaster, a world-changing event); 9 = major news nearly everyone is talking about; 7-8 = big national news; 5-6 = notable; below 5 = routine. Be strict: most days nothing is above 8. serious = involves deaths, disaster, violence or real suffering. Only include facts the search results support.`}];
   let r;
   for(let i=0;i<3;i++){
    r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1500,output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:4}],messages:msgs});
@@ -467,7 +467,7 @@ function render(){
 let lastErr='none';
 let lastIgnored='none';function ignored(w){lastIgnored=w+' @'+new Date().toLocaleTimeString()}
 function diag(){const d=document.getElementById('diag'),f=document.getElementById('diagFull');if(!d)return;
- {const l=document.getElementById('lookInfo');if(l&&S.look&&!l.textContent)l.textContent='Her look: '+S.look}
+ {const ab=document.getElementById('aboutInfo');if(ab)ab.textContent=aboutTxt()}{const l=document.getElementById('lookInfo');if(l&&S.look&&!l.textContent)l.textContent='Her look: '+S.look}
  const mic=micStream?(micStream.active?'on':'ended'):'not started';
  const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nears '+(earsNew()?'v3 live':sttOn()?'v2':'on phone')+' · voice engine '+(v4On()?'v4 turbo':'flash')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr+'\nlast ignored sound: '+lastIgnored;
  if(f)f.textContent=txt;
@@ -522,12 +522,14 @@ function turnNote(voice){
  }
  return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${bday}${holNote}${quirk}`;
 }
+function aboutTxt(){const P=S.profile||{};const t=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k[0].toUpperCase()+k.slice(1)+': '+P[k]).join('\n');return t?'What she knows about you:\n'+t:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
+ const P=S.profile||{},about=['work','school','people','pets','other'].filter(k=>P[k]).map(k=>k+': '+P[k]).join('; ');
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
  const prof=`\nYour profile: age 22, and you stay 22 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
- return `What you remember about the user, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}`;
+ return `What you remember about the user, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember): '+about:''}${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}`;
 }
 function history(){
  // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
@@ -829,7 +831,7 @@ async function send(text,voice,redo){
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
   if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
-  if(S.userCount%16===0||/\b(birthday|bday|born on|born in)\b/i.test(text||''))remember();
+  if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|dog|cat|puppy|kitten|roommate|coworker)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
  }catch(e){
   if(my!==turn)return;
   stream=null;sayEnd();face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
@@ -845,11 +847,13 @@ async function send(text,voice,redo){
 async function remember(){
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
-  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'}},required:['notes','level','birthday'],additionalProperties:false}}},
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},profile:{type:'object',properties:{work:{type:'string'},school:{type:'string'},people:{type:'string'},pets:{type:'string'},other:{type:'string'}},required:['work','school','people','pets','other'],additionalProperties:false}},required:['notes','level','birthday','profile'],additionalProperties:false}}},
    messages:[{role:'user',content:`You maintain private memory notes for Reina, a companion character, about the user she talks to.
 Current notes: ${S.notes||'(none)'}
 Current closeness level (1 to 5): ${S.level}
 User's birthday so far: ${S.birthday||'unknown'}. If the conversation reveals the user's own birthday, return it as MM-DD (for example 03-14); otherwise return the current value, or an empty string if unknown.
+Permanent profile of the user so far: ${JSON.stringify(S.profile||{})}
+Return the updated profile. Fields: work (job, company, role), school (stage: high school / college + major / grad school, school name), people (names and who they are; always capture these when mentioned: girlfriend/boyfriend/wife/husband/partner, mom and dad (parents), brothers and sisters (siblings), best friend; also other family, close friends, coworkers, e.g. "girlfriend: Mia; mom: Linda; dad: Joe; sister: Amy; best friend: Sam"), pets (names and kind), other (major life facts: where they live, big goals, health or life events they chose to share). Keep everything already there unless the conversation shows it changed (new job, graduated, breakup): then update it. Only facts the user actually stated. Empty string if unknown.
 Recent conversation:
 ${recent}
 
@@ -858,6 +862,7 @@ Rules for closeness: move up at most one level, only if the recent conversation 
   const txt=r.content.find(b=>b.type==='text')?.text;const out=JSON.parse(txt);
   if(typeof out.notes==='string')S.notes=out.notes.slice(0,900);
   if(typeof out.birthday==='string'&&/^\d{2}-\d{2}$/.test(out.birthday))S.birthday=out.birthday;
+  if(out.profile&&typeof out.profile==='object'){const P=S.profile||{};for(const k of ['work','school','people','pets','other']){const v=out.profile[k];if(typeof v==='string'&&v.trim())P[k]=v.trim().slice(0,300)}S.profile=P;const f=document.getElementById('aboutInfo');if(f)f.textContent=aboutTxt()}
   if(Number.isInteger(out.level))S.level=Math.max(1,Math.min(5,Math.max(S.level-1,Math.min(S.level+1,out.level))));
   save();
  }catch(e){}
@@ -1014,10 +1019,11 @@ function onTranscript(t){
    The phone only decides when to send sound. The model hears the whole turn and decides when you're done. */
 let ears=null,earsOff=false,earOpen=false,earText='',earQuiet=0,earMs=0,earAsked=0,earPre=[],earLoud=0,earBarged=false,heldSeg='',draft=null;
 function earsNew(){return !!elKey&&!sttOff&&!earsOff}
-// words she should expect: her name, and names from her notes about you
+// words she should expect: her name, and names from what she knows about you
 function keyterms(){
  const out=new Set(['Reina']);
- for(const m of (S.notes||'').matchAll(/[a-z,;:] ([A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+){0,2})/g))if(m[1].length>2&&m[1].length<=20&&!/^(User|He|She|They|The|I)\b/.test(m[1]))out.add(m[1]);
+ const P=S.profile||{},known=[P.people,P.pets,P.work,P.school,P.other,S.notes].filter(Boolean).map(t=>': '+t).join(' ');
+ for(const m of known.matchAll(/[a-z,;:] ([A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+){0,2})/g))if(m[1].length>2&&m[1].length<=20&&!/^(User|He|She|They|The|I)\b/.test(m[1]))out.add(m[1]);
  return [...out].slice(0,40);
 }
 function earsStart(){
@@ -1321,7 +1327,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221230605');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221230713');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1332,7 +1338,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221230605'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221230713'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
