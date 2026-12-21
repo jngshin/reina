@@ -128,6 +128,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
     <p style="font-size:12px;color:var(--mute)">Every conversation's text transcript (no audio) and its numbers are saved on this phone. With a log key (GitHub), they're also sent to your private reina-logs repo.</p>
     <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p><div class="row"><button class="ib" id="trDl" type="button">Download all transcripts</button></div></details>
+   <details id="recBox" style="margin:6px 0"><summary>Audio recordings</summary><p style="font-size:12px;color:var(--mute)">Each conversation is recorded (your voice and hers) and kept only on this phone, not uploaded anywhere. Tap one to download it.</p><div id="recList" style="font-size:13px"></div></details>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button></div>
   </div>
@@ -231,8 +232,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221085734';
-const APP_VERSION='20261221085734';
+import Anthropic from './anthropic-sdk.js?v=20261221085856';
+const APP_VERSION='20261221085856';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -878,6 +879,36 @@ async function openMic(){
  src.connect(proc);proc.connect(actx.destination);
  return true;
 }
+/* ---------- audio recording of both sides, kept only on this phone ---------- */
+let rec=null,recId='',recDest=null,recMicSrc=null;
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('reina-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('chunks',{autoIncrement:true}).createIndex('sess','sess');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function idbPut(v){const db=await idb();return new Promise(ok=>{const t=db.transaction('chunks','readwrite');t.objectStore('chunks').add(v);t.oncomplete=ok;t.onerror=ok})}
+async function idbAll(){const db=await idb();return new Promise(ok=>{const out=[];const c=db.transaction('chunks').objectStore('chunks').openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push(x.value);x.continue()}else ok(out)};c.onerror=()=>ok(out)})}
+function recType(){for(const t of ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported?.(t))return t;return ''}
+function recStart(){
+ try{
+  if(!window.MediaRecorder||!actx||!micStream||(rec&&rec.state==='recording'))return;
+  recId=curSess().id;
+  if(!recDest){recDest=actx.createMediaStreamDestination();recMicSrc=actx.createMediaStreamSource(micStream);recMicSrc.connect(recDest);voiceOut().connect(recDest)} // your mic + her voice, mixed
+  const type=recType();
+  rec=new MediaRecorder(recDest.stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:32000});
+  const id=recId;
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)idbPut({sess:id,at:Date.now(),type:rec?.mimeType||type,blob:e.data})};
+  rec.start(10000);
+ }catch(e){noteErr('rec',e)}
+}
+function recStop(){try{if(rec&&rec.state!=='inactive')rec.stop()}catch(e){}rec=null}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)recStop();else if(live)recStart()});
+async function recUI(){
+ const box=document.getElementById('recList');if(!box)return;box.textContent='Loading…';
+ const all=await idbAll().catch(()=>[]);const by={};for(const c of all){(by[c.sess]=by[c.sess]||[]).push(c)}
+ box.textContent='';const ids=Object.keys(by).sort().reverse();if(!ids.length){box.textContent='No recordings yet.';return}
+ for(const id of ids){const cs=by[id];const size=cs.reduce((a,c)=>a+c.blob.size,0);
+  const b=document.createElement('button');b.className='ib';b.type='button';b.style.margin='3px 0';
+  b.textContent=new Date(cs[0].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+(size/1048576).toFixed(1)+' MB';
+  b.addEventListener('click',()=>{const type=cs[0].type||'audio/mp4';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(cs.map(c=>c.blob),{type}));a.download='reina-'+id+(type.includes('webm')?'.webm':'.m4a');document.body.append(a);a.click();a.remove()});
+  box.append(b,document.createElement('br'))}
+}
 function micHelp(){
  const ua=navigator.userAgent,app=/CriOS/.test(ua)?'Chrome':/FxiOS/.test(ua)?'Firefox':/EdgiOS/.test(ua)?'Edge':'Safari';
  return /iPhone|iPad/.test(ua)?'Reina can’t hear you. On your iPhone open Settings › Apps › '+app+' and turn on Microphone, then reload this page and tap Talk again.':'Reina can’t hear you. Allow the microphone for this site in your browser, then tap Talk again.';
@@ -890,12 +921,13 @@ function startLive(){
  if(SY){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
  if(!sttOn())loadEars();
  live=true;micPaused=false;inSpeech=false;loud=0;setPhase('listening');
- openMic().then(()=>{if(!sttOn()&&!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
+ openMic().then(()=>{recStart();if(!sttOn()&&!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
   noteErr('mic',e);live=false;setPhase('idle');document.body.dataset.phase='off';
   sys(e&&e.name==='NotAllowedError'?micHelp():'The microphone didn’t start ('+(e&&(e.name||e.message))+'). Tap Talk again.');
  });
 }
 function endLive(){
+ recStop();
  // the mic stays open (but ignored) so you aren't asked for permission again this visit
  live=false;inSpeech=false;chunks=[];liveEl?.remove();liveEl=null;
  setPhase(phase);document.body.dataset.phase='off';
@@ -965,7 +997,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221085734');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221085856');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -976,7 +1008,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221085734'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221085856'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1000,6 +1032,7 @@ spk.addEventListener('click',()=>{S.voice=!S.voice;save();spkUI();if(!S.voice)hu
 const emo=$('emo');S.emo=S.emo||7;emo.value=S.emo;$('emoV').textContent=S.emo;
 function applyEmo(){$('emoV').textContent=S.emo;avatar?.setIntensity?.(0.55+S.emo*0.07)}
 emo.addEventListener('input',()=>{S.emo=+emo.value;save();applyEmo()});
+$('recBox').addEventListener('toggle',()=>{if($('recBox').open)recUI()});
 $('trDl').addEventListener('click',()=>{let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess)all.push(sess);
  const md=all.filter(x=>x.lines&&x.lines.length).map(transcriptMd).join('\n---\n\n')||'No transcripts yet.\n';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='reina-transcripts.md';document.body.append(a);a.click();a.remove()});
