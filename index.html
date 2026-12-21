@@ -232,8 +232,8 @@ Reina: Of course. Cigarettes... I've also added water to the list. You're low.
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221161156';
-const APP_VERSION='20261221161156';
+import Anthropic from './anthropic-sdk.js?v=20261221161239';
+const APP_VERSION='20261221161239';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -268,7 +268,7 @@ function parse(t){
  const lm=t.match(/^\s*\[len:\s*([a-z]+)\]\s*/i);
  if(lm){len=lm[1].toLowerCase();t=t.slice(lm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- return{mood,len,text:capWords(cap3(clean(t)),lenCap(len))}
+ return{mood,len,text:capWords(cap3(clean(t),lenCap(len)>100?20:6),lenCap(len))}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -337,12 +337,12 @@ setInterval(()=>{if(sess&&Date.now()-sess.end<5*60000)pushLog(sess,false)},4*600
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&sess)pushLog(sess,false)});
 /* ---------- how long should she talk ---------- */
 // Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
-const LEN_WORDS={short:15,medium:35,long:60};
+const LEN_WORDS={short:15,medium:35,long:180};
 let turnHint=null; // set per turn from your message: what length the app thinks fits
 function hintFor(text){
  const w=text.split(/\s+/).filter(Boolean).length;
  const avg=(S.avgWords||12);
- const ask=/\b(why|how|explain|tell me|what happened|what is|what's|who was|describe|story|walk me through|go on|more|elaborate|details?)\b/i.test(text);
+ const ask=/\b(why|how|explain|tell me|what happened|what is|what's|who was|describe|story|walk me through|go on|more|elaborate|details?|talk about|concept|teach|break it down)\b/i.test(text);
  const more=/^(go on|and\??|tell me more|keep going|continue|more|then what|and then)\b/i.test(text.trim());
  let lvl=0; // 0 short, 1 medium, 2 long
  if(ask)lvl++;
@@ -352,7 +352,7 @@ function hintFor(text){
  return ['short','medium','long'][Math.max(0,Math.min(2,lvl))];
 }
 function lenCap(len){
- if(!turnHint)return 70;
+ if(!turnHint)return 200;
  const order=['short','medium','long'];
  let a=order.indexOf(len),h=order.indexOf(turnHint);if(a<0)a=h;
  // her call can go one step past the app's guess, never two; when unsure stay short
@@ -362,7 +362,7 @@ function lenCap(len){
 // safety net: at most 40 words, cut at a sentence end when possible
 function capWords(t,max=70){const w=t.split(/\s+/);if(w.length<=max)return t;const cut=w.slice(0,max).join(' ');const m=cut.match(/^[\s\S]*[.!?…]["”’)]*(?=\s|$)/);return m&&m[0].split(/\s+/).length>=4?m[0]:cut.replace(/[,;:—-]*$/,'')+'…'}
 // safety net: never more than three sentences
-function cap3(t){const re=/[.!?…]+["”’)]*(?=\s|$)/g;let m,n=0;while((m=re.exec(t))){const before=t.slice(Math.max(0,m.index-4),m.index);if(m[0]==='.'&&/(^|\s)(Mr|Mrs|Ms|Dr|St|vs|etc|e\.g|i\.e)$/i.test(before))continue;if(++n===6)return t.slice(0,m.index+m[0].length)}return t}
+function cap3(t,maxS=6){const re=/[.!?…]+["”’)]*(?=\s|$)/g;let m,n=0;while((m=re.exec(t))){const before=t.slice(Math.max(0,m.index-4),m.index);if(m[0]==='.'&&/(^|\s)(Mr|Mrs|Ms|Dr|St|vs|etc|e\.g|i\.e)$/i.test(before))continue;if(++n===maxS)return t.slice(0,m.index+m[0].length)}return t}
 // never show or speak stage directions like *a small pause* or [sighs]
 function clean(t){
  return t.replace(/\*[^*\n]*\*/g,' ').replace(/_[^_\n]+_/g,' ').replace(/\[[^\]\n]*\]/g,' ').replace(/\*[^*\n]*$/,'').replace(/\[[^\]\n]*$/,'').replace(/[ \t]{2,}/g,' ').replace(/\s+([.,!?…])/g,'$1').trim();
@@ -411,7 +411,7 @@ Where you are: the user talks to you through the Reina app on their phone, besid
 Length levels (you pick one per reply with a tag, see Reply format):
 - short (up to 15 words): banter, greetings, reactions, yes/no. "Rizz, huh... How nice for you." / "Morning. You look like you skipped breakfast."
 - medium (up to 35 words): a real question with a simple answer. Give the headline, then offer more. "Slowly, over centuries. Caesar's fire hurt it, but budget cuts and neglect finished the job. Want the culprits?"
-- long (up to 60 words): only when they ask you to explain, tell a story or go on. Still spoken, still punchy. Rhythm to copy: "Rizz, huh... How nice for you." / "Wrong. It burned slowly, over centuries. Ask me how." / "Morning. You look like you skipped breakfast." / "Printer? I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, often in a noisy place like a car, so background sounds, the radio or other people can turn into stray words. If a message seems odd, out of place or cut off, assume you misheard: never accuse them of lying or of saying something they didn't, just ask lightly or carry on.
+- long (up to about 180 words): when they ask you to explain something, talk about a concept, tell a story or go on. Really dig in and keep talking, like a friend who loves the topic. Still spoken, no lists. Rhythm to copy: "Rizz, huh... How nice for you." / "Wrong. It burned slowly, over centuries. Ask me how." / "Morning. You look like you skipped breakfast." / "Printer? I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, often in a noisy place like a car, so background sounds, the radio or other people can turn into stray words. If a message seems odd, out of place or cut off, assume you misheard: never accuse them of lying or of saying something they didn't, just ask lightly or carry on.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Your memory of the user and your closeness level are in the next part of these instructions. They are your own memory from earlier chats, not something shown to the user: use them naturally, the way a friend just remembers things. Each turn ends with a short note from the app giving the local time; it is not from the user and never needs mentioning.
 
@@ -617,7 +617,7 @@ async function send(text,voice,redo){
  };
  try{
   stream=client.messages.stream({
-   model:MODEL,max_tokens:180,
+   model:MODEL,max_tokens:450,
    thinking:{type:'disabled'},output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}},{type:'text',text:memoryBlock()}],
    messages:[...history(),{role:'system',content:turnNote(speakNow)}]
@@ -1007,7 +1007,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221161156');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261221161239');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1018,7 +1018,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221161156'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261221161239'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
