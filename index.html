@@ -88,7 +88,7 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 form#f{padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #face{cursor:pointer}
-#vrm{position:absolute;inset:0;width:100%;height:100%;display:none;cursor:pointer;touch-action:manipulation}
+#vrm{position:absolute;inset:0;width:100%;height:100%;display:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#vrm:active{cursor:grabbing}
 body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility:hidden}
 .vrmload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;max-width:80%}
 .vrmload::before{content:'';width:28px;height:28px;border-radius:50%;border:2px solid #ffffff22;border-top-color:#ffffffaa;animation:vspin 1s linear infinite}
@@ -242,8 +242,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222041956';
-const APP_VERSION='20261222041956';
+import Anthropic from './anthropic-sdk.js?v=20261222042901';
+const APP_VERSION='20261222042901';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -309,7 +309,7 @@ function newSess(){const d=new Date();return{id:d.toISOString().replace(/[:.]/g,
 function curSess(){const now=Date.now();if(!sess||now-sess.end>SESSION_GAP){if(sess)archiveSess(sess);sess=newSess()}sess.end=now;return sess}
 function archiveSess(x){try{const all=JSON.parse(localStorage.getItem('reina.sessions')||'[]');all.push(x);
  // keep as much as the phone allows; the private repo is the permanent copy
- for(;;){try{localStorage.setItem('reina.sessions',JSON.stringify(all));break}catch(e){if(all.length<=1)break;all.shift()}}}catch(e){}pushLog(x,true)}
+ for(;;){try{localStorage.setItem('reina.sessions',JSON.stringify(all));break}catch(e){if(all.length<=1)break;all.shift()}}}catch(e){}pushLogSafe(x,true)}
 function saveSess(){try{localStorage.setItem('reina.sess',JSON.stringify(sess))}catch(e){}}
 function note(who,text){if(!text)return;const x=curSess();(x.lines=x.lines||[]).push({at:Date.now(),who,text});saveSess()}
 function transcriptMd(x){const fmt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
@@ -360,8 +360,13 @@ async function pushLog(x,final){
  }catch(e){noteErr('log',e)}
 }
 // send every few minutes while active, and when you leave the app
-setInterval(()=>{if(sess&&Date.now()-sess.end<5*60000)pushLog(sess,false)},4*60000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&sess)pushLog(sess,false)});
+// one send at a time; a send asked for while one is running waits and goes right after
+let logBusy=false,logAgain=null,logT=0;
+async function pushLogSafe(x,final){if(!x)return;if(logBusy){logAgain=[x,final];return}logBusy=true;try{await pushLog(x,final)}finally{logBusy=false;if(logAgain){const [y,f]=logAgain;logAgain=null;pushLogSafe(y,f)}}}
+// send a few seconds after each finished exchange (quick back-and-forths are grouped)
+function logSoon(){clearTimeout(logT);logT=setTimeout(()=>{if(sess)pushLogSafe(sess,false)},4000)}
+setInterval(()=>{if(sess&&Date.now()-sess.end<5*60000)pushLogSafe(sess,false)},4*60000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sess){clearTimeout(logT);pushLogSafe(sess,false)}});
 /* ---------- how long should she talk ---------- */
 // Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
 const LEN_WORDS={short:15,medium:35,long:180};
@@ -873,7 +878,7 @@ async function send(text,voice,redo){
   if(speakNow)flush(curText,true);else say(p.text);
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
-  (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();
+  (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
   if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
@@ -1252,7 +1257,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222041956');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222042901');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1261,9 +1266,19 @@ window.reinaTalking=()=>face.classList.contains('talk');
   return crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},key,all.slice(12));
  }
  if(mk&&window.crypto?.subtle){
-  // loaded separately so the chat keeps working even if the 3D part can't load
+  // she reacts when you spin her (once per spin, only when nobody is talking)
+const SPIN_LINES=["Oh, we're spinning now.","Okay... we're doing this, apparently.","Wow. Dizzy. Thanks.","I'm not a rotisserie chicken, you know.","Again? Really?","Careful, I'll get dizzy.","Enjoying the full tour?","Yes, the back looks the same. You're welcome.","Whee. Happy now?","Is this a hobby of yours now?","Stop that. ...Okay, one more.","The room is still spinning, for the record."];
+let lastSpin=0,lastSpinLine=-1;
+function spinLine(){
+ const now=Date.now();if(now-lastSpin<6000)return;
+ if(phase==='thinking'||phase==='speaking'||isSpeaking())return;
+ lastSpin=now;let i;do{i=Math.floor(Math.random()*SPIN_LINES.length)}while(i===lastSpinLine&&SPIN_LINES.length>1);lastSpinLine=i;
+ const t=SPIN_LINES[i];setMood(Math.random()<0.5?'flustered':'annoyed');const el=bubble('r',t);try{say(t)}catch(e){}
+ setTimeout(()=>{if(!isSpeaking())setMood('neutral')},3500);
+}
+// loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222041956'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261222042901'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1296,7 +1311,7 @@ $('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim()
  n.textContent='Checking…';
  try{const r=await fetch('https://api.github.com/repos/'+LOGREPO,{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'}});
   if(!r.ok){n.textContent='That key can’t see '+LOGREPO+' ('+r.status+'). Make sure the repo exists and the key has access to it.';return}
-  try{localStorage.setItem(LOGKEY,k)}catch(e){}$('logKey').value='';n.textContent='Saved. Sessions will be sent automatically.';if(sess)pushLog(sess,false)}catch(e){n.textContent='Couldn’t reach GitHub: '+e.message}});
+  try{localStorage.setItem(LOGKEY,k)}catch(e){}$('logKey').value='';n.textContent='Saved. Sessions will be sent automatically.';if(sess)pushLogSafe(sess,false)}catch(e){n.textContent='Couldn’t reach GitHub: '+e.message}});
 try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
 const mwt=$('mwt');mwt.checked=S.micWhileTalking;
 mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});

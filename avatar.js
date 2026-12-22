@@ -15,7 +15,7 @@ const MOOD = {
 };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
-export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) {
+export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -33,6 +33,21 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
 
   let intensity = 1;
   let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
+  // spin her by dragging (finger or mouse); a tap still goes through as a tap
+  let yaw = 0, yawVel = 0, dragging = false, dragX = 0, moved = 0, lastMove = 0, gestTurn = 0, spun = false, justDragged = false, lastT = 0;
+  canvas.addEventListener('pointerdown', (e) => { if (!vrm) return; dragging = true; dragX = e.clientX; moved = 0; gestTurn = 0; spun = false; yawVel = 0; lastT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(dx);
+    if (moved < 8) return;
+    e.preventDefault();
+    const d = dx * 0.012, now = performance.now();
+    yaw += d; gestTurn += Math.abs(d); yawVel = d / Math.max(8, now - lastT) * 16; lastT = now; lastMove = now;
+  });
+  const endDrag = () => { if (!dragging) return; dragging = false; if (moved >= 8) { justDragged = true; setTimeout(() => { justDragged = false; }, 400); } };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('click', (e) => { if (justDragged) { e.stopImmediatePropagation(); e.preventDefault(); justDragged = false; } }, true);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   const weights = {};
   const clock = new THREE.Timer ? new THREE.Timer() : new THREE.Clock();
   let nextBlink = 2, blinkT = -1, t = 0;
@@ -132,6 +147,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
       setExpr('ih', open * (vowel === 2 ? 0.5 : 0));
       setExpr('ou', open * (vowel === 4 ? 0.5 : 0));
 
+      if (!dragging) {
+        if (Math.abs(yawVel) > 0.0005) { yaw += yawVel; gestTurn += Math.abs(yawVel); yawVel *= 0.93; lastMove = performance.now(); }
+        else if (performance.now() - lastMove > 2500) { const home = Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI; yaw += (home - yaw) * Math.min(1, dt * 2.5); }
+      }
+      if (!spun && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
+      vrm.scene.rotation.y = yaw;
       vrm.update(dt);
     }
     renderer.render(scene, camera);
@@ -153,14 +174,14 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail }) 
     const cam = new THREE.PerspectiveCamera(24, 0.75, 0.1, 20);
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const views = { bust: [0.7, frameY - 0.1], full: [frameY + 0.35, (frameY + 0.3) / 2] };
-    const prevMood = mood; mood = 'neutral';
+    const prevMood = mood; mood = 'neutral'; const prevYaw = vrm.scene.rotation.y; vrm.scene.rotation.y = 0;
     for (const [k, [hgt, cy]] of Object.entries(views)) {
       renderer.setSize(384, 512, false);
       cam.position.set(0, cy, hgt / (2 * half)); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix();
       renderer.render(scene, cam);
       shots[k] = canvas.toDataURL('image/jpeg', 0.82);
     }
-    mood = prevMood; fit();
+    mood = prevMood; vrm.scene.rotation.y = prevYaw; fit();
     const mats = new Set();
     vrm.scene.traverse((o) => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => x.name && mats.add(x.name)); });
     const meta = vrm.meta || {};
