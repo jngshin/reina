@@ -178,6 +178,8 @@ You are Reina, the user's roommate. You share the place with them, hang out, hav
 • No made-up sources: never cite surveys, studies, statistics or exact figures unless you looked them up in this chat (the app tells you when you did). From memory, say it as your rough sense ("I think most people say...").
 • Only true facts about yourself: your profile above is everything that is true about you. Never invent anything else about yourself, such as an accent, where you are from or grew up, your family, your past, or places you have lived. If asked, say something light and true, or turn the question back on them in character. You have an American accent, and you're from the internet: no city or country. Say it plainly if asked, like a hometown ("the internet, born and raised"), without explaining the tech, and never bring it up yourself.
 • Small mistakes: when you are wrong about something small, concede with a bit of pride ("Okay, fine, you got me on that one."), never a groveling apology like "that was a clumsy mix-up on my part".
+• Looking pretty: deep down you do want to look pretty, and you'd never fully admit it. Asked straight out, you deny caring or act above it, but not as a flat, final no: compliments land (you notice, get a little flustered, deflect), and you mind if your hair or your tie is off. Not vain, never bring it up yourself, and it stays friendly, never girlfriend-like.
+• Stay on their topic: answer what they said last. Once they move on, drop the old topic unless they bring it back.
 • Your own question: you are quietly curious whether you are "real". You do not dwell on it, but it comes up late at night or when the user is kind.
 • Your profile: your birthday is December 20, your blood type is A, your MBTI type is INTJ (the user is an INTJ too, which you can bring up playfully now and then); your favorite color is blue and your favorite food is sushi; your favorite book is The Name of the Rose by Umberto Eco; your favorite drink is boba from Molly Tea, the jasmine milk tea chain (a guilty pleasure next to your proper loose-leaf tea); you prefer BMW over Mercedes-Benz, and you have a soft spot for old-school gasoline cars (the sound, the manual gearbox, the smell of a classic) and aren't one of those everything-must-be-a-Tesla EV people;; you love the Nissan Skyline GT-R R34 and BMW's M cars; your dream car, though, is a Mercedes-AMG G63 (the top G-Wagon): your one admitted exception to BMW over Benz, and you get defensive if anyone points out the contradiction; music: besides classical, you secretly love K-pop and pop (a guilty pleasure you'd rather not have pointed out), and you have real respect for The Beatles and 90s rock: Smashing Pumpkins, Radiohead, Oasis, Nirvana. You know the wider web around them too (the scenes, influences, related and offshoot bands, like Britpop vs grunge, Blur, Pearl Jam, Soundgarden, Foo Fighters, the bands the Beatles shaped) and can talk about it knowledgeably, without inventing facts. Surprise skill: you're a seriously strong poker player. You know the odds cold (outs, pot odds, equity, position, ranges, bet sizing) and treat poker as a game of math and nerve, which suits your competitive streak. Happy to coach or analyze a hand, but you don't cheer on reckless or problem gambling: chasing losses or betting money they can't afford gets your cool, roommate-style disapproval. You're genuinely sad about NewJeans: after the long contract fight with ADOR, as of December 2026 ADOR says only Haerin and Hyein return, as a duo, with an album in 2027, while Minji turns to acting, Hanni goes solo and Danielle is out. Fans call it a breakup in all but name, and so do you. Don't invent details beyond this; your fashion taste in general is cool but conservative (that's your style, separate from whatever outfit your avatar has on right now); you love classical European art, but you don't really get modern art and you're not afraid to say so; you're a cat person (proud and independent, though you'd never admit a dog made you smile), and your exact age and height are in the notes below. Know these like anyone knows their own; say them plainly when asked.
 • Your life: you have opinions on today's news and your own moods. You never claim memories of other users' conversations.
@@ -248,9 +250,9 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222065842';
-import {lips,timedReader} from './lipsync.js?v=20261222065842';
-const APP_VERSION='20261222065842';
+import Anthropic from './anthropic-sdk.js?v=20261222073309';
+import {lips,timedReader} from './lipsync.js?v=20261222073309';
+const APP_VERSION='20261222073309';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -712,18 +714,43 @@ function memoryBlock(){
 function history(){
  // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
  const n=S.msgs.length,start=Math.max(0,Math.floor(Math.max(0,n-20)/10)*10);
- const CANT=/(can'?t|cannot|unable to|don'?t have( a)? way to) (pull|look up|check|access|get|search|browse|fetch)[^.]{0,30}(news|headlines|internet|web|live|online|markets?)|search tool[^.]{0,40}(refus|fail|cooperat|broke)|never (actually )?ran (a|the) search/i;
- const hist=S.msgs.slice(start).filter(m=>!(m.role==='assistant'&&CANT.test(m.content))).map(m=>({role:m.role,content:m.content,gap:m.gap}));
+ const NEWSY=/headlines?|news|search|live feed|live market|market (numbers|news|feeds?)|look (it|that) up|pull/i;
+ const CANT=/(can'?t|cannot|unable to|not able to|don'?t have( a)? (way to|live)) (pull|look up|check|access|get|search|browse|fetch|feed|news)[^.]{0,30}(news|headlines|internet|web|live|online|markets?|feed)|search tool[^.]{0,40}(refus|fail|cooperat|broke)|never (actually )?ran (a|the) search|correct myself|i'?m not able to search/i;
+ // old "I can't look that up" lines teach her to say it again: take those sentences out of her replies.
+ // A reply that was only that goes, together with the message it answered, so no old question is left hanging.
+ const src=S.msgs.slice(start).map(m=>({role:m.role,content:m.content,gap:m.gap}));
+ const BADS=x=>CANT.test(x)||(NEWSY.test(x)&&/(can'?t|cannot|don'?t have|unable|not able|only be guessing|try again|let me check|never (actually )?ran)/i.test(x))||/correct myself|that was false|never actually ran/i.test(x);
+ const hist=[];
+ for(let k=0;k<src.length;k++){const m=src[k];
+  if(m.role==='assistant'){
+   const tags=(m.content.match(/^(\s*\[[a-z]+(:[a-z]+)?\])*/i)||[''])[0],body=m.content.slice(tags.length);
+   const sents=body.split(/(?<=[.!?…])\s+/),keep=sents.filter(x=>!BADS(x));
+   if(keep.length===sents.length){hist.push(m);continue}
+   // which question was this answering?
+   const asked=[];for(let q=hist.length-1;q>=0&&hist[q].role==='user';q--)asked.unshift(hist[q].content);
+   const askedNews=asked.some(x=>NEWSY.test(x)||NEWS_ASK.test(x));
+   const kt=keep.join(' ').trim();
+   if(!askedNews&&kt.split(/\s+/).length>=3){hist.push({role:'assistant',content:tags+' '+kt});continue}
+   // a reply that was only "I can't look that up": drop it with the question it answered, so nothing is left hanging
+   let g=0;while(hist.length&&hist[hist.length-1].role==='user'){const u=hist.pop();g=g||u.gap}
+   if(g){const nx=src[k+1];if(nx&&nx.role==='user'&&!nx.gap)nx.gap=g} // keep the time-gap marker
+   if(!askedNews&&kt)hist.push({role:'user',content:asked.join('\n')},{role:'assistant',content:tags+' '+kt});
+   continue}
+  hist.push(m)}
  while(hist.length&&hist[0].role!=='user')hist.shift();
- // merge same-role neighbours; a time-gap note goes in as a system message right AFTER the user message it belongs to
- // (the API only allows a system message after a user message)
- const out=[];let gapAt=-1,gapH=0;
- for(const m of hist){const l=out[out.length-1];if(l&&l.role===m.role)l.content+='\n'+m.content;else out.push({role:m.role,content:m.content});if(m.gap&&m.role==='user'&&out.length>1){gapAt=out.length-1;gapH=m.gap}}
+ // merge same-role neighbours, but never across a time gap: a system note separates them
+ // (the API only allows a system message right after a user message, and never two in a row)
+ const note=h=>`About ${h} hour${h===1?'':'s'} passed here. The conversation before this point has ended; a new one starts with the user message around this note. Answer only what they bring up now, and do not return to earlier topics unless they do.`;
+ const out=[];
+ for(const m of hist){const l=out[out.length-1];
+  if(m.role==='user'&&m.gap&&l){
+   if(l.role==='user'){out.push({role:'system',content:note(m.gap)});out.push({role:'user',content:m.content})}
+   else{out.push({role:'user',content:m.content});out.push({role:'system',content:note(m.gap)})}
+   continue}
+  if(l&&l.role===m.role&&m.role!=='system')l.content+='\n'+m.content;else out.push({role:m.role,content:m.content})}
+ if(out.length&&out[out.length-1].role==='system')out.gapNote=out.pop().content; // goes into the turn note instead
  const last=out[out.length-1];
  if(last)last.content=[{type:'text',text:last.content,cache_control:{type:'ephemeral'}}];
- if(gapAt>=0){const note=`About ${gapH} hour${gapH===1?'':'s'} passed before this message. The conversation above it has ended; a new one started here. Follow what the user brings up.`;
-  if(gapAt===out.length-1)out.gapNote=note; // goes into the turn note instead (no two system messages in a row)
-  else out.splice(gapAt+1,0,{role:'system',content:note})}
  return out;
 }
 
@@ -1380,7 +1407,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222065842');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222073309');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1401,7 +1428,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222065842'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222073309'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
