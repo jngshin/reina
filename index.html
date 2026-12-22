@@ -76,6 +76,8 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 .prefs label{display:grid;gap:4px}.prefs .chk{display:flex;gap:10px;align-items:flex-start}.prefs .chk input{width:22px;height:22px;flex:none;margin-top:1px}
 .prefs select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--deep);padding:0 10px;font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
+.prefsTop{display:none;align-items:center;justify-content:space-between;color:var(--ink)}
+.prefs{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:70dvh;flex:none}
 .setup{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:440px;width:100%;display:grid;gap:10px}
 .card h2{margin:0;font:600 28px/1.1 "Cormorant Garamond",Georgia,serif}.card p,.card ol{margin:0;color:var(--mute);font-size:15px}.card ol{padding-left:20px}
@@ -96,6 +98,8 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
  .callbar{bottom:12px}.call,.hang{min-height:48px}
  .app{grid-template-columns:1fr;grid-template-rows:38dvh minmax(0,1fr)}
  .chat{height:auto;border-left:0;border-top:1px solid var(--line)}
+ .prefs:not([hidden]){position:fixed;left:0;right:0;top:0;bottom:0;max-height:none;z-index:8;background:var(--panel);padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 40px);touch-action:pan-y}
+ .prefs:not([hidden]) .prefsTop{display:flex;position:sticky;top:calc(-1 * env(safe-area-inset-top) - 12px);background:var(--panel);padding:8px 0;z-index:1}
  #face{max-height:100%;width:auto;height:100%}
  .nameplate p{display:none}.nameplate h1{font-size:34px}.nameplate{left:16px;top:12px}.mood{top:16px;right:14px}
 }
@@ -120,6 +124,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <button class="ib" id="gear" type="button" aria-label="Settings">Settings</button>
   </div>
   <div class="prefs" id="prefs" hidden>
+   <div class="prefsTop"><b>Settings</b><button class="ib" id="prefsDone" type="button">Done</button></div>
    <p id="elState" class="elstate"></p>
    <p id="appInfo" class="elstate" style="color:var(--mute);font-size:13px"></p>
    <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p><p id="aboutInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0;white-space:pre-line"></p>
@@ -237,8 +242,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222034347';
-const APP_VERSION='20261222034347';
+import Anthropic from './anthropic-sdk.js?v=20261222034720';
+const APP_VERSION='20261222034720';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -1201,7 +1206,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222034347');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222034720');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1212,7 +1217,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222034347'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261222034720'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1249,7 +1254,9 @@ $('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim()
 try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
 const mwt=$('mwt');mwt.checked=S.micWhileTalking;
 mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
-$('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});
+$('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});$('prefsDone').addEventListener('click',()=>{$('prefs').hidden=true});
+// iPhone: keep a focused box visible above the keyboard while typing in Settings
+$('prefs').addEventListener('focusin',e=>{setTimeout(()=>e.target.scrollIntoView?.({block:'center'}),300)});
 
 render();spkUI();setPhase('idle');document.body.dataset.phase='off';
 if(!client)openSetup();else loadEars();
