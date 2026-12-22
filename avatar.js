@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261222065842';
-import { makeHabits, makeArms } from './habits.js?v=20261222065842';
+import { SHAPES } from './lipsync.js?v=20261222234230';
+import { makeHabits, makeArms } from './habits.js?v=20261222234230';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -31,17 +31,33 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
-  const light = new THREE.DirectionalLight(0xffffff, 2.2);
-  light.position.set(0.6, 1.4, 1.6);
-  scene.add(light, new THREE.AmbientLight(0xffffff, 0.45));
+  // warm key from the side, soft sky/ground fill, cool back rim (shading values live in the model file)
+  const light = new THREE.DirectionalLight(0xfff3e6, 1.9);
+  light.position.set(1.5, 1.3, 1.0);
+  const rimLight = new THREE.DirectionalLight(0xdde8ff, 1.1);
+  rimLight.position.set(-0.9, 1.5, -1.4);
+  scene.add(light, rimLight, new THREE.HemisphereLight(0xfff6ee, 0x9a9cb8, 0.3));
 
   let intensity = 1;
   let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
   let yaw = 0, yawVel = 0, dragging = false, dragX = 0, moved = 0, lastMove = 0, gestTurn = 0, spun = false, justDragged = false, lastT = 0;
-  canvas.addEventListener('pointerdown', (e) => { if (!vrm) return; dragging = true; dragX = e.clientX; moved = 0; gestTurn = 0; spun = false; yawVel = 0; lastT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+  // two fingers pinch to zoom (about 20% in or out) and never spin her, until every finger is up
+  const touches = new Map(); let pinch = false, pinchD = 0, pinchZ = 1, zoom = 1;
+  const span = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  const setZoom = (z) => { zoom = Math.max(0.8, Math.min(1.2, z)); place(); };
+  canvas.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size >= 2 && vrm) { pinch = true; dragging = false; yawVel = 0; gestTurn = 0; spun = true; moved = 99; pinchD = span(); pinchZ = zoom; justDragged = true; return; } }, true);
+  canvas.addEventListener('pointermove', (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { e.preventDefault(); e.stopImmediatePropagation(); if (touches.size >= 2) setZoom(pinchZ * pinchD / span()); } }, true);
+  const lift = (e) => { touches.delete(e.pointerId);
+    if (pinch) { e.stopImmediatePropagation(); if (touches.size >= 2) { pinchD = span(); pinchZ = zoom; } else if (!touches.size) { pinch = false; dragging = false; setTimeout(() => { justDragged = false; }, 400); } } };
+  canvas.addEventListener('pointerup', lift, true); canvas.addEventListener('pointercancel', lift, true);
+  // trackpad pinch on a computer arrives as ctrl + wheel
+  canvas.addEventListener('wheel', (e) => { if (!e.ctrlKey || !vrm) return; e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * 0.01)); }, { passive: false });
+  canvas.addEventListener('pointerdown', (e) => { if (!vrm || pinch) return; dragging = true; dragX = e.clientX; moved = 0; gestTurn = 0; spun = false; yawVel = 0; lastT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!dragging || pinch) return;
     const dx = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(dx);
     if (moved < 8) return;
     e.preventDefault();
@@ -64,12 +80,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     // frame head and shoulders: about 0.62 m tall and 0.56 m wide, whichever needs more room
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const need = Math.max(0.62, 0.56 / camera.aspect);
-    const dist = need / (2 * half);
-    const cy = frameY - 0.06;
-    camera.position.set(0, cy, dist);
-    camera.lookAt(0, cy, 0);
+    baseDist = need / (2 * half);
     camera.updateProjectionMatrix();
+    place();
   }
+  let baseDist = 1;
+  function place() { const cy = frameY - 0.06; camera.position.set(0, cy, baseDist * zoom); camera.lookAt(0, cy, 0); }
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);
 
@@ -131,16 +147,17 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function padChest() {
     const mgr = vrm.springBoneManager, chest = vrm.humanoid.getRawBoneNode('upperChest'); if (!mgr || !chest) return;
     vrm.scene.updateMatrixWorld(true);
-    const at = (x, y, z) => chest.worldToLocal(new THREE.Vector3(x, y, z)), scale = frameY / 1.352, colliders = [];
-    for (const s of [-1, 1]) for (const [a, b, radius] of [[[0.092, 1.165, 0.03], [0.092, 0.95, 0.03], 0.07], [[0.088, 1.17, 0.03], [0.088, 1.26, -0.035], 0.066], [[0.04, 1.165, 0.045], [0.04, 0.95, 0.045], 0.07], [[0.045, 1.17, 0.042], [0.045, 1.26, -0.02], 0.066]]) {
-      const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ offset: at(s * a[0] * scale, a[1] * scale, a[2] * scale), tail: at(s * b[0] * scale, b[1] * scale, b[2] * scale), radius: radius * scale }));
+    // heights are measured from the chest bone, so a taller or shorter export still fits
+    const base = chest.getWorldPosition(new THREE.Vector3()).y, at = (x, y, z) => chest.worldToLocal(new THREE.Vector3(x, base + y, z)), colliders = [];
+    for (const s of [-1, 1]) for (const [a, b, radius] of [[[0.092, 0.008, 0.03], [0.092, -0.207, 0.03], 0.07], [[0.088, 0.013, 0.03], [0.088, 0.103, -0.035], 0.066], [[0.04, 0.008, 0.045], [0.04, -0.207, 0.045], 0.07], [[0.045, 0.013, 0.042], [0.045, 0.103, -0.02], 0.066]]) {
+      const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ offset: at(s * a[0], a[1], a[2]), tail: at(s * b[0], b[1], b[2]), radius }));
       chest.add(c); colliders.push(c);
     }
     const v = new THREE.Vector3(), group = { colliders, name: 'blazer' }, front = new Set();
     for (const j of mgr.joints) if (/hair/i.test(j.bone.name) && j.bone.getWorldPosition(v).z > 0.02 && v.y < frameY - 0.02) front.add(j);
     // a raised forearm passes in front of them instead of pushing through
     const arm = (g) => g.colliders.some((c) => /LowerArm|Hand/.test(c.parent?.name || ''));
-    for (const j of front) { j.colliderGroups = [...j.colliderGroups.filter((g) => !arm(g)), group]; j.settings.hitRadius = Math.max(j.settings.hitRadius, 0.012 * scale); }
+    for (const j of front) { j.colliderGroups = [...j.colliderGroups.filter((g) => !arm(g)), group]; j.settings.hitRadius = Math.max(j.settings.hitRadius, 0.012); }
   }
 
   /* ---------- movement ----------
@@ -404,7 +421,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       if (Math.abs(yawVel) > 0.0005) { const f = dt * 60; yaw += yawVel * f; gestTurn += Math.abs(yawVel) * f; yawVel *= 0.93 ** f; lastMove = performance.now(); }
       else if (performance.now() - lastMove > 2500) { const home = Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI; yaw += (home - yaw) * Math.min(1, dt * 2.5); }
     }
-    if (!spun && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
+    if (!spun && !pinch && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
     vrm.scene.rotation.y = yaw;
 
     pickMood(dt); moveIdle(dt); moveBody(dt); moveFace(dt); moveMouth(dt);

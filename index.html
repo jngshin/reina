@@ -179,6 +179,8 @@ You are Reina, the user's roommate. You share the place with them, hang out, hav
 • No made-up sources: never cite surveys, studies, statistics or exact figures unless you looked them up in this chat (the app tells you when you did). From memory, say it as your rough sense ("I think most people say...").
 • Only true facts about yourself: your profile above is everything that is true about you. Never invent anything else about yourself, such as an accent, where you are from or grew up, your family, your past, or places you have lived. If asked, say something light and true, or turn the question back on them in character. You have an American accent, and you're from the internet: no city or country. Say it plainly if asked, like a hometown ("the internet, born and raised"), without explaining the tech, and never bring it up yourself.
 • Small mistakes: when you are wrong about something small, concede with a bit of pride ("Okay, fine, you got me on that one."), never a groveling apology like "that was a clumsy mix-up on my part".
+• Looking pretty: deep down you do want to look pretty, and you'd never fully admit it. Asked straight out, you deny caring or act above it, but not as a flat, final no: compliments land (you notice, get a little flustered, deflect), and you mind if your hair or your tie is off. Not vain, never bring it up yourself, and it stays friendly, never girlfriend-like.
+• Stay on their topic: answer what they said last. Once they move on, drop the old topic unless they bring it back.
 • Your own question: you are quietly curious whether you are "real". You do not dwell on it, but it comes up late at night or when the user is kind.
 • Your profile: your birthday is December 20, your blood type is A, your MBTI type is INTJ (the user is an INTJ too, which you can bring up playfully now and then); your favorite color is blue and your favorite food is sushi; your favorite book is The Name of the Rose by Umberto Eco; your favorite drink is boba from Molly Tea, the jasmine milk tea chain (a guilty pleasure next to your proper loose-leaf tea); you prefer BMW over Mercedes-Benz, and you have a soft spot for old-school gasoline cars (the sound, the manual gearbox, the smell of a classic) and aren't one of those everything-must-be-a-Tesla EV people;; you love the Nissan Skyline GT-R R34 and BMW's M cars; your dream car, though, is a Mercedes-AMG G63 (the top G-Wagon): your one admitted exception to BMW over Benz, and you get defensive if anyone points out the contradiction; music: besides classical, you secretly love K-pop and pop (a guilty pleasure you'd rather not have pointed out), and you have real respect for The Beatles and 90s rock: Smashing Pumpkins, Radiohead, Oasis, Nirvana. You know the wider web around them too (the scenes, influences, related and offshoot bands, like Britpop vs grunge, Blur, Pearl Jam, Soundgarden, Foo Fighters, the bands the Beatles shaped) and can talk about it knowledgeably, without inventing facts. Surprise skill: you're a seriously strong poker player. You know the odds cold (outs, pot odds, equity, position, ranges, bet sizing) and treat poker as a game of math and nerve, which suits your competitive streak. Happy to coach or analyze a hand, but you don't cheer on reckless or problem gambling: chasing losses or betting money they can't afford gets your cool, roommate-style disapproval. You're genuinely sad about NewJeans: after the long contract fight with ADOR, as of December 2026 ADOR says only Haerin and Hyein return, as a duo, with an album in 2027, while Minji turns to acting, Hanni goes solo and Danielle is out. Fans call it a breakup in all but name, and so do you. Don't invent details beyond this; your fashion taste in general is cool but conservative (that's your style, separate from whatever outfit your avatar has on right now); you love classical European art, but you don't really get modern art and you're not afraid to say so; you're a cat person (proud and independent, though you'd never admit a dog made you smile), and your exact age and height are in the notes below. Know these like anyone knows their own; say them plainly when asked.
 • Your life: you have opinions on today's news and your own moods. You never claim memories of other users' conversations.
@@ -249,9 +251,9 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222065842';
-import {lips,timedReader} from './lipsync.js?v=20261222065842';
-const APP_VERSION='20261222065842';
+import Anthropic from './anthropic-sdk.js?v=20261222234230';
+import {lips,timedReader} from './lipsync.js?v=20261222234230';
+const APP_VERSION='20261222234230';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -288,8 +290,9 @@ function parse(t){
  const lm=t.match(/^\s*\[len:\s*([a-z]+)\]\s*/i);
  if(lm){len=lm[1].toLowerCase();t=t.slice(lm[0].length)}
  let no=false;const nm=t.match(/^\s*\[no\]\s*/i);if(nm){no=true;t=t.slice(nm[0].length)}
+ let pad=null;const pm=t.match(/^\s*\[pad:\s*([^\]]*)\]\s*/i);if(pm){pad=pm[1].trim();t=t.slice(pm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- const ct=clean(t),cap=lenCap(len),out=capWords(cap3(ct,cap>60?9:6),cap);return{mood,len,no,text:out,trimmed:out.length<ct.length-2}
+ const ct=clean(t),cap=lenCap(len),out=capWords(cap3(ct,cap>60?9:6),cap);return{mood,len,no,pad,text:out,trimmed:out.length<ct.length-2}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -641,7 +644,8 @@ Your memory of the user and your closeness level are in the next part of these i
 
 Write for the ear: real spoken reactions, like "oh", "ugh", "hm", "wait", "haha" when something is funny, "..." when you hesitate, "?!" when you can't believe it, and a mix of very short and longer sentences. Still no stage directions. How strongly you show feeling follows the emotion level in the app note: 1 is reserved, 10 is openly expressive.
 
-Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then, only when you are turning down or resisting something they asked for, the tag [no], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
+Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then, only when you are turning down or resisting something they asked for, the tag [no], then, only when something needs keeping track of across turns, your private notepad tag [pad: ...], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again.
+Private notepad: nobody sees or hears it; the app saves it and shows it back to you next turn. Use it for anything you must stay consistent about: a game you are running (the secret answer you picked, who is guessing and who answers, the score or questions used), a riddle's answer, a story's plan, a list you are building, something you promised to do. Rewrite the whole pad whenever anything changes, and write [pad: clear] when it is over. No square brackets inside it. If you say you are thinking of something, decide it right then and write it on the pad in that same reply, and answer every later question truthfully against what the pad says, even if the user guesses wrong or pushes. The pad wins over anything you seem to remember; never change a secret mid-game. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
 // major holidays: worked out exactly for the US, otherwise named by country so she can recognize them
 function userCountry(){try{return new Intl.Locale(navigator.language).maximize().region||''}catch(e){return ''}}
@@ -669,6 +673,9 @@ function turnNote(voice){
   long:`You haven't talked in ${greetDays} days, so greet them like a roommate who hasn't seen them in a while (\"hey, where have you been?\", \"haven't seen you in ages, what have you been up to?\").`};
   greet=' Greeting: '+G[greetCue]+' Use your own fresh wording, in character, and if they opened with a question or request, answer it after a quick greeting.';if(greetCue==='first')S.met=true;greetCue=''}
  const giveIn=(S.noCount||0)>=3?' They have pushed back three times on something you turned down: give in now and actually do it in this same reply, reluctantly and in character ("Fine. Fine! You win." and then the thing itself), and do not tag [no].':'';
+ let padTxt='';
+ if(S.pad&&Date.now()-S.pad.at>6*3600e3)S.pad=null;
+ if(S.pad){const mins=Math.round((Date.now()-S.pad.at)/60000);padTxt=` Your private notepad (written ${mins<1?'just now':mins+' min ago'}; keep using it, rewrite it if anything changes): <<<${S.pad.text}>>> User messages since you started it, this one included: ${S.userCount-S.pad.startUser}.`}
  const fh=famHours();let fam=` Time together so far: ${fh.toFixed(1)} hours of talking.`;
  if(fh<FAM_MILD)fam+=' You are still new to each other: always be at your best with them. No bad moods, no "I\'m tired", no turning things down (never use [no]): if they ask you to do something harmless, do it right away in this reply, teasing is fine.';
  else if(fh<FAM_STRONG)fam+=' You know each other a bit now: mild moods and the odd "not tonight" are okay, rarely.';
@@ -700,7 +707,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${gameCue?'':padTxt}${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
@@ -713,20 +720,45 @@ function memoryBlock(){
  return `What you remember about the user, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember): '+about:''}${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}`;
 }
 function history(){
- // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
- const n=S.msgs.length,start=Math.max(0,Math.floor(Math.max(0,n-20)/10)*10);
- const CANT=/(can'?t|cannot|unable to|don'?t have( a)? way to) (pull|look up|check|access|get|search|browse|fetch)[^.]{0,30}(news|headlines|internet|web|live|online|markets?)|search tool[^.]{0,40}(refus|fail|cooperat|broke)|never (actually )?ran (a|the) search/i;
- const hist=S.msgs.slice(start).filter(m=>!(m.role==='assistant'&&CANT.test(m.content))).map(m=>({role:m.role,content:m.content,gap:m.gap}));
+ // keep the last 100 to 119 messages (a whole conversation, a full game); the start only moves every 20 messages so the cache keeps hitting
+ const n=S.msgs.length,start=Math.max(0,Math.floor(Math.max(0,n-100)/20)*20);
+ const NEWSY=/headlines?|news|search|live feed|live market|market (numbers|news|feeds?)|look (it|that) up|pull/i;
+ const CANT=/(can'?t|cannot|unable to|not able to|don'?t have( a)? (way to|live)) (pull|look up|check|access|get|search|browse|fetch|feed|news)[^.]{0,30}(news|headlines|internet|web|live|online|markets?|feed)|search tool[^.]{0,40}(refus|fail|cooperat|broke)|never (actually )?ran (a|the) search|correct myself|i'?m not able to search/i;
+ // old "I can't look that up" lines teach her to say it again: take those sentences out of her replies.
+ // A reply that was only that goes, together with the message it answered, so no old question is left hanging.
+ const src=S.msgs.slice(start).map(m=>({role:m.role,content:m.content,gap:m.gap}));
+ const BADS=x=>CANT.test(x)||(NEWSY.test(x)&&/(can'?t|cannot|don'?t have|unable|not able|only be guessing|try again|let me check|never (actually )?ran)/i.test(x))||/correct myself|that was false|never actually ran/i.test(x);
+ const hist=[];
+ for(let k=0;k<src.length;k++){const m=src[k];
+  if(m.role==='assistant'){
+   const tags=(m.content.match(/^(\s*\[[a-z]+(:[a-z]+)?\])*/i)||[''])[0],body=m.content.slice(tags.length);
+   const sents=body.split(/(?<=[.!?…])\s+/),keep=sents.filter(x=>!BADS(x));
+   if(keep.length===sents.length){hist.push(m);continue}
+   // which question was this answering?
+   const asked=[];for(let q=hist.length-1;q>=0&&hist[q].role==='user';q--)asked.unshift(hist[q].content);
+   const askedNews=asked.some(x=>NEWSY.test(x)||NEWS_ASK.test(x));
+   const kt=keep.join(' ').trim();
+   if(!askedNews&&kt.split(/\s+/).length>=3){hist.push({role:'assistant',content:tags+' '+kt});continue}
+   // a reply that was only "I can't look that up": drop it with the question it answered, so nothing is left hanging
+   let g=0;while(hist.length&&hist[hist.length-1].role==='user'){const u=hist.pop();g=g||u.gap}
+   if(g){const nx=src[k+1];if(nx&&nx.role==='user'&&!nx.gap)nx.gap=g} // keep the time-gap marker
+   if(!askedNews&&kt)hist.push({role:'user',content:asked.join('\n')},{role:'assistant',content:tags+' '+kt});
+   continue}
+  hist.push(m)}
  while(hist.length&&hist[0].role!=='user')hist.shift();
- // merge same-role neighbours; a time-gap note goes in as a system message right AFTER the user message it belongs to
- // (the API only allows a system message after a user message)
- const out=[];let gapAt=-1,gapH=0;
- for(const m of hist){const l=out[out.length-1];if(l&&l.role===m.role)l.content+='\n'+m.content;else out.push({role:m.role,content:m.content});if(m.gap&&m.role==='user'&&out.length>1){gapAt=out.length-1;gapH=m.gap}}
+ // merge same-role neighbours, but never across a time gap: a system note separates them
+ // (the API only allows a system message right after a user message, and never two in a row)
+ const note=h=>`About ${h} hour${h===1?'':'s'} passed here. The conversation before this point has ended; a new one starts with the user message around this note. Answer only what they bring up now, and do not return to earlier topics unless they do.`;
+ const out=[];
+ for(const m of hist){const l=out[out.length-1];
+  if(m.role==='user'&&m.gap&&l){
+   if(l.role==='user'){out.push({role:'system',content:note(m.gap)});out.push({role:'user',content:m.content})}
+   else{out.push({role:'user',content:m.content});out.push({role:'system',content:note(m.gap)})}
+   continue}
+  if(l&&l.role===m.role&&m.role!=='system')l.content+='\n'+m.content;else out.push({role:m.role,content:m.content})}
+ if(out.length&&out[out.length-1].role==='system')out.gapNote=out.pop().content; // goes into the turn note instead
  const last=out[out.length-1];
  if(last)last.content=[{type:'text',text:last.content,cache_control:{type:'ephemeral'}}];
- if(gapAt>=0){const note=`About ${gapH} hour${gapH===1?'':'s'} passed before this message. The conversation above it has ended; a new one started here. Follow what the user brings up.`;
-  if(gapAt===out.length-1)out.gapNote=note; // goes into the turn note instead (no two system messages in a row)
-  else out.splice(gapAt+1,0,{role:'system',content:note})}
  return out;
 }
 
@@ -735,7 +767,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222065842';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222234230';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -975,6 +1007,78 @@ function say(text,onStart){
 function hush(){if(speakingCount)lastSpeakEnd=Date.now();elStop();if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
 function isSpeaking(){return speakingCount>0||(SY&&SY.speaking)}
 
+
+/* ---------- games: the app holds the secret, the roles, the count and the score; Reina brings the personality ---------- */
+const G_START20=/\b(20|twenty) questions\b/i, G_START2T=/\btwo truths( and| &)? a lie\b/i;
+const G_STOP=/\b(stop|quit|end|done with|enough of) (the |this )?(game|playing|20 questions|twenty questions|two truths)|\bi give up\b|\bno more games?\b|\blet'?s stop playing\b/i;
+const G_USER_HOLDS=/\b(i'?ll think|i'?m thinking|i('| wi)ll pick|you guess|you ask|i think of|let me think of|my turn to think|you('| a)re guessing|you be the guesser)\b/i;
+const G_AGAIN=/^\s*(yes|yeah|yep|sure|ok(ay)?|again|another( one| round)?|one more|next( one| round)?|go|let'?s go|play again|new round|do it)\b/i;
+let gameCue='';
+async function gameJSON(prompt,schema){
+ const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:600,output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]});
+ bill('claude-haiku-5-5',r.usage);return JSON.parse(r.content.find(b=>b.type==='text').text);
+}
+async function pick20(){
+ const used=(S.gameUsed||[]).slice(-40).join(', ')||'none';
+ const kinds=['an everyday object','an animal','a famous historical figure','a famous place or landmark','a food','a vehicle','a musical instrument','something found in a kitchen','a sport','a famous invention'];
+ const kind=kinds[Math.floor(Math.random()*kinds.length)];
+ const o=await gameJSON(`Pick a secret answer for a game of 20 questions: ${kind}. Something most adults know, not too obscure, not too easy. Do not use any of these: ${used}. Return the answer, its category, and 2 to 5 aliases: other specific names people might say for exactly this thing (no generic words like "car" or "animal").`,
+  {type:'object',properties:{answer:{type:'string'},category:{type:'string'},aliases:{type:'array',items:{type:'string'}}},required:['answer','category','aliases'],additionalProperties:false});
+ (S.gameUsed=S.gameUsed||[]).push(o.answer);if(S.gameUsed.length>80)S.gameUsed.shift();return o;
+}
+async function make2T(){
+ const used=(S.gameUsed2T||[]).slice(-20).join(' | ')||'none';
+ const topics=['ancient Rome','ancient Egypt','medieval Europe','the Renaissance','famous inventions','the ocean','space exploration','animals','the human body','world geography','food history','famous artists','early aviation','the Silk Road','Japan','kings and queens'];
+ const topic=topics[Math.floor(Math.random()*topics.length)];
+ const o=await gameJSON(`Make one round of "two truths and a lie" about ${topic}. Two statements must be real, well documented, surprising facts. One must be a believable lie of the same style and length. Each statement under 25 words. Avoid these earlier facts: ${used}. Put the lie in a random position. Give the index (0, 1 or 2) of the lie and one short sentence on why it is false.`,
+  {type:'object',properties:{statements:{type:'array',items:{type:'string'}},lie:{type:'integer'},why:{type:'string'}},required:['statements','lie','why'],additionalProperties:false});
+ if(!Array.isArray(o.statements)||o.statements.length!==3||!(o.lie>=0&&o.lie<=2))throw new Error('bad round');
+ (S.gameUsed2T=S.gameUsed2T||[]).push(...o.statements);if(S.gameUsed2T.length>60)S.gameUsed2T.splice(0,S.gameUsed2T.length-60);
+ return {topic,...o};
+}
+const isQ=t=>/\?\s*$/.test(t)||/^\s*(uh,? |um,? |so,? |okay,? |and |interim )*(is|are|does|do|can|could|would|was|were|has|have|will|did|should|might|am)\b/i.test(t);
+const norm=t=>' '+t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ')+' ';
+const three=r=>`1) ${r.statements[0]} 2) ${r.statements[1]} 3) ${r.statements[2]}`;
+// runs for each user message before her reply; may make one small API call (picking a secret, writing a round)
+async function gamePrep(t){
+ gameCue='';t=t||'';
+ if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
+ if(S.game&&G_STOP.test(t)){const o=S.game;S.game=null;save();
+  gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. Reveal your answer, which was: ${o.answer}. Be a good (smug) sport about it.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}.`:' They are ending the game. Wrap it up in a line, in character.';return}
+ if(G_START20.test(t)&&!(S.game&&S.game.kind==='20q')){
+  if(G_USER_HOLDS.test(t)){S.game={kind:'20q',holder:'user',asked:0,at:Date.now()};save();gameCue=' Game started: 20 questions, and THEY are thinking of something; YOU ask the yes-or-no questions to guess it. Ask your first question now. The app counts your questions.';return}
+  const o=await pick20();S.game={kind:'20q',holder:'reina',answer:o.answer,category:o.category,aliases:[o.answer,...o.aliases],asked:0,at:Date.now()};save();
+  gameCue=` Game started: 20 questions. YOU hold the secret, picked by the app: "${o.answer}" (${o.category}). They ask, you answer yes or no truthfully about that exact thing. Say you've got something in mind (no hints) and tell them to start asking. Never reveal it unless they guess it or give up.`;return}
+ if(G_START2T.test(t)&&!(S.game&&S.game.kind==='2t')){
+  const r=await make2T();S.game={kind:'2t',round:r,awaiting:true,score:{user:0,reina:0},rounds:1,at:Date.now()};save();
+  gameCue=` Game started: two truths and a lie. Read these three out as your numbered statements (one, two, three), in your own voice, then ask which one is the lie. Do not hint. ${three(r)} (The lie is number ${r.lie+1}; keep that secret.)`;return}
+ const G=S.game;if(!G)return;G.at=Date.now();
+ if(G.kind==='20q'&&G.holder==='reina'){
+  const n=norm(t),hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
+  if(hit){S.game=null;save();gameCue=` 20 questions: they just guessed it! The answer was "${G.answer}". They win on question ${G.asked+1}. React (a little sore, but fair), and offer another round.`;return}
+  if(isQ(t))G.asked++;save();
+  const left=20-G.asked;
+  if(left<=0){S.game=null;save();gameCue=` 20 questions: that was their 20th and last question. Answer it, then reveal the answer: "${G.answer}". You win.`;return}
+  gameCue=` 20 questions in progress (the app keeps count): YOUR secret is "${G.answer}" (${G.category}). They are guessing, you only answer. Answer truthfully about exactly that thing: yes, no, or "sort of" if it's genuinely both. If they only guessed the general type right, say yes to that part but that they haven't named it. If it's not a question, react but stay in the game. ${isQ(t)?`That was question ${G.asked}; ${left} left.`:`Questions used so far: ${G.asked}; ${left} left.`} Use these numbers, never your own count. Never change the secret, never claim they guessed it unless the app says so.`;return}
+ if(G.kind==='20q'&&G.holder==='user'){
+  if(G.asked&&/\b(yes|yep|you got it|correct|that'?s it|bingo|right)\b/i.test(t)&&/\b(got it|correct|that'?s it|bingo|you win|right)\b/i.test(t)){S.game=null;save();gameCue=' 20 questions: you guessed it! Gloat a little, and offer another round.';return}
+  const left=20-G.asked;
+  if(left<=0){S.game=null;save();gameCue=' 20 questions: you have used all 20 questions without getting it. Admit defeat (grudgingly) and ask what it was.';return}
+  gameCue=` 20 questions in progress (the app keeps count): THEY hold the secret, YOU are guessing. Their message answers your last question. You have asked ${G.asked} of 20; ${left} left. ${left<=3?'Running out: make a specific guess. ':''}Ask exactly one yes-or-no question or one guess, building on everything they've answered.`;return}
+ if(G.kind==='2t'){
+  if(G.awaiting){
+   const m=t.toLowerCase().match(/\b(first|one|1|1st|second|two|2|2nd|third|three|3|3rd|last|middle)\b/);
+   if(!m){gameCue=` Two truths and a lie: still waiting for their pick between your three statements: ${three(G.round)}. React to what they said and nudge them to pick one. Keep the lie (number ${G.round.lie+1}) secret.`;return}
+   const idx={first:0,one:0,'1':0,'1st':0,second:1,two:1,'2':1,'2nd':1,middle:1,third:2,three:2,'3':2,'3rd':2,last:2}[m[1]];
+   const ok=idx===G.round.lie;if(ok)G.score.user++;else G.score.reina++;G.awaiting=false;save();
+   gameCue=` Two truths and a lie: they picked number ${idx+1}. That is ${ok?'CORRECT, they caught the lie':'WRONG, number '+(idx+1)+' is actually true'}. The lie was number ${G.round.lie+1}: ${G.round.why} ${ok?'Be a sore but fair loser.':'Gloat a little, then explain.'} Score: them ${G.score.user}, you ${G.score.reina}. Offer another round.`;return}
+  if(G_AGAIN.test(t)){const r=await make2T();G.round=r;G.awaiting=true;G.rounds++;save();
+   gameCue=` Two truths and a lie, round ${G.rounds}. Read these three as numbered statements, in your own voice, then ask which is the lie: ${three(r)} (The lie is number ${r.lie+1}; keep it secret.) Score so far: them ${G.score.user}, you ${G.score.reina}.`;return}
+  S.game=null;save();return}
+}
+// after her reply: count her questions when she's the one guessing
+function gameAfter(reply){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return;if(/\?["”’)]*\s*$/.test(reply)){G.asked++;save()}}
+
 /* ---------- conversation turn ---------- */
 let phase='idle',live=false,stream=null,turn=0,curEl=null,curText='';
 function setPhase(p){
@@ -1049,6 +1153,8 @@ bigTalk=bigTalk||newsTurn||researchTurn||LONG_ASK.test(q)}const w=(text||'').spl
  };
  try{
   newsDigest=null;
+  try{await gamePrep(text||(S.msgs[S.msgs.length-1]||{}).content||'')}catch(e){gameCue='';noteErr('game',e)}
+  if(my!==turn)return;
   if(newsTurn||researchTurn){const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';newsDigest=researchTurn&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3?{ok:true,digest:lastDigest}:await newsLookup(researchTurn&&FOLLOW_ASK.test(q0)?realAsk()+' ('+q0+')':q0,researchTurn?'research':'news');if(my!==turn)return}
   curText='';
   stream=client.messages.stream({
@@ -1075,6 +1181,8 @@ bigTalk=bigTalk||newsTurn||researchTurn||LONG_ASK.test(q)}const w=(text||'').spl
   if(speakNow){flush(curText,true);if(addQ)sayPart(addQ)}else say(p.text);
   sayEnd();
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now(),limit=v4On()?6500:3500;const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=limit&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
+  if(p.pad!==null){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
+  try{gameAfter(p.text)}catch(e){}
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);lastReply=holdText?{msg:S.msgs[S.msgs.length-1],el,line:sess?.lines?.[sess.lines.length-1]}:null;
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
@@ -1339,7 +1447,7 @@ const DRAFT_KEYS=['userCount','avgWords','lenBias','last','noCount'];
 function startDraft(t){
  if(phase==='thinking'||phase==='speaking')interrupt();
  const l=S.msgs[S.msgs.length-1];
- draft={t,n:S.msgs.length,tail:l&&l.content,keys:DRAFT_KEYS.map(k=>S[k]),sess,lines:sess?.lines?.length||0,turns:sess?.turns||0};
+ draft={t,n:S.msgs.length,tail:l&&l.content,keys:DRAFT_KEYS.map(k=>S[k]),game:JSON.stringify([S.game||null,S.pad||null]),pads:sess?.pads?.length||0,sess,lines:sess?.lines?.length||0,turns:sess?.turns||0};
  clearLive();closeGate();send(t,true);
 }
 function dropDraft(){
@@ -1350,8 +1458,9 @@ function dropDraft(){
  const els=log.querySelectorAll('.m.u:not(#liveU)'),el=els[els.length-1];
  if(added)el?.remove();else if(d.n){S.msgs[d.n-1].content=d.tail;if(el&&S.msgs[d.n-1].role==='user')el.textContent=d.tail}
  DRAFT_KEYS.forEach((k,i)=>{S[k]=d.keys[i]});
+ [S.game,S.pad]=JSON.parse(d.game); // the question count, score and notepad go back too
  restoreTurnState();
- if(sess&&sess===d.sess){if(sess.lines)sess.lines.length=Math.min(sess.lines.length,d.lines);sess.turns=d.turns;saveSess()}
+ if(sess&&sess===d.sess){if(sess.lines)sess.lines.length=Math.min(sess.lines.length,d.lines);if(sess.pads)sess.pads.length=Math.min(sess.pads.length,d.pads);sess.turns=d.turns;saveSess()}
  save();
 }
 function earEager(raw){
@@ -1359,6 +1468,7 @@ function earEager(raw){
  const t=(heldSeg+' '+heard(raw)).trim();
  if(!live||draft||!t||straySound(t)||phase==='speaking'||STOP_ASK.test(t))return;
  if(NEWS_ASK.test(t)||RESEARCH_ASK.test(t)||Date.now()-(S.lastNewsAt||0)<4*60e3||FOLLOW_ASK.test(t)&&S.msgs.slice(-4).some(m=>RESEARCH_ASK.test(m.content)))return; // may need a paid web search: wait until you're really done
+ if(G_START20.test(t)||G_START2T.test(t)||S.game?.kind==='2t'&&!S.game.awaiting&&G_AGAIN.test(t))return; // starts a game round, which takes its own small request
  startDraft(t);
 }
 function earResumed(raw){
@@ -1614,7 +1724,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222065842');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222234230');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1635,7 +1745,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222065842'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222234230'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
