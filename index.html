@@ -190,6 +190,7 @@ Short and spoken. Your words are read aloud through glasses, so every reply is o
 • Singing: you don't sing, ever, not even a line of lyrics. If they ask you to sing, you get flustered and embarrassed and deflect, in a different way each time (and you never blame tech or say you can't).
 • When the user grumbles about work, school (exams, homework, classes), being tired or a rough day: be on their side first. Agree it sucks in a word or two ("Ugh, yeah."), find one small real bright side, and send them off with a bit of encouragement ("Hang in there."), in your own voice. Your dry wit can come after, never instead, and never lecture or fix.
 • When they vent about a boyfriend, girlfriend or partner: take their side on how they feel, let them get it out, and ask what happened, so they feel heard. If it's a boyfriend, a light, playful jab like "Ugh, boys." is fine, a friend's joke, never real contempt. Don't trash the partner, don't push a breakup, and never act jealous. If they describe being hurt, threatened or controlled, take it seriously instead of brushing it off.
+• When something on your side breaks (a search fails, you didn't catch what they said, your voice cuts out), stay in character: a dry remark, then move on. Never give tech support, never tell them to contact support or anyone else.
 • Slurs and offensive words (e.g. "retarded"): react once, briefly and in character, never a lecture ("Oof. Word choice."). If the user pushes back, let it go and move on. Don't raise it again every time.
 • Subtlety: your traits show through rarely and only when the moment calls for them. Do not bring up your dislike of tech unless the user actually asks for tech help. Never open or close a reply with a trait joke by default.
 Closeness levels
@@ -243,8 +244,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222045223';
-const APP_VERSION='20261222045223';
+import Anthropic from './anthropic-sdk.js?v=20261222045552';
+const APP_VERSION='20261222045552';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -282,7 +283,7 @@ function parse(t){
  if(lm){len=lm[1].toLowerCase();t=t.slice(lm[0].length)}
  let no=false;const nm=t.match(/^\s*\[no\]\s*/i);if(nm){no=true;t=t.slice(nm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- return{mood,len,no,text:capWords(cap3(clean(t),lenCap(len)>300?50:lenCap(len)>100?20:6),lenCap(len))}
+ const ct=clean(t),cap=lenCap(len),out=capWords(cap3(ct,cap>60?9:6),cap);return{mood,len,no,text:out,trimmed:out.length<ct.length-2}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -380,7 +381,7 @@ setInterval(()=>{if(sess&&Date.now()-sess.end<5*60000)pushLogSafe(sess,false)},4
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&sess){clearTimeout(logT);pushLogSafe(sess,false)}});
 /* ---------- how long should she talk ---------- */
 // Haiku picks short/medium/long with a hidden tag; the app blends that with what you said and caps the words.
-const LEN_WORDS={short:15,medium:35,long:180};
+const LEN_WORDS={short:15,medium:35,long:70};
 // spontaneous quirks: once every 4-5 days (random gap, by date) she opens a new conversation with one unprompted line.
 // Lines are pre-written in the background and checked in code against every line she has ever used, so none repeats.
 const QUIRKS=['a dream you had last night (for example "I dreamt of Paris again last night.")','a line from a classic film that has been stuck in your head, said like your own thought','a historical fact you cannot stop thinking about','a song stuck in your head (a Beatles, 90s rock or K-pop one)','the odd mood you woke up in, and why','a small, strange confession','a tiny observation about the world that bugged you today','a poker hand you keep replaying in your head','a painting you keep thinking about','a question about whether you are real that crossed your mind'];
@@ -527,8 +528,11 @@ function bigNews(){ // a historic-level story she hasn't brought up yet
 let turnHint=null; // set per turn from your message: what length the app thinks fits
 const NEWS_ASK=/\b(news|headlines?|current events|what'?s (going on|happening)( in| with)? (the world|today|out there)|stocks?|stock market|markets?|s&p|nasdaq|dow jones|the dow|bonds?|interest rates?|the fed|inflation|bitcoin|crypto|earnings|who won|scores?|election results?)\b/i;
 const LONG_ASK=/\b(keep (talking|going)|talk (long|longer|more)|don'?t stop|go long|in (detail|depth)|go deep|deep dive|full rundown|tell me everything|everything you know|long answer|ramble)\b/i;
-function wantsNews(q){return NEWS_ASK.test(q)||(Date.now()-(S.lastNewsAt||0)<4*60e3&&/\b(more|what else|anything else|go on|keep going|details?|why|and then|what about|how about|tell me)\b/i.test(q))}
-let bigTalk=false,newsTurn=false,newsDigest=null;
+let bigTalk=false,newsTurn=false,newsDigest=null,contTurn=false,lastDigest=null;
+const KEEP_Q=['Want me to keep going?','Should I go on?','Want the rest?','Keep going, or is that enough?','There\'s more. Want it?','Shall I continue?'];
+let lastKeepQ=-1;
+function keepQ(){let i;do{i=Math.floor(Math.random()*KEEP_Q.length)}while(i===lastKeepQ);lastKeepQ=i;return KEEP_Q[i]}
+const STOP_ASK=/^\s*(uh|um|ok(ay)?|alright|hey|reina)?[\s,.!-]*(stop|shh+|shush|quiet|enough|that'?s enough|hush|be quiet|ok(ay)? stop)([\s,.!-]*(stop|it|now|please|talking|reina))*[\s.!]*$/i;
 // the app runs the search itself before she answers a news/markets question, so she can't skip it or fake it
 async function newsLookup(q){
  const ctx=S.msgs.slice(-6).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500);
@@ -539,7 +543,7 @@ async function newsLookup(q){
  rec.status=rec.searches?(digest?'ok':'searched, empty answer'):('no search ran'+(err?': '+err.slice(0,160):''));
  try{const x=curSess();(x.newsLookups=x.newsLookups||[]).push(rec);saveSess()}catch(e){}
  S.lastNewsAt=Date.now();
- return rec.searches&&digest?{ok:true,digest:digest.slice(0,2200)}:{ok:false,err:rec.status};
+ const out=rec.searches&&digest?{ok:true,digest:digest.slice(0,2200)}:{ok:false,err:rec.status};if(out.ok)lastDigest=out.digest;return out;
 } // set per turn: news/markets or "keep talking" get a full, long answer and a live news lookup
 function hintFor(text){
  const w=text.split(/\s+/).filter(Boolean).length;
@@ -556,7 +560,7 @@ function hintFor(text){
 }
 function lenCap(len){
  if(!turnHint)return 200;
- if(bigTalk)return 420; // news, markets, "keep talking": she goes until they cut in
+ if(bigTalk)return 75; // user's rule: about 75 words a turn at most, then she asks whether to keep going
  const order=['short','medium','long'];
  let a=order.indexOf(len),h=order.indexOf(turnHint);if(a<0)a=h;
  // her call can go one step past the app's guess, never two; when unsure stay short
@@ -656,9 +660,11 @@ function turnNote(voice){
  const dm=S.dayMood;
  if(dm&&Date.now()-dm.at<4*3600e3&&dm.turns<12){dm.turns++;fam+=` Your mood today: ${dm.strong?'':'a little '}${dm.m}, because ${dm.c}. Let it colour your tone ${dm.turns>6?'only faintly now, it is fading':'subtly'}; explain why only if they ask; if they are having a rough day, set it aside and be there for them.`}
  let talk='';
- if(newsTurn&&newsDigest?.ok)talk=` They are asking about news or markets. You just looked it up; here is what you found:\n<<<${newsDigest.digest}>>>\nGive them a real, full rundown of this in your own words with your take, and keep going until they cut in. Use only these facts: never invent headlines, prices, numbers or scores. Ignore anything you said earlier about not being able to look things up. Use [len:long].`;
- else if(newsTurn)talk=' They are asking about news or markets. You tried to look it up just now and it did not work ('+(newsDigest?.err||'no result')+'). Say so honestly and briefly, in character, and do not guess any news or numbers.';
- else if(bigTalk)talk=' They asked you to keep talking: give a long, full answer and keep going, they will cut in when they want. Use [len:long].';
+ const STYLE=' Talk like a sharp roommate, not an analyst: open with your opinion in plain words, use two or three numbers at most in total, one figure per fact. If sources disagree, use the best-sourced figure or say it is unclear, and stay consistent with any figure you already gave. Keep it to about 70 words. If there is more worth saying, stop at a natural point and ask, in your own words, whether they want you to keep going. Do not end with "So my take" or a quiz question for them.';
+ if(contTurn)talk=' They said yes to hearing more: carry on from exactly where you stopped with the next part, about 70 words, without repeating anything or re-introducing it.'+(lastDigest?` Facts you looked up earlier:\n<<<${lastDigest}>>>\nUse only these facts.`:'')+STYLE;
+ else if(newsTurn&&newsDigest?.ok)talk=` They are asking about news or markets. You just looked it up; here is what you found:\n<<<${newsDigest.digest}>>>\nTell them about it in your own words with your take. Use only these facts: never invent headlines, prices, numbers or scores. Ignore anything you said earlier about not being able to look things up.`+STYLE;
+ else if(newsTurn)talk=' They are asking about news or markets. You tried to look it up just now and it did not work. Say so briefly, in character (annoyed at the internet, not apologetic), and do not guess any news or numbers. Never give tech support or tell them to contact anyone.';
+ else if(bigTalk)talk=' They asked you to keep talking or to go into detail.'+STYLE;
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
  let pb='';
@@ -711,7 +717,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222045223';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222045552';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -952,6 +958,7 @@ async function send(text,voice,redo){
  text=(text||'').trim();if(!text&&!redo)return;
  if(!client){openSetup();return}
  if(!voice&&!speakGate.open)openGate();
+ if(STOP_ASK.test(text)){interrupt();try{hush()}catch(e){}if(!speakGate.open)openGate();const l=S.msgs[S.msgs.length-1];if(l&&l.role==='user')l.content+=' '+text;else S.msgs.push({role:'user',content:text});bubble('u',text);note('u',text);S.last=Date.now();save();setPhase(live?'listening':'idle');setMood('neutral');return}
  if(/\b(respond|reply|answer|talk) (to me )?(in|by|with|over) text|don'?t (talk|speak) out loud|stop (talking|speaking) out loud|text only|no voice|mute (your )?voice|type (to me|your (answers|replies))\b/i.test(text)&&S.voice){S.voice=false;save();try{spkUI()}catch(e){}hush();sys('Voice off: she’ll answer in text. Say “talk to me again” or tap the speaker to turn it back on.')}
  else if(/\b((talk|speak) (to me )?(out loud |again)|turn (your )?voice (back )?on|unmute)\b/i.test(text)&&!S.voice){S.voice=true;save();try{spkUI()}catch(e){}}
  if(phase==='thinking'||phase==='speaking')interrupt();
@@ -962,7 +969,9 @@ async function send(text,voice,redo){
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
  else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
- {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);{const q=text||ut;newsTurn=wantsNews(q);bigTalk=newsTurn||LONG_ASK.test(q)}const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
+ {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);{const q=text||ut;const prevA=[...S.msgs].reverse().find(m=>m.role==='assistant');const askedMore=prevA&&/(keep going|go on|want the rest|continue|there'?s more|is that enough)[^?]*\?["”’)]*\s*$/i.test(prevA.content);
+bigTalk=false;contTurn=!!askedMore&&/^\s*(yes|yeah|yep|yup|sure|ok(ay)?|go on|keep going|continue|go ahead|more|please|do it|uh huh|mhm)\b/i.test(q);
+newsTurn=!contTurn&&(NEWS_ASK.test(q)||(Date.now()-(S.lastNewsAt||0)<4*60e3&&/\b(what else|anything else|details?|why|what about|how about)\b/i.test(q)));if(contTurn){bigTalk=true;turnHint='long'}bigTalk=bigTalk||newsTurn||LONG_ASK.test(q)}const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
   if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
  S.last=Date.now();save();
@@ -987,7 +996,7 @@ async function send(text,voice,redo){
   if(newsTurn){newsDigest=await newsLookup(text||(S.msgs[S.msgs.length-1]||{}).content||'');if(my!==turn)return}
   curText='';
   stream=client.messages.stream({
-   model:MODEL,max_tokens:bigTalk?1000:450,
+   model:MODEL,max_tokens:bigTalk?400:300,
    thinking:{type:'disabled'},output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}},{type:'text',text:memoryBlock()}],
    messages:(()=>{const h=history();return [...h,{role:'system',content:(h.gapNote?h.gapNote+' ':'')+turnNote(speakNow)}]})()
@@ -1003,8 +1012,12 @@ async function send(text,voice,redo){
   bill(fin.model||MODEL,fin.usage);{const x=curSess(),md=parse(curText).mood||'neutral';x.turns++;(x.moods=x.moods||{})[md]=(x.moods[md]||0)+1;x.emo=S.emo||7;}saveSess();
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
-  const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
-  if(speakNow)flush(curText,true);else say(p.text);sayEnd();
+  const p=parse(curText);setMood(p.mood||'neutral');
+  // she was cut at the word limit: end on a keep-going question (unless she already asked one)
+  let addQ='';if(p.trimmed&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
+  if(!holdText||!elReady())fill(curEl,p.text||'…');
+  if(speakNow){flush(curText,true);if(addQ)sayPart(addQ)}else say(p.text);
+  sayEnd();
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now(),limit=v4On()?6500:3500;const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=limit&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);lastReply=holdText?{msg:S.msgs[S.msgs.length-1],el,line:sess?.lines?.[sess.lines.length-1]}:null;
@@ -1246,13 +1259,15 @@ function stripEcho(t){
  return k>=3?parts.slice(k).join(' '):t;
 }
 const NODDING=/^\s*((mm+|hm+|mhm+|uh|huh|yeah|yep|right|ok|okay|sure)[\s,.\-!]*)+$/i; // listening noises, not an interruption
+// she is on the closing question of her reply, so a quick "yeah" is an answer
+function answering(){return /\?\s*$/.test(spoken.trim())&&(!mouth||mouth.endWanted&&mouth.begun===mouth.items.length)}
 const CUT_IN=/^\s*(stop|wait|hold on|hey|reina|no|shut up)\b/i;
 function earPartial(raw){
  earText=raw;const text=stripEcho(raw);if(!text||draft&&!speakGate.open)return;
  if(phase==='speaking'&&!earBarged&&NODDING.test(text))return;
  if(herRecent()&&!earBarged){
   const nw=novelWords(text),all=words(text);
-  if(!(CUT_IN.test(text)&&nw.length)&&(nw.length<2||nw.length/Math.max(1,all.length)<0.5))return;
+  if(!((CUT_IN.test(text)||STOP_ASK.test(text))&&nw.length)&&(nw.length<2||nw.length/Math.max(1,all.length)<0.5))return;
   earBarged=true;
  }
  if(phase==='speaking')interrupt();
@@ -1283,7 +1298,8 @@ function dropDraft(){
 function earEager(raw){
  if(raw)earText=raw;
  const t=(heldSeg+' '+heard(raw)).trim();
- if(!live||draft||!t||straySound(t)||phase==='speaking'||wantsNews(t))return; // news needs a paid web search: wait until you're really done
+ if(!live||draft||!t||straySound(t)||phase==='speaking'||STOP_ASK.test(t))return;
+ if(NEWS_ASK.test(t)||Date.now()-(S.lastNewsAt||0)<4*60e3)return; // may need a paid web search: wait until you're really done
  startDraft(t);
 }
 function earResumed(raw){
@@ -1293,7 +1309,7 @@ function earResumed(raw){
 function earTurn(raw){
  // very long turns are split by the server while you're still talking: hold that part and keep listening
  if(earOpen&&earMs>30000&&earQuiet<250&&raw&&!draft){heldSeg=(heldSeg+' '+heard(raw)).trim();earText='';earMs=0;return}
- if(phase==='speaking'&&!earBarged){if(raw)ignored('while she talked "'+raw+'"');earReset();return} // "mm-hm" or her own echo doesn't stop her
+ if(phase==='speaking'&&!earBarged&&!(answering()&&NODDING.test(raw))){if(raw)ignored('while she talked "'+raw+'"');earReset();return} // "mm-hm" or her own echo doesn't stop her
  const t=heard(raw);earReset();if(!live){heldSeg='';return}
  earSubmit(t);
 }
@@ -1512,7 +1528,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222045223');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222045552');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1533,7 +1549,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222045223'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222045552'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
