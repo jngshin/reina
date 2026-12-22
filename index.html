@@ -243,13 +243,13 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222042901';
-const APP_VERSION='20261222042901';
+import Anthropic from './anthropic-sdk.js?v=20261222043243';
+const APP_VERSION='20261222043243';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222042901';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222043243';
 setInterval(()=>{try{if(!document.hidden&&!live&&phase==='idle')checkVersion()}catch(e){}},60000);
 const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
@@ -321,7 +321,7 @@ function bill(model,u){if(!u)return;const c=curSess().claude,m=c[model]||(c[mode
 function claudeUSD(c){let d=0;for(const [k,m] of Object.entries(c||{})){const [pi,po]=PRICE[k]||[4,20];d+=(m.in*pi+m.cacheW*pi*1.25+m.cacheR*pi*0.1+m.out*po)/1e6}return d}
 function sessLine(x){const min=Math.max(1,Math.round((x.end-x.start)/60000));return new Date(x.start).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+min+' min · '+x.turns+' replies\n  brain (Claude) $'+claudeUSD(x.claude).toFixed(4)+' · voice '+x.ttsChars+' chars ≈ '+Math.round(x.ttsChars/2)+' credits · listening '+Math.round(x.sttSec/60*10)/10+' min'+(x.moods?'\n  moods '+Object.entries(x.moods).map(([k,v])=>k+' '+v).join(', ')+' · emotion '+(x.emo||7)+'/10':'')}
 function costUI(){const el=document.getElementById('costTxt');if(!el)return;let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}
- const rows=[...(sess?[sess]:[]),...all.slice(-6).reverse()];el.textContent=elSubTxt()+(S.news?.status?'Daily news check: '+S.news.status+'\n':'')+'Claude: this shows what Reina has spent (tracked on this phone). Your remaining Claude credit balance can only be seen at platform.claude.com > Billing.\n\n'+(rows.length?'This session first:\n'+rows.map(sessLine).join('\n'):'No sessions yet.')}
+ const rows=[...(sess?[sess]:[]),...all.slice(-6).reverse()];el.textContent=elSubTxt()+(S.news?.status?'Daily news check: '+S.news.status+'\n':'')+(S.searchErr?'Last web search error (exact): '+S.searchErr+'\n':'')+'Claude: this shows what Reina has spent (tracked on this phone). Your remaining Claude credit balance can only be seen at platform.claude.com > Billing.\n\n'+(rows.length?'This session first:\n'+rows.map(sessLine).join('\n'):'No sessions yet.')}
 // ElevenLabs plan: credits used / limit / reset date (needs the key's User "read" permission)
 let elSub=null,elSubErr='';
 function elSubTxt(){
@@ -457,6 +457,37 @@ function rollDayMood(){
 }
 setTimeout(prepQuirk,20000);
 // news: one web-search check per day; she raises a story unprompted only if it is historic-level (impact 9-10)
+
+// web search with fallbacks: tries each tool form until a search actually runs; keeps the exact API errors for Settings
+const SEARCH_FORMS=[
+ {tool:{type:'web_search_20260318',name:'web_search',allowed_callers:['direct']},force:true},
+ {tool:{type:'web_search_20260318',name:'web_search',allowed_callers:['direct']},force:false},
+ {tool:{type:'web_search_20250305',name:'web_search'},force:true},
+ {tool:{type:'web_search_20250305',name:'web_search'},force:false}];
+async function webSearchCall(content,maxTokens,maxUses){
+ const errs=[];const start=Math.min(S.searchForm||0,SEARCH_FORMS.length-1);
+ for(let k=0;k<SEARCH_FORMS.length;k++){
+  const fi=(start+k)%SEARCH_FORMS.length,F=SEARCH_FORMS[fi];
+  try{
+   const msgs=[{role:'user',content}];let r,searched=0;
+   for(let i=0;i<3;i++){
+    r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:maxTokens,thinking:{type:'disabled'},output_config:{effort:'low'},tools:[{...F.tool,max_uses:maxUses}],...(F.force&&i===0?{tool_choice:{type:'tool',name:'web_search'}}:{}),messages:msgs});
+    bill('claude-haiku-5-5',r.usage);searched+=r.usage?.server_tool_use?.web_search_requests||0;
+    if(r.stop_reason!=='pause_turn')break;msgs.push({role:'assistant',content:r.content});
+   }
+   const eb=r.content.find(b=>b.type==='web_search_tool_result'&&b.content&&b.content.type==='web_search_tool_result_error');
+   if(eb&&!searched)throw new Error('search error: '+eb.content.error_code);
+   if(searched){S.searchForm=fi;S.searchErr='';save();
+    let text=r.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+    if(!text){const titles=[];for(const m of [...msgs.slice(1).map(x=>({content:x.content})),r])for(const b of (m.content||[]))if(b.type==='web_search_tool_result'&&Array.isArray(b.content))b.content.forEach(x=>{if(x.title)titles.push(x.title+(x.page_age?' ('+x.page_age+')':''))});
+     if(titles.length)text='Headlines from the search results: '+titles.slice(0,10).join('; ')}
+    return{r,searched,text,errs}}
+   errs.push('form '+(fi+1)+': no search ran');
+  }catch(e){errs.push('form '+(fi+1)+': '+String(e?.status||'')+' '+String(e?.error?.error?.message||e?.message||e).slice(0,220))}
+ }
+ S.searchErr=errs.join(' | ');save();
+ throw new Error(S.searchErr);
+}
 let newsBusy=false;
 function dayKey(d=new Date()){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 async function newsCheck(){
@@ -468,21 +499,17 @@ async function newsCheck(){
  try{
   const ctry=userCountry()||'US';
   const msgs=[{role:'user',content:`Today is ${new Date().toDateString()}. Search the news once or twice for today's biggest world headlines and the biggest headlines in country code ${ctry}. ${(S.notes||S.profile)?'Also search once for real news from the last day or two tied to the interests, work, studies or hobbies in these notes about the user: '+(JSON.stringify(S.profile||{})+' '+(S.notes||'')).slice(0,700)+' ':''}Then reply with JSON only, no other text: {"stories":[{"headline":"...","what":"one plain sentence of what happened","impact":1-10,"serious":true|false,"personal":true|false}]} with at most 6 stories. personal = it matters specifically because of the user's interests in the notes (only if it clearly does). Impact scale: 10 = historic, the kind of thing everyone will remember where they were (a war starting, a head of state dying, a huge disaster, a world-changing event); 9 = major news nearly everyone is talking about; 7-8 = big national news; 5-6 = notable; below 5 = routine. Be strict: most days nothing is above 8. serious = involves deaths, disaster, violence or real suffering. Only include facts the search results support.`}];
-  let r,searched=0;
-  for(let i=0;i<3;i++){
-   r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1500,...(i===0&&!newsCheck.noForce?{tool_choice:{type:'tool',name:'web_search'}}:{}),output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:4}],messages:msgs});
-   bill('claude-haiku-5-5',r.usage);searched+=r.usage?.server_tool_use?.web_search_requests||0;
-   if(r.stop_reason!=='pause_turn')break;
-   msgs.push({role:'assistant',content:r.content});
-  }
-  const txt=r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
-  const j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0]);
+  const res=await webSearchCall(msgs[0].content,1500,4);const r=res.r,searched=res.searched;
+  const txt=res.text;
+  let j={};try{j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0])}catch(e){}
+  if(!(j.stories||[]).length&&/^Headlines from the search results: /.test(txt))j={stories:txt.replace(/^Headlines from the search results: /,'').split('; ').slice(0,6).map(h=>({headline:h,what:'',impact:5,serious:false}))};
   if(!(r.usage?.server_tool_use?.web_search_requests)&&!searched)throw new Error('no search ran');
   const stories=(j.stories||[]).filter(x=>x&&x.headline&&+x.impact>=1).slice(0,6).map(x=>({h:String(x.headline).slice(0,140),w:String(x.what||'').slice(0,240),i:Math.min(10,Math.round(+x.impact)),s:!!x.serious,p:!!x.personal}));
   S.news={day:dayKey(),at:Date.now(),tries,stories,status:'ok, '+stories.length+' stories'};if(sess){sess.newsCheck=S.news.status;saveSess()}save();
- }catch(e){noteErr('news',e);if(/tool_choice/i.test(String(e?.message)))newsCheck.noForce=true;S.news={day:dayKey(),at:Date.now(),tries,stories:[],status:'failed: '+String(e?.message||e).slice(0,160)};if(sess){sess.newsCheck=S.news.status;saveSess()}save()}
+ }catch(e){noteErr('news',e);S.news={day:dayKey(),at:Date.now(),tries,stories:[],status:'failed: '+String(e?.message||e).slice(0,160)};if(sess){sess.newsCheck=S.news.status;saveSess()}save()}
  newsBusy=false;
 }
+try{if(!localStorage.getItem('reina.newsReset2')){if(S.news&&!S.news.stories?.length)S.news=null;localStorage.setItem('reina.newsReset2','1')}}catch(e){}
 setTimeout(newsCheck,25000);setInterval(newsCheck,3600e3);
 function bigNews(){ // a historic-level story she hasn't brought up yet
  if(quirkCue||newsCue)return;
@@ -498,20 +525,8 @@ async function newsLookup(q){
  const ctx=S.msgs.slice(-6).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500);
  const ask=`Today is ${new Date().toString()}. The user (country code ${userCountry()||'US'}) is asking about current news or markets. Their words (from speech recognition, so a word may be misheard, e.g. "meat" for "news"): "${q}"\nRecent chat for context:\n${ctx}\n\nSearch the web for the latest on exactly what they want (if it's general, today's top headlines; if markets, today's index moves and what drove them). Then write a factual digest of up to 250 words: the key facts and numbers with their dates, only what the search results say. No opinions.`;
  const rec={at:new Date().toISOString(),q:q.slice(0,120),searches:0,status:''};
- const run=async forced=>{
-  const msgs=[{role:'user',content:ask}];let r;
-  for(let i=0;i<3;i++){
-   r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1200,thinking:{type:'disabled'},output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:3}],...(forced?{tool_choice:{type:'tool',name:'web_search'}}:{}),messages:msgs});
-   bill('claude-haiku-5-5',r.usage);rec.searches+=r.usage?.server_tool_use?.web_search_requests||0;
-   if(r.stop_reason!=='pause_turn')break;msgs.push({role:'assistant',content:r.content});
-  }
-  const errB=r.content.find(b=>b.type==='web_search_tool_result'&&b.content&&b.content.type==='web_search_tool_result_error');
-  if(errB)throw new Error('search error: '+errB.content.error_code);
-  return r.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
- };
  let digest='',err='';
- try{digest=await run(true)}catch(e){err=String(e?.message||e)}
- if(!rec.searches&&!/search error/.test(err)){try{err='';digest=await run(false)}catch(e){err=String(e?.message||e)}}
+ try{const res=await webSearchCall(ask,1200,3);rec.searches=res.searched;digest=res.text}catch(e){err=String(e?.message||e)}
  rec.status=rec.searches?(digest?'ok':'searched, empty answer'):('no search ran'+(err?': '+err.slice(0,160):''));
  try{const x=curSess();(x.newsLookups=x.newsLookups||[]).push(rec);saveSess()}catch(e){}
  S.lastNewsAt=Date.now();
@@ -871,7 +886,7 @@ function sayEnd(){
 
 // her reply can be drafted while you pause, but she only starts talking once your turn is confirmed
 let speakGate={open:true,q:[]};
-function closeGate(){speakGate={open:false,q:[]}}
+function closeGate(){speakGate={open:false,q:[],at:Date.now()};clearTimeout(closeGate.t);closeGate.t=setTimeout(()=>{if(!speakGate.open){noteErr('gate',new Error('reply held too long, released'));openGate()}},10000)}
 function openGate(){const g=speakGate;if(g.open)return;g.open=true;g.q.splice(0).forEach(a=>say(...a));if(!isSpeaking()&&phase==='thinking'&&!stream)setPhase(live?'listening':'idle')}
 function say(text,onStart){
  if(text===null){sayEnd();return}
@@ -925,6 +940,7 @@ function interrupt(){
 async function send(text,voice,redo){
  text=(text||'').trim();if(!text&&!redo)return;
  if(!client){openSetup();return}
+ if(!voice&&!speakGate.open)openGate();
  if(phase==='thinking'||phase==='speaking')interrupt();
  turnSnap=null; // cues from earlier turns are spent; only this turn's can be given back
  const lv=text.match(/\[closeness:\s*([1-5])\]/i);if(lv)S.level=+lv[1];
@@ -969,12 +985,14 @@ async function send(text,voice,redo){
    if(p.mood&&phase==='thinking')setMood(p.mood);
    if(p.text){if(!holdText){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow)flush(snap,false)}
   });
-  const fin=await stream.finalMessage();
+  const hang=setTimeout(()=>{if(my===turn&&!curText){noteErr('chat',new Error('no reply after 30 s'));try{stream?.abort()}catch(e){}}},30000);
+  let fin;try{fin=await stream.finalMessage()}finally{clearTimeout(hang)}
   bill(fin.model||MODEL,fin.usage);{const x=curSess(),md=parse(curText).mood||'neutral';x.turns++;(x.moods=x.moods||{})[md]=(x.moods[md]||0)+1;x.emo=S.emo||7;}saveSess();
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow)flush(curText,true);else say(p.text);sayEnd();
+  {const txt=p.text,elw=curEl;if(holdText&&elw)setTimeout(()=>{if(elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim())){fill(elw,txt);if(speakGate.open&&!isSpeaking())sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},speakGate.open?6000:12000)}
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);lastReply=holdText?{msg:S.msgs[S.msgs.length-1],el,line:sess?.lines?.[sess.lines.length-1]}:null;
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
@@ -1146,7 +1164,7 @@ async function turnDone(t){
  }catch(e){return unfinished(t)?'incomplete':'unsure'}
 }
 let gateTimer=0,lastDecision='';
-function armGate(ms){clearTimeout(gateTimer);gateTimer=setTimeout(()=>{if(!inSpeech)openGate()},ms)}
+function armGate(ms){clearTimeout(gateTimer);gateTimer=setTimeout(()=>{if(!inSpeech)openGate();else armGate(400)},ms)}
 function onTranscript(t){
  t=(t||'').replace(/\s+/g,' ').trim();
  if(t&&straySound(t)){ignored('stray "'+t+'"');t=''}
@@ -1159,7 +1177,7 @@ function onTranscript(t){
   turnDone(all).then(d=>{lastDecision=d;const left=(d==='complete'?150:d==='incomplete'?2400:700)-(Date.now()-t0);armGate(Math.max(0,left))});
   return;
  }
- if(!t||HALLU.test(t)||isEcho(t)){if(!pendingT){liveEl?.remove();liveEl=null;payOwed()}else flushPending();return}
+ if(!t||HALLU.test(t)||isEcho(t)){if(!speakGate.open)armGate(300);if(!pendingT){liveEl?.remove();liveEl=null;payOwed()}else flushPending();return}
  if(pendingT){t=pendingT+' '+t;pendingT=''}
  clearTimeout(pendTimer);
  const wait=unfinished(t)?1600:!/[.!?]["”’)]*$/.test(t)?500:0;
@@ -1217,7 +1235,7 @@ function stripEcho(t){
 const NODDING=/^\s*((mm+|hm+|mhm+|uh|huh|yeah|yep|right|ok|okay|sure)[\s,.\-!]*)+$/i; // listening noises, not an interruption
 const CUT_IN=/^\s*(stop|wait|hold on|hey|reina|no|shut up)\b/i;
 function earPartial(raw){
- earText=raw;const text=stripEcho(raw);if(!text||draft)return;
+ earText=raw;const text=stripEcho(raw);if(!text||draft&&!speakGate.open)return;
  if(phase==='speaking'&&!earBarged&&NODDING.test(text))return;
  if(herRecent()&&!earBarged){
   const nw=novelWords(text),all=words(text);
@@ -1250,6 +1268,7 @@ function dropDraft(){
  save();
 }
 function earEager(raw){
+ if(raw)earText=raw;
  const t=(heldSeg+' '+heard(raw)).trim();
  if(!live||draft||!t||straySound(t)||phase==='speaking'||wantsNews(t))return; // news needs a paid web search: wait until you're really done
  startDraft(t);
@@ -1480,7 +1499,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222042901');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222043243');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1501,7 +1520,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222042901'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222043243'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
