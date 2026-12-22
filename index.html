@@ -109,7 +109,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
 <body>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
-  <div class="nameplate"><h1>Reina</h1><p>Your roommate</p></div>
+  <div class="nameplate"><h1>Reina</h1><p>Your roommate</p><small id="verTag" style="display:block;color:var(--mute);font-size:10px;opacity:.7"></small></div>
   <div class="mood" id="moodTag">composed</div>
   <div class="callbar"><button class="call" id="call" type="button"><span class="dot"></span><span id="callL">Talk to Reina</span></button><button class="hang" id="hang" type="button" aria-label="Stop talking">End</button></div>
   <canvas id="vrm" aria-label="Reina, 3D model"></canvas>
@@ -242,13 +242,14 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222043243';
-const APP_VERSION='20261222043243';
+import Anthropic from './anthropic-sdk.js?v=20261222044343';
+const APP_VERSION='20261222044343';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
-async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
+async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
-setInterval(()=>{try{if(!document.hidden&&!live&&phase==='idle')checkVersion()}catch(e){}},60000);
+setInterval(()=>{try{if(!document.hidden&&(live||phase==='idle'))checkVersion()}catch(e){}},60000);
+try{document.getElementById('verTag').textContent='v'+APP_VERSION}catch(e){}
 const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
 const PERSONA=$('persona').textContent.trim();
@@ -323,7 +324,7 @@ function costUI(){const el=document.getElementById('costTxt');if(!el)return;let 
 // ElevenLabs plan: credits used / limit / reset date (needs the key's User "read" permission)
 let elSub=null,elSubErr='';
 function elSubTxt(){
- if(elSub){const left=elSub.character_limit-elSub.character_count,r=elSub.next_character_count_reset_unix?new Date(elSub.next_character_count_reset_unix*1000).toLocaleDateString([], {month:'short',day:'numeric'}):'?';
+ if(elSub&&typeof elSub.character_count==='number'&&typeof elSub.character_limit==='number'){const left=elSub.character_limit-elSub.character_count,r=elSub.next_character_count_reset_unix?new Date(elSub.next_character_count_reset_unix*1000).toLocaleDateString([], {month:'short',day:'numeric'}):'?';
   return 'ElevenLabs ('+(elSub.tier||'plan')+'): '+elSub.character_count.toLocaleString()+' of '+elSub.character_limit.toLocaleString()+' credits used, '+left.toLocaleString()+' left, resets '+r+'.\n'}
  return elSubErr?'ElevenLabs credits: '+elSubErr+'\n':'';
 }
@@ -797,7 +798,7 @@ function elStop(){
 // her reply can be drafted while you pause, but she only starts talking once your turn is confirmed
 let speakGate={open:true,q:[]};
 function closeGate(){speakGate={open:false,q:[],at:Date.now()};clearTimeout(closeGate.t);closeGate.t=setTimeout(()=>{if(!speakGate.open){noteErr('gate',new Error('reply held too long, released'));openGate()}},10000)}
-function openGate(){const g=speakGate;if(g.open)return;g.open=true;g.q.splice(0).forEach(a=>say(...a));if(!isSpeaking()&&phase==='thinking'&&!stream)setPhase(live?'listening':'idle')}
+function openGate(){const g=speakGate;if(g.open)return;g.open=true;g.openedAt=Date.now();g.q.splice(0).forEach(a=>say(...a));if(!isSpeaking()&&phase==='thinking'&&!stream)setPhase(live?'listening':'idle')}
 function say(text,onStart){
  if(!speakGate.open){speakGate.q.push([text,onStart]);return}
  const t=text.replace(/\*[^*]+\*/g,' ').replace(/\s+/g,' ').trim();if(!t||!S.voice)return;
@@ -844,6 +845,8 @@ async function send(text,voice,redo){
  text=(text||'').trim();if(!text&&!redo)return;
  if(!client){openSetup();return}
  if(!voice&&!speakGate.open)openGate();
+ if(/\b(respond|reply|answer|talk) (to me )?(in|by|with|over) text|don'?t (talk|speak) out loud|stop (talking|speaking) out loud|text only|no voice|mute (your )?voice|type (to me|your (answers|replies))\b/i.test(text)&&S.voice){S.voice=false;save();try{spkUI()}catch(e){}hush();sys('Voice off: she’ll answer in text. Say “talk to me again” or tap the speaker to turn it back on.')}
+ else if(/\b((talk|speak) (to me )?(out loud |again)|turn (your )?voice (back )?on|unmute)\b/i.test(text)&&!S.voice){S.voice=true;save();try{spkUI()}catch(e){}}
  if(phase==='thinking'||phase==='speaking')interrupt();
  const lv=text.match(/\[closeness:\s*([1-5])\]/i);if(lv)S.level=+lv[1];
  const last=S.msgs[S.msgs.length-1];
@@ -861,7 +864,7 @@ async function send(text,voice,redo){
  let queued=0;
  ensureAudio();if(!elReady())warnNoVoice();
  const speakNow=voice||live||elReady();
- const holdText=speakNow&&elReady(); // show her words as she says them
+ const holdText=speakNow&&elReady()&&S.voice; // show her words as she says them
  const el=curEl;let shown='';
  const sayPart=t=>say(t,x=>{if(my!==turn&&!el.isConnected)return;shown=(shown+' '+x.trim()).trim();fill(el,shown);log.scrollTop=log.scrollHeight});
  const flush=(t,final)=>{
@@ -893,7 +896,7 @@ async function send(text,voice,redo){
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow)flush(curText,true);else say(p.text);
-  {const txt=p.text,elw=curEl;if(holdText&&elw)setTimeout(()=>{if(elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim())){fill(elw,txt);if(speakGate.open&&!isSpeaking())sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},speakGate.open?6000:12000)}
+  {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-(speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
@@ -1275,7 +1278,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222043243');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222044343');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1296,7 +1299,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222043243'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222044343'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
