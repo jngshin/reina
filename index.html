@@ -245,8 +245,9 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222051522';
-const APP_VERSION='20261222051522';
+import Anthropic from './anthropic-sdk.js?v=20261222054731';
+import {lips,timedReader} from './lipsync.js?v=20261222054731';
+const APP_VERSION='20261222054731';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -605,7 +606,7 @@ function diag(){const d=document.getElementById('diag'),f=document.getElementByI
  {const ab=document.getElementById('aboutInfo');if(ab)ab.textContent=aboutTxt()}{const l=document.getElementById('lookInfo');if(l&&S.look&&!l.textContent)l.textContent='Her look: '+S.look}
  const mic=micStream?(micStream.active?'on':'ended'):'not started';
  const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nears '+(earsNew()?'v3 live':sttOn()?'v2':'on phone')+' · voice engine '+(v4On()?'v4 turbo':'flash')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr+'\nlast ignored sound: '+lastIgnored;
- if(f)f.textContent=txt;
+ if(f){let b='';try{b='\n3D '+(avatar?.stats?.()||'not loaded')+' · lip sync '+(timingOff?'by loudness':'by letters')}catch(e){}f.textContent=txt+b}
  d.textContent=lastErr==='none'?'':'Problem: '+lastErr+' · details in Settings';d.style.display=lastErr==='none'?'none':'block'}
 function noteErr(where,e){lastErr=where+': '+(e&&(e.name||'')+' '+(e.message||e.status||''))+' @'+new Date().toLocaleTimeString();diag()}
 setInterval(()=>{try{diag()}catch(e){}},1000);
@@ -720,7 +721,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222051522';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222054731';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -730,7 +731,18 @@ let elGain=null,outBuf=null;
 // how loud her voice is in the speakers right now (0 when silent)
 function outLevel(){if(!elAn)return 0;outBuf=outBuf||new Float32Array(elAn.fftSize);elAn.getFloatTimeDomainData(outBuf);let a=0;for(let i=0;i<outBuf.length;i++)a+=outBuf[i]*outBuf[i];return Math.sqrt(a/outBuf.length)}
 function duck(on){if(!elGain)return;const g=elGain.gain,t=actx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(on?0.15:1,t+(on?0.04:0.15))}
-window.reinaVoiceLevel=()=>{if(!elAn||!face.classList.contains('talk'))return 0;elAn.getFloatTimeDomainData(elBuf);let a=0;for(let i=0;i<elBuf.length;i++)a+=elBuf[i]*elBuf[i];return Math.sqrt(a/elBuf.length)};
+// what the 3D body needs to know: her mouth, how loud she is, and whether you're talking.
+// The speakers run a little behind the audio clock (more on Bluetooth), so the loudness is held back to match.
+const lvHist=[];
+function outLag(){const l=actx?(actx.outputLatency||actx.baseLatency||0):0;return l>0&&l<0.6?l:0}
+window.reinaVoice=()=>{
+ if(!elAn||!actx||!face.classList.contains('talk')){lvHist.length=0;return null}
+ elAn.getFloatTimeDomainData(elBuf);let a=0;for(let i=0;i<elBuf.length;i++)a+=elBuf[i]*elBuf[i];
+ const now=actx.currentTime,heard=now-outLag();lvHist.push([now,Math.sqrt(a/elBuf.length)]);
+ while(lvHist.length>1&&lvHist[1][0]<=heard)lvHist.shift();
+ return{level:lvHist[0][1],mouth:lips.sample(heard+0.05),speech:lips.speech(heard)}; // mouths move slightly ahead of the sound
+};
+window.reinaScene=()=>{const n=earsNew();return{phase,live,you:live&&!micPaused&&(n?earOpen:inSpeech)&&!isSpeaking(),youMs:n?earMs:speechMs,quietMs:n?earQuiet:silentMs}};
 function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume().catch(()=>{})}catch(e){}}
 // unlock sound on the very first touch or key press anywhere, not only on Talk
 ['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,ensureAudio,{capture:true,passive:true}));
@@ -754,12 +766,26 @@ const use={ttsChars:0,sttMs:0};
 const MOOD_VOICE={neutral:[0.05,0],thinking:[0.05,0],happy:[-0.06,0.1],smug:[-0.02,0.08],annoyed:[-0.03,0.06],flustered:[-0.1,0.15]};
 function voiceFor(m){const e=S.emo||7,[ds,dy]=MOOD_VOICE[m]||[0,0];const k=e/10;
  return{stability:+Math.min(0.75,Math.max(0.15,0.55-0.035*e+ds*k*1.5)).toFixed(2),similarity_boost:0.8,style:+Math.min(0.65,Math.max(0,0.03*e+dy*k*1.5)).toFixed(2),use_speaker_boost:true,speed:1.0}}
-function elOpen(text,signal,prev){
- const late=new Promise((_,no)=>setTimeout(()=>no(new Error('voice request timed out')),5000)); // a stalled request must not hold her reply
- return Promise.race([late,fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+'/stream?output_format=pcm_'+EL_RATE,{
+// Asks for the audio together with letter timings, for her lips. If that ever fails, the same sentence is asked for
+// the plain way and her mouth follows loudness instead, so the voice never depends on it.
+let timingOff=false,timingSlow=0;
+function elFetch(path,text,signal,prev){
+ return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+path+'?output_format=pcm_'+EL_RATE,{
   method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json'},
   body:JSON.stringify({text,model_id:EL_MODEL,...(prev?{previous_text:prev.slice(-300)}:{}),voice_settings:voiceFor(face.dataset.mood)})
- })]).then(async r=>{if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()});
+ });
+}
+async function elOpen(text,signal,prev){
+ const plain=async()=>{const late=new Promise((_,no)=>setTimeout(()=>no(new Error('voice request timed out')),5000));const r=await Promise.race([late,elFetch('/stream',text,signal,prev)]);if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()};
+ if(timingOff)return plain();
+ const cut=new AbortController(),stop=()=>cut.abort();signal.addEventListener('abort',stop);
+ let slow=false;const tm=setTimeout(()=>{slow=true;cut.abort()},2200);
+ try{
+  const r=await elFetch('/stream/with-timestamps',text,cut.signal,prev);clearTimeout(tm);
+  if(r.ok)return timedReader(r.body.getReader(),EL_RATE,()=>{timingOff=true;return plain()});
+  if(r.status!==429)timingOff=true;
+ }catch(e){clearTimeout(tm);if(signal.aborted)throw e;if(!slow||++timingSlow>=2)timingOff=true}
+ return plain();
 }
 // Queue sound right behind what is already playing. After a gap, start slightly late so a slow network packet can't leave a hole.
 const LEAD=0.12;
@@ -787,7 +813,7 @@ function elSay(t,onStart){
   let left=null,first=true;const rs=makeResampler(EL_RATE,actx.sampleRate);
   try{
    for(;;){
-    const {value,done}=await reader.read();
+    const {value,done,al}=await reader.read();
     if(done||gen!==elGen)break;
     let bytes=value;
     if(left){const m=new Uint8Array(left.length+bytes.length);m.set(left);m.set(bytes,left.length);bytes=m;left=null}
@@ -797,6 +823,7 @@ function elSay(t,onStart){
     const pcm=new Float32Array(n);
     for(let i=0;i<n;i++)pcm[i]=dv.getInt16(i*2,true)/32768;
     const at=playPcm(pcm,rs);if(at===null)continue;
+    if(first)lips.add([' '],[0],at);if(al)lips.add(al.chars,al.starts,at);
     if(first){first=false;markStart();elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
    }
   }catch(e){markStart();if(e.name!=='AbortError'&&gen===elGen)elFail(e,t,onStart);return}
@@ -829,7 +856,7 @@ function elFinishOne(){
 function elStop(){
  elGen++;elAbort.abort();elAbort=new AbortController();
  elSources.forEach(x=>{try{x.stop()}catch(e){}});elSources=[];elTimers.forEach(clearTimeout);elTimers=[];
- elChain=Promise.resolve();elLastStart=Promise.resolve();elT=0;
+ elChain=Promise.resolve();elLastStart=Promise.resolve();elT=0;lips.clear();
  if(elGain){elGain.gain.cancelScheduledValues(actx.currentTime);elGain.gain.setValueAtTime(1,actx.currentTime)}
  mouthDrop();
 }
@@ -877,6 +904,7 @@ function mouthAudio(m,pcm,al,rs){
  const cs=al&&al.chars,raw=al&&al.char_start_times_ms;
  // seconds from the start of this chunk; if the service counts from the start of the reply instead, shift them
  const base=raw&&raw.length&&m.secs>0&&raw[0]/1000>=m.secs-0.05?m.secs:0,ts=raw&&raw.map(x=>Math.max(0,x/1000-base));m.secs+=dur;
+ if(!m.lip){m.lip=true;lips.add([' '],[0],at)}if(cs&&ts)lips.add(cs,ts,at); // her lips follow the same timings
  if(cs&&ts)cs.forEach((c,i)=>{if(!c.trim())return;const it=m.items.find(x=>x.from===m.heard);m.heard++;if(it){const off=ts[i]||0;arm(it,at+(off<=dur?off:0))}});
  if(m.items[0])arm(m.items[0],at);
  // timing missing or a few letters short: move on to the next sentence as the sound queued so far runs out.
@@ -1566,7 +1594,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222051522');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222054731');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1587,7 +1615,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222051522'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222054731'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
