@@ -848,7 +848,7 @@ function mouthWarm(){
   onAudio:(pcm,al)=>{if(gen===elGen&&m===mouth)mouthAudio(m,pcm,al,rs)},
   onFinal:()=>{if(gen===elGen&&m===mouth)mouthFinal(m)},
   onFail:e=>{if(gen===elGen&&m===mouth)mouthFail(m,e)}});
- Object.assign(m,{items:[],sent:0,begun:0,chars:0,heard:0,endWanted:false});
+ Object.assign(m,{items:[],sent:0,begun:0,chars:0,heard:0,secs:0,endWanted:false});
 }
 const inked=t=>t.replace(/\s+/g,'').length;
 function mouthSay(t,onStart){
@@ -874,8 +874,10 @@ function mouthAudio(m,pcm,al,rs){
  v4Fails=0;
  // the timing data says which letter is spoken when; show each sentence as its first letter plays
  const gen=elGen,arm=(it,when)=>{if(it.armed)return;it.armed=true;elAt(when,()=>{if(gen===elGen&&m===mouth)mouthBegin(m,it)})};
- const cs=al&&al.chars,ts=al&&al.char_start_times_ms;
- if(cs&&ts)cs.forEach((c,i)=>{if(!c.trim())return;const it=m.items.find(x=>x.from===m.heard);m.heard++;if(it){const off=(ts[i]||0)/1000;arm(it,at+(off<=dur?off:0))}});
+ const cs=al&&al.chars,raw=al&&al.char_start_times_ms;
+ // seconds from the start of this chunk; if the service counts from the start of the reply instead, shift them
+ const base=raw&&raw.length&&m.secs>0&&raw[0]/1000>=m.secs-0.05?m.secs:0,ts=raw&&raw.map(x=>Math.max(0,x/1000-base));m.secs+=dur;
+ if(cs&&ts)cs.forEach((c,i)=>{if(!c.trim())return;const it=m.items.find(x=>x.from===m.heard);m.heard++;if(it){const off=ts[i]||0;arm(it,at+(off<=dur?off:0))}});
  if(m.items[0])arm(m.items[0],at);
  // timing missing or a few letters short: move on to the next sentence as the sound queued so far runs out.
  // A one-off line outside a reply has nothing following it, so it also closes here.
