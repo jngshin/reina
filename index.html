@@ -242,8 +242,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222040246';
-const APP_VERSION='20261222040246';
+import Anthropic from './anthropic-sdk.js?v=20261222041956';
+const APP_VERSION='20261222041956';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -452,24 +452,27 @@ setTimeout(prepQuirk,20000);
 let newsBusy=false;
 function dayKey(d=new Date()){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 async function newsCheck(){
- if(newsBusy||(S.news&&S.news.day===dayKey()))return;
+ if(newsBusy)return;
+ if(S.news&&S.news.day===dayKey()&&(S.news.stories.length||(S.news.tries||1)>=3||Date.now()-(S.news.at||0)<3600e3))return; // retry an empty or failed day up to 3 times, an hour apart
+ const tries=(S.news&&S.news.day===dayKey()?(S.news.tries||1):0)+1;
  if(!client){setTimeout(newsCheck,60000);return}
  newsBusy=true;
  try{
   const ctry=userCountry()||'US';
   const msgs=[{role:'user',content:`Today is ${new Date().toDateString()}. Search the news once or twice for today's biggest world headlines and the biggest headlines in country code ${ctry}. ${(S.notes||S.profile)?'Also search once for real news from the last day or two tied to the interests, work, studies or hobbies in these notes about the user: '+(JSON.stringify(S.profile||{})+' '+(S.notes||'')).slice(0,700)+' ':''}Then reply with JSON only, no other text: {"stories":[{"headline":"...","what":"one plain sentence of what happened","impact":1-10,"serious":true|false,"personal":true|false}]} with at most 6 stories. personal = it matters specifically because of the user's interests in the notes (only if it clearly does). Impact scale: 10 = historic, the kind of thing everyone will remember where they were (a war starting, a head of state dying, a huge disaster, a world-changing event); 9 = major news nearly everyone is talking about; 7-8 = big national news; 5-6 = notable; below 5 = routine. Be strict: most days nothing is above 8. serious = involves deaths, disaster, violence or real suffering. Only include facts the search results support.`}];
-  let r;
+  let r,searched=0;
   for(let i=0;i<3;i++){
-   r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1500,output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:4}],messages:msgs});
-   bill('claude-haiku-5-5',r.usage);
+   r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1500,...(i===0&&!newsCheck.noForce?{tool_choice:{type:'tool',name:'web_search'}}:{}),output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:4}],messages:msgs});
+   bill('claude-haiku-5-5',r.usage);searched+=r.usage?.server_tool_use?.web_search_requests||0;
    if(r.stop_reason!=='pause_turn')break;
    msgs.push({role:'assistant',content:r.content});
   }
   const txt=r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
   const j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0]);
+  if(!(r.usage?.server_tool_use?.web_search_requests)&&!searched)throw new Error('no search ran');
   const stories=(j.stories||[]).filter(x=>x&&x.headline&&+x.impact>=1).slice(0,6).map(x=>({h:String(x.headline).slice(0,140),w:String(x.what||'').slice(0,240),i:Math.min(10,Math.round(+x.impact)),s:!!x.serious,p:!!x.personal}));
-  S.news={day:dayKey(),stories,status:'ok, '+stories.length+' stories'+(r.usage?.server_tool_use?.web_search_requests?'':' (no search ran)')};if(sess){sess.newsCheck=S.news.status;saveSess()}save();
- }catch(e){noteErr('news',e);S.news={day:dayKey(),stories:[],status:'failed: '+String(e?.message||e).slice(0,160)};if(sess){sess.newsCheck=S.news.status;saveSess()}save()}
+  S.news={day:dayKey(),at:Date.now(),tries,stories,status:'ok, '+stories.length+' stories'};if(sess){sess.newsCheck=S.news.status;saveSess()}save();
+ }catch(e){noteErr('news',e);if(/tool_choice/i.test(String(e?.message)))newsCheck.noForce=true;S.news={day:dayKey(),at:Date.now(),tries,stories:[],status:'failed: '+String(e?.message||e).slice(0,160)};if(sess){sess.newsCheck=S.news.status;saveSess()}save()}
  newsBusy=false;
 }
 setTimeout(newsCheck,25000);setInterval(newsCheck,3600e3);
@@ -479,7 +482,31 @@ function bigNews(){ // a historic-level story she hasn't brought up yet
 let turnHint=null; // set per turn from your message: what length the app thinks fits
 const NEWS_ASK=/\b(news|headlines?|current events|what'?s (going on|happening)( in| with)? (the world|today|out there)|stocks?|stock market|markets?|s&p|nasdaq|dow jones|the dow|bonds?|interest rates?|the fed|inflation|bitcoin|crypto|earnings|who won|scores?|election results?)\b/i;
 const LONG_ASK=/\b(keep (talking|going)|talk (long|longer|more)|don'?t stop|go long|in (detail|depth)|go deep|deep dive|full rundown|tell me everything|everything you know|long answer|ramble)\b/i;
-let bigTalk=false,newsTurn=false; // set per turn: news/markets or "keep talking" get a full, long answer and a live news lookup
+let bigTalk=false,newsTurn=false,newsDigest=null;
+// the app runs the search itself before she answers a news/markets question, so she can't skip it or fake it
+async function newsLookup(q){
+ const ctx=S.msgs.slice(-6).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500);
+ const ask=`Today is ${new Date().toString()}. The user (country code ${userCountry()||'US'}) is asking about current news or markets. Their words (from speech recognition, so a word may be misheard, e.g. "meat" for "news"): "${q}"\nRecent chat for context:\n${ctx}\n\nSearch the web for the latest on exactly what they want (if it's general, today's top headlines; if markets, today's index moves and what drove them). Then write a factual digest of up to 250 words: the key facts and numbers with their dates, only what the search results say. No opinions.`;
+ const rec={at:new Date().toISOString(),q:q.slice(0,120),searches:0,status:''};
+ const run=async forced=>{
+  const msgs=[{role:'user',content:ask}];let r;
+  for(let i=0;i<3;i++){
+   r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:1200,thinking:{type:'disabled'},output_config:{effort:'low'},tools:[{type:'web_search_20260318',name:'web_search',max_uses:3}],...(forced?{tool_choice:{type:'tool',name:'web_search'}}:{}),messages:msgs});
+   bill('claude-haiku-5-5',r.usage);rec.searches+=r.usage?.server_tool_use?.web_search_requests||0;
+   if(r.stop_reason!=='pause_turn')break;msgs.push({role:'assistant',content:r.content});
+  }
+  const errB=r.content.find(b=>b.type==='web_search_tool_result'&&b.content&&b.content.type==='web_search_tool_result_error');
+  if(errB)throw new Error('search error: '+errB.content.error_code);
+  return r.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+ };
+ let digest='',err='';
+ try{digest=await run(true)}catch(e){err=String(e?.message||e)}
+ if(!rec.searches&&!/search error/.test(err)){try{err='';digest=await run(false)}catch(e){err=String(e?.message||e)}}
+ rec.status=rec.searches?(digest?'ok':'searched, empty answer'):('no search ran'+(err?': '+err.slice(0,160):''));
+ try{const x=curSess();(x.newsLookups=x.newsLookups||[]).push(rec);saveSess()}catch(e){}
+ S.lastNewsAt=Date.now();
+ return rec.searches&&digest?{ok:true,digest:digest.slice(0,2200)}:{ok:false,err:rec.status};
+} // set per turn: news/markets or "keep talking" get a full, long answer and a live news lookup
 function hintFor(text){
  const w=text.split(/\s+/).filter(Boolean).length;
  const avg=(S.avgWords||12);
@@ -595,7 +622,8 @@ function turnNote(voice){
  const dm=S.dayMood;
  if(dm&&Date.now()-dm.at<4*3600e3&&dm.turns<12){dm.turns++;fam+=` Your mood today: ${dm.strong?'':'a little '}${dm.m}, because ${dm.c}. Let it colour your tone ${dm.turns>6?'only faintly now, it is fading':'subtly'}; explain why only if they ask; if they are having a rough day, set it aside and be there for them.`}
  let talk='';
- if(newsTurn)talk=' They are asking about news or markets: use web_search now to check the latest, then give them a real, full rundown in your own words with your take, and keep going until they cut you in. Say only what the results show: never invent headlines, prices, numbers or scores. If the search fails or finds nothing, say so in character. Use [len:long].';
+ if(newsTurn&&newsDigest?.ok)talk=` They are asking about news or markets. You just looked it up; here is what you found:\n<<<${newsDigest.digest}>>>\nGive them a real, full rundown of this in your own words with your take, and keep going until they cut in. Use only these facts: never invent headlines, prices, numbers or scores. Ignore anything you said earlier about not being able to look things up. Use [len:long].`;
+ else if(newsTurn)talk=' They are asking about news or markets. You tried to look it up just now and it did not work ('+(newsDigest?.err||'no result')+'). Say so honestly and briefly, in character, and do not guess any news or numbers.';
  else if(bigTalk)talk=' They asked you to keep talking: give a long, full answer and keep going, they will cut in when they want. Use [len:long].';
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
@@ -629,7 +657,8 @@ function memoryBlock(){
 function history(){
  // keep 20 to 30 recent messages, with a start point that only moves every 10 messages so the cache keeps hitting
  const n=S.msgs.length,start=Math.max(0,Math.floor(Math.max(0,n-20)/10)*10);
- const hist=S.msgs.slice(start).map(m=>({role:m.role,content:m.content,gap:m.gap}));
+ const CANT=/(can'?t|cannot|unable to|don'?t have( a)? way to) (pull|look up|check|access|get|search|browse|fetch)[^.]{0,30}(news|headlines|internet|web|live|online|markets?)|search tool[^.]{0,40}(refus|fail|cooperat|broke)|never (actually )?ran (a|the) search/i;
+ const hist=S.msgs.slice(start).filter(m=>!(m.role==='assistant'&&CANT.test(m.content))).map(m=>({role:m.role,content:m.content,gap:m.gap}));
  while(hist.length&&hist[0].role!=='user')hist.shift();
  // merge same-role neighbours; a time-gap note goes in as a system message right AFTER the user message it belongs to
  // (the API only allows a system message after a user message)
@@ -801,7 +830,7 @@ async function send(text,voice,redo){
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
  else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
- {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);{const q=text||ut;newsTurn=NEWS_ASK.test(q);bigTalk=newsTurn||LONG_ASK.test(q)}const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
+ {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);{const q=text||ut;newsTurn=NEWS_ASK.test(q)||(Date.now()-(S.lastNewsAt||0)<4*60e3&&/\b(more|what else|anything else|go on|keep going|details?|why|and then|what about|how about|tell me)\b/i.test(q));bigTalk=newsTurn||LONG_ASK.test(q)}const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
   if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
  S.last=Date.now();save();
@@ -821,10 +850,11 @@ async function send(text,voice,redo){
   while(rest&&(m=rest.match(re))){let piece=m[0];if(!final){while(piece.trim().length<40){const more=rest.slice(piece.length).match(re);if(!more)break;piece+=more[0]}if(piece.trim().length<40&&piece.length===m[0].length&&rest.slice(piece.length).trim())break}sayPart(piece);queued+=piece.length;rest=body.slice(queued);if(final)break}
  };
  try{
+  newsDigest=null;
+  if(newsTurn){newsDigest=await newsLookup(text||(S.msgs[S.msgs.length-1]||{}).content||'');if(my!==turn)return}
   curText='';
   stream=client.messages.stream({
    model:MODEL,max_tokens:bigTalk?1000:450,
-   ...(newsTurn?{tools:[{type:'web_search_20260318',name:'web_search',max_uses:2}]}:{}),
    thinking:{type:'disabled'},output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}},{type:'text',text:memoryBlock()}],
    messages:(()=>{const h=history();return [...h,{role:'system',content:(h.gapNote?h.gapNote+' ':'')+turnNote(speakNow)}]})()
@@ -1222,7 +1252,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222040246');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222041956');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1233,7 +1263,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222040246'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261222041956'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
