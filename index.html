@@ -249,7 +249,7 @@ const APP_VERSION='20261222035447';
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222034720';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222035447';
 setInterval(()=>{try{if(!document.hidden&&!live&&phase==='idle')checkVersion()}catch(e){}},60000);
 const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
