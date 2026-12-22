@@ -171,7 +171,7 @@ export class Mouth {
   #fail(e) { this.stop(); this.onFail(e); }
   say(text) {
     this.queue.push({ inputs: [{ text: text + ' ', voice_id: this.voice }], flush: true });
-    if (!this.gotAudio && !this.watch) this.watch = setTimeout(() => this.#fail(elError('timeout', 'no sound after 5 seconds')), 5000);
+    if (!this.gotAudio && !this.watch) this.watch = setTimeout(() => this.#fail(elError('timeout', 'no sound after 2.5 seconds')), 2500);
     this.#flush();
   }
   end() { if (this.ending) return; this.ending = true; this.queue.push({ close_socket: true }); this.#flush(); }
