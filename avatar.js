@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261222054731';
+import { SHAPES } from './lipsync.js?v=20261222063750';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
-  neutral:   { relaxed: 0.25, happy: 0.12 },
+  neutral:   { angry: 0.78, relaxed: 0.05 }, // her resting face (the user's pick): level half-lidded eyes, slightly stern, mouth closed
   smug:      { relaxed: 0.7, happy: 0.35, smug: 1 },
   annoyed:   { angry: 0.75, relaxed: 0.05 },
   flustered: { surprised: 0.55, happy: 0.45, blush: 1 },
@@ -145,8 +145,21 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
 
   function doBlink() { if (blinkT < 0 && sinceBlink > 0.5) { blinkT = 0; sinceBlink = 0; } }
 
+  // Moods are for talking. While she waits she wears her resting face, whatever the last reply's mood was.
+  let shown = 'neutral', talks = false, moodAge = 99, hush = 99, sinceTalk = 99;
+  function pickMood(dt) {
+    moodAge += dt;
+    hush = voice && voice.level > 0.006 ? 0 : hush + dt;
+    talks = !!voice && hush < 2.5; // a voice that stalled isn't talking
+    sinceTalk = talks ? 0 : sinceTalk + dt;
+    if (talks) shown = mood === 'thinking' ? 'neutral' : mood;
+    else if (mood === 'thinking') shown = scene_.phase === 'thinking' ? 'thinking' : 'neutral';
+    else if (sinceTalk < 0.5) { /* the last word just ended: hold for a beat */ }
+    else shown = moodAge < 2.5 && sinceTalk > moodAge ? mood : 'neutral'; // a reply that has only just arrived, or is text only
+  }
+
   function moveBody(dt) {
-    const talking = !!voice, thinking = mood === 'thinking', listening = scene_.you;
+    const talking = talks, thinking = shown === 'thinking', listening = scene_.you;
     // breathing: each breath a little different, and a deeper one as she starts to speak
     breath += dt / breathLen;
     if (breath >= 1) { breath -= 1; breathLen = rand(3.6, 5); }
@@ -204,7 +217,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const calm = talking ? 0.8 : listening ? 0.55 : 1;
     const wantPitch = drift(8, 0.41) * 1.5 * DEG * calm + (thinking ? -4.5 * DEG : 0) - attend * 0.8 * DEG;
     const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + eyeGoalX * 0.25 * DEG;
-    const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (mood === 'smug' ? 4 : mood === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG;
+    const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
     const x = pitch + nod + inhale * 0.5 * DEG, z = tilt + beat * beatTilt - lean * 0.5;
     if (head) head.rotation.set(x * 0.65, turn * 0.6, z * 0.65);
@@ -218,7 +231,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   // Eyes jump and then hold, the way real ones do. The numbers are degrees away from you.
   const look = new THREE.Vector3();
   function moveEyes(dt) {
-    const thinking = mood === 'thinking', talking = !!voice, listening = scene_.you;
+    const thinking = shown === 'thinking', talking = talks, listening = scene_.you;
     nextDart -= dt; away -= dt;
     if (nextDart <= 0) {
       const px = eyeGoalX, py = eyeGoalY;
@@ -242,17 +255,18 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
 
   function moveFace(dt) {
     // moods arrive quickly and leave slowly, with a blink at the change
-    if (mood !== moodSeen) { moodSeen = mood; doBlink(); }
-    const target = MOOD[mood] || MOOD.neutral;
+    if (shown !== moodSeen) { moodSeen = shown; doBlink(); }
+    const target = MOOD[shown] || MOOD.neutral;
     for (const k of MOOD_KEYS) {
-      const goal = Math.min(1, (target[k] || 0) * (k === 'blush' || k === 'gum' || k === 'smug' ? 1 : intensity));
+      let goal = Math.min(1, (target[k] || 0) * (k === 'blush' || k === 'gum' || k === 'smug' || shown === 'neutral' ? 1 : intensity));
+      if (k === 'happy' && !talks) goal = Math.min(goal, 0.35); // a full smile shuts her eyes, which looks odd in silence
       const was = weights[k] || 0;
-      weights[k] = ease(was, goal, goal > was ? 0.09 : 0.18, dt);
+      weights[k] = ease(was, goal, !talks && shown === 'neutral' ? 0.3 : goal > was ? 0.09 : 0.18, dt);
       setExpr(k, weights[k]);
     }
 
     sinceBlink += dt; nextBlink -= dt;
-    if (nextBlink <= 0) { doBlink(); nextBlink = mood === 'thinking' ? rand(4, 7.5) : rand(2.6, 6); again = Math.random() < 0.14; }
+    if (nextBlink <= 0) { doBlink(); nextBlink = shown === 'thinking' ? rand(4, 7.5) : rand(2.6, 6); again = Math.random() < 0.14; }
     let shut = 0;
     if (blinkT >= 0) { // about 0.1 s to close, slower to open
       blinkT += dt;
@@ -260,7 +274,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       shut = shut * shut * (3 - 2 * shut);
       if (blinkT > 0.29) { blinkT = -1; if (again) { again = false; blinkT = 0; } }
     }
-    lid = ease(lid, mood === 'smug' || mood === 'annoyed' ? 0.25 : 0, 0.1, dt);
+    lid = ease(lid, shown === 'smug' || shown === 'annoyed' || shown === 'neutral' ? 0.25 : 0, 0.1, dt);
     // a happy face already half closes her eyes, so a blink has less far to go
     setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), lid));
   }
@@ -268,7 +282,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   // Lips: the letters choose the shape, her loudness decides how far it opens.
   const lip = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
   const LOOSE = [{ aa: 0.9 }, { ee: 0.6, aa: 0.15 }, { oh: 0.75 }, { aa: 0.55, ih: 0.25 }, { ih: 0.6 }, { ou: 0.6 }];
-  let peak = 0.08, loose = 0, dipped = true, lastLevel = 0, mouthOff = 0;
+  let peak = 0.08, loose = 0, dipped = true, lastLevel = 0, mouthOff = 1, sternOff = 0;
   function moveMouth(dt) {
     const level = voice ? voice.level : 0;
     peak = Math.max(level, 0.05, peak * Math.exp(-dt / 4)); // so a quiet voice still moves her lips
@@ -281,7 +295,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       shape = LOOSE[loose]; open = loud;
     }
     lastLevel = ease(lastLevel, level, 0.04, dt);
-    open *= (0.82 + 0.14 * intensity) * (mood === 'smug' || mood === 'annoyed' ? 0.8 : 1);
+    open *= (0.82 + 0.14 * intensity) * (shown === 'smug' || shown === 'annoyed' ? 0.8 : 1);
     let sum = 0;
     for (const k of SHAPES) {
       const goal = (shape?.[k] || 0) * open;
@@ -289,9 +303,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       if (lip[k] < 0.004) lip[k] = 0;
       sum += lip[k]; setExpr(k, lip[k]);
     }
-    // a big smile and a spoken vowel on top of each other would stretch her mouth, so the smile's mouth eases off while she talks
-    mouthOff = ease(mouthOff, !voice ? 0 : shut ? 0.9 : sum > 0.02 ? 0.65 : 0, voice ? 0.08 : 0.25, dt);
-    for (const k in MOOD_FACE) setExpr(k + 'MouthOff', (weights[k] || 0) * mouthOff);
+    // A big smile and a spoken vowel on top of each other would stretch her mouth, so the mood's mouth eases off while
+    // she talks. Those mouths also hang open by themselves, so in any silence they go completely; the stern one is shut already.
+    const speaking = talks && (sum > 0.02 || shut);
+    mouthOff = ease(mouthOff, speaking && !shut ? 0.65 : 1, 0.07, dt);
+    sternOff = ease(sternOff, !speaking ? 0 : shut ? 0.9 : 0.65, speaking ? 0.08 : 0.25, dt);
+    for (const k in MOOD_FACE) setExpr(k + 'MouthOff', (weights[k] || 0) * (k === 'angry' ? sternOff : mouthOff));
   }
 
   /* ---------- drawing, without draining the phone ----------
@@ -335,7 +352,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (!spun && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
     vrm.scene.rotation.y = yaw;
 
-    moveBody(dt); moveFace(dt); moveMouth(dt);
+    pickMood(dt); moveBody(dt); moveFace(dt); moveMouth(dt);
     vrm.humanoid.update();
     vrm.scene.updateMatrixWorld(true);
     moveEyes(dt);
@@ -374,5 +391,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, setIntensity(k) { intensity = k; }, snapshot, height, stats };
+  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, snapshot, height, stats };
 }
