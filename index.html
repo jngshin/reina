@@ -76,6 +76,8 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 .prefs label{display:grid;gap:4px}.prefs .chk{display:flex;gap:10px;align-items:flex-start}.prefs .chk input{width:22px;height:22px;flex:none;margin-top:1px}
 .prefs select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--deep);padding:0 10px;font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
+.prefsTop{display:none;align-items:center;justify-content:space-between;color:var(--ink)}
+.prefs{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:70dvh;flex:none}
 .setup{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:440px;width:100%;display:grid;gap:10px}
 .card h2{margin:0;font:600 28px/1.1 "Cormorant Garamond",Georgia,serif}.card p,.card ol{margin:0;color:var(--mute);font-size:15px}.card ol{padding-left:20px}
@@ -96,6 +98,8 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
  .callbar{bottom:12px}.call,.hang{min-height:48px}
  .app{grid-template-columns:1fr;grid-template-rows:38dvh minmax(0,1fr)}
  .chat{height:auto;border-left:0;border-top:1px solid var(--line)}
+ .prefs:not([hidden]){position:fixed;left:0;right:0;top:0;bottom:0;max-height:none;z-index:8;background:var(--panel);padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 40px);touch-action:pan-y}
+ .prefs:not([hidden]) .prefsTop{display:flex;position:sticky;top:calc(-1 * env(safe-area-inset-top) - 12px);background:var(--panel);padding:8px 0;z-index:1}
  #face{max-height:100%;width:auto;height:100%}
  .nameplate p{display:none}.nameplate h1{font-size:34px}.nameplate{left:16px;top:12px}.mood{top:16px;right:14px}
 }
@@ -120,6 +124,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <button class="ib" id="gear" type="button" aria-label="Settings">Settings</button>
   </div>
   <div class="prefs" id="prefs" hidden>
+   <div class="prefsTop"><b>Settings</b><button class="ib" id="prefsDone" type="button">Done</button></div>
    <p id="elState" class="elstate"></p>
    <p id="appInfo" class="elstate" style="color:var(--mute);font-size:13px"></p>
    <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p><p id="aboutInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0;white-space:pre-line"></p>
@@ -238,13 +243,13 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261221232814';
-const APP_VERSION='20261221232814';
+import Anthropic from './anthropic-sdk.js?v=20261222034720';
+const APP_VERSION='20261222034720';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261221232814';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222034720';
 setInterval(()=>{try{if(!document.hidden&&!live&&phase==='idle')checkVersion()}catch(e){}},60000);
 const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
@@ -316,7 +321,23 @@ function bill(model,u){if(!u)return;const c=curSess().claude,m=c[model]||(c[mode
 function claudeUSD(c){let d=0;for(const [k,m] of Object.entries(c||{})){const [pi,po]=PRICE[k]||[4,20];d+=(m.in*pi+m.cacheW*pi*1.25+m.cacheR*pi*0.1+m.out*po)/1e6}return d}
 function sessLine(x){const min=Math.max(1,Math.round((x.end-x.start)/60000));return new Date(x.start).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+min+' min · '+x.turns+' replies\n  brain (Claude) $'+claudeUSD(x.claude).toFixed(4)+' · voice '+x.ttsChars+' chars ≈ '+Math.round(x.ttsChars/2)+' credits · listening '+Math.round(x.sttSec/60*10)/10+' min'+(x.moods?'\n  moods '+Object.entries(x.moods).map(([k,v])=>k+' '+v).join(', ')+' · emotion '+(x.emo||7)+'/10':'')}
 function costUI(){const el=document.getElementById('costTxt');if(!el)return;let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}
- const rows=[...(sess?[sess]:[]),...all.slice(-6).reverse()];el.textContent=rows.length?'This session first:\n'+rows.map(sessLine).join('\n'):'No sessions yet.'}
+ const rows=[...(sess?[sess]:[]),...all.slice(-6).reverse()];el.textContent=elSubTxt()+'Claude: this shows what Reina has spent (tracked on this phone). Your remaining Claude credit balance can only be seen at platform.claude.com > Billing.\n\n'+(rows.length?'This session first:\n'+rows.map(sessLine).join('\n'):'No sessions yet.')}
+// ElevenLabs plan: credits used / limit / reset date (needs the key's User "read" permission)
+let elSub=null,elSubErr='';
+function elSubTxt(){
+ if(elSub){const left=elSub.character_limit-elSub.character_count,r=elSub.next_character_count_reset_unix?new Date(elSub.next_character_count_reset_unix*1000).toLocaleDateString([], {month:'short',day:'numeric'}):'?';
+  return 'ElevenLabs ('+(elSub.tier||'plan')+'): '+elSub.character_count.toLocaleString()+' of '+elSub.character_limit.toLocaleString()+' credits used, '+left.toLocaleString()+' left, resets '+r+'.\n'}
+ return elSubErr?'ElevenLabs credits: '+elSubErr+'\n':'';
+}
+async function fetchElSub(){
+ try{const k=localStorage.getItem('reina.elkey')||'';if(!k)return;
+  const r=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':k}});
+  if(r.ok){elSub=await r.json();elSubErr='';if(sess){sess.elCreditsUsed=elSub.character_count;sess.elCreditLimit=elSub.character_limit;sess.elResetUnix=elSub.next_character_count_reset_unix;sess.elTier=elSub.tier;saveSess()}}
+  else elSubErr=(r.status===401||r.status===403)?'to see what\'s left, turn on "User: Read" for your ElevenLabs key (elevenlabs.io > Developers > API Keys > edit key). Her voice works either way.':'could not check right now ('+r.status+').';
+  costUI();
+ }catch(e){elSubErr='could not check right now.'}
+}
+setTimeout(fetchElSub,8000);setInterval(fetchElSub,10*60e3);document.getElementById('costBox')?.addEventListener('toggle',e=>{if(e.target.open)fetchElSub()});
 setInterval(()=>{if(sess){sess.ttsChars=(sess._tts0||0)+use.ttsChars;sess.sttSec=(sess._stt0||0)+use.sttMs/1000;saveSess()}costUI()},5000);
 // visiting resumes the open session, so keep this visit's counters on top of what it had
 if(sess){sess._tts0=sess.ttsChars||0;sess._stt0=sess.sttSec||0}
@@ -417,6 +438,17 @@ function makeDayLog(fromT,toT){
  // the book thread carries on between days; move to a new book now and then
  if(S.reading&&Math.random()<0.1)S.reading=null;
  S.dayLog={from:fromT,to:toT,items};save();
+}
+
+// familiarity = hours of actual conversation (each message adds the time since the last one, at most 2 minutes)
+const FAM_MILD=5,FAM_STRONG=15; // hours: under MILD she's always at her best; MILD-STRONG mild moods; over STRONG stronger moods
+if(S.talkMs==null){let ms=0;try{for(const x of JSON.parse(localStorage.getItem('reina.sessions')||'[]'))ms+=Math.max(0,(x.end||0)-(x.start||0))}catch(e){}S.talkMs=ms}
+function famHours(){return (S.talkMs||0)/3600e3}
+function addTalk(){const now=Date.now();if(S.lastTalk)S.talkMs=(S.talkMs||0)+Math.min(120e3,Math.max(0,now-S.lastTalk));S.lastTalk=now}
+const DAY_MOODS=[['tired','you slept badly'],['tired','you stayed up too late reading'],['irritated','someone downstairs has been drilling all day'],['irritated','you lost an argument online and are still annoyed'],['irritated','your tea went cold twice'],['upbeat','you won a ridiculous poker hand'],['upbeat','you found a great old map online'],['upbeat','the weather is exactly how you like it'],['flat','it has been a grey, slow kind of day']];
+function rollDayMood(){
+ const h=famHours();S.dayMood=null;
+ if(h>=FAM_MILD&&Math.random()<0.15){const [m,c]=DAY_MOODS[Math.floor(Math.random()*DAY_MOODS.length)];S.dayMood={m,c,strong:h>=FAM_STRONG&&Math.random()<0.5,at:Date.now(),turns:0}}
 }
 setTimeout(prepQuirk,20000);
 // news: one web-search check per day; she raises a story unprompted only if it is historic-level (impact 9-10)
@@ -555,6 +587,12 @@ function turnNote(voice){
   long:`You haven't talked in ${greetDays} days, so greet them like a roommate who hasn't seen them in a while (\"hey, where have you been?\", \"haven't seen you in ages, what have you been up to?\").`};
   greet=' Greeting: '+G[greetCue]+' Use your own fresh wording, in character, and if they opened with a question or request, answer it after a quick greeting.';if(greetCue==='first')S.met=true;greetCue=''}
  const giveIn=(S.noCount||0)>=3?' They have pushed back three times on something you turned down: give in now and do it, reluctantly and in character ("Fine. Fine! You win."), and do not tag [no].':'';
+ const fh=famHours();let fam=` Time together so far: ${fh.toFixed(1)} hours of talking.`;
+ if(fh<FAM_MILD)fam+=' You are still new to each other: always be at your best with them. No bad moods, no "I\'m tired", no turning things down (never use [no]).';
+ else if(fh<FAM_STRONG)fam+=' You know each other a bit now: mild moods and the odd "not tonight" are okay, rarely.';
+ else fam+=' You are close now: you can show your moods more openly, still rarely.';
+ const dm=S.dayMood;
+ if(dm&&Date.now()-dm.at<4*3600e3&&dm.turns<12){dm.turns++;fam+=` Your mood today: ${dm.strong?'':'a little '}${dm.m}, because ${dm.c}. Let it colour your tone ${dm.turns>6?'only faintly now, it is fading':'subtly'}; explain why only if they ask; if they are having a rough day, set it aside and be there for them.`}
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favourites to show them off.`}
  let pb='';
@@ -572,10 +610,10 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
-function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return t?'What she knows about you:\n'+t:''}
+function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
  const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).join('; ');
@@ -836,7 +874,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;if(gapH>=1)makeDayLog(S.last,Date.now());greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;turnHint=hintFor(text||ut);const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
@@ -1382,7 +1420,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261221232814');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222034720');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1393,7 +1431,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(mk&&window.crypto?.subtle){
   // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261221232814'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
+  Promise.all([import('./avatar.js?v=20261222034720'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1428,11 +1466,13 @@ $('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim()
   if(!r.ok){n.textContent='That key can’t see '+LOGREPO+' ('+r.status+'). Make sure the repo exists and the key has access to it.';return}
   try{localStorage.setItem(LOGKEY,k)}catch(e){}$('logKey').value='';n.textContent='Saved. Sessions will be sent automatically.';if(sess)pushLog(sess,false)}catch(e){n.textContent='Couldn’t reach GitHub: '+e.message}});
 try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
-const mwt=$('mwt');mwt.checked=S.micWhileTalking;
-mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
 const v4=$('v4');v4.checked=S.v4!==false;
 v4.addEventListener('change',()=>{S.v4=v4.checked;v4Off=false;save()});
-$('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});
+const mwt=$('mwt');mwt.checked=S.micWhileTalking;
+mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
+$('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});$('prefsDone').addEventListener('click',()=>{$('prefs').hidden=true});
+// iPhone: keep a focused box visible above the keyboard while typing in Settings
+$('prefs').addEventListener('focusin',e=>{setTimeout(()=>e.target.scrollIntoView?.({block:'center'}),300)});
 
 render();spkUI();setPhase('idle');document.body.dataset.phase='off';
 if(!client)openSetup();else if(!sttOn())loadEars(); // the on-phone model is a big download: only without a voice key
