@@ -110,7 +110,7 @@ export function makeHabits(rnd = Math.random) {
    far the fingers curl. Written for her right hand; the left one is a mirror image. */
 export const POSES = {
   tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], curl: [0.45, 0.75], thumb: 0.5 },
-  yawn: { from: 'head', at: [-0.07, -0.045, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], curl: [0.1, 0.12], thumb: 0.6 },
+  yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], curl: [0.1, 0.12], thumb: 0.6 },
 };
 export function makeArms(THREE, bone) {
   const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), M = new THREE.Matrix4();

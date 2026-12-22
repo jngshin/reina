@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261222073309';
-import { makeHabits, makeArms } from './habits.js?v=20261222073309';
+import { SHAPES } from './lipsync.js?v=20261222075037';
+import { makeHabits, makeArms } from './habits.js?v=20261222075037';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -31,9 +31,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
-  const light = new THREE.DirectionalLight(0xffffff, 2.2);
-  light.position.set(0.6, 1.4, 1.6);
-  scene.add(light, new THREE.AmbientLight(0xffffff, 0.45));
+  // warm key from the side, soft sky/ground fill, cool back rim (shading values live in the model file)
+  const light = new THREE.DirectionalLight(0xfff3e6, 1.9);
+  light.position.set(1.5, 1.3, 1.0);
+  const rimLight = new THREE.DirectionalLight(0xdde8ff, 1.1);
+  rimLight.position.set(-0.9, 1.5, -1.4);
+  scene.add(light, rimLight, new THREE.HemisphereLight(0xfff6ee, 0x9a9cb8, 0.3));
 
   let intensity = 1;
   let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
@@ -131,16 +134,17 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function padChest() {
     const mgr = vrm.springBoneManager, chest = vrm.humanoid.getRawBoneNode('upperChest'); if (!mgr || !chest) return;
     vrm.scene.updateMatrixWorld(true);
-    const at = (x, y, z) => chest.worldToLocal(new THREE.Vector3(x, y, z)), scale = frameY / 1.352, colliders = [];
-    for (const s of [-1, 1]) for (const [a, b, radius] of [[[0.092, 1.165, 0.03], [0.092, 0.95, 0.03], 0.07], [[0.088, 1.17, 0.03], [0.088, 1.26, -0.035], 0.066], [[0.04, 1.165, 0.045], [0.04, 0.95, 0.045], 0.07], [[0.045, 1.17, 0.042], [0.045, 1.26, -0.02], 0.066]]) {
-      const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ offset: at(s * a[0] * scale, a[1] * scale, a[2] * scale), tail: at(s * b[0] * scale, b[1] * scale, b[2] * scale), radius: radius * scale }));
+    // heights are measured from the chest bone, so a taller or shorter export still fits
+    const base = chest.getWorldPosition(new THREE.Vector3()).y, at = (x, y, z) => chest.worldToLocal(new THREE.Vector3(x, base + y, z)), colliders = [];
+    for (const s of [-1, 1]) for (const [a, b, radius] of [[[0.092, 0.008, 0.03], [0.092, -0.207, 0.03], 0.07], [[0.088, 0.013, 0.03], [0.088, 0.103, -0.035], 0.066], [[0.04, 0.008, 0.045], [0.04, -0.207, 0.045], 0.07], [[0.045, 0.013, 0.042], [0.045, 0.103, -0.02], 0.066]]) {
+      const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ offset: at(s * a[0], a[1], a[2]), tail: at(s * b[0], b[1], b[2]), radius }));
       chest.add(c); colliders.push(c);
     }
     const v = new THREE.Vector3(), group = { colliders, name: 'blazer' }, front = new Set();
     for (const j of mgr.joints) if (/hair/i.test(j.bone.name) && j.bone.getWorldPosition(v).z > 0.02 && v.y < frameY - 0.02) front.add(j);
     // a raised forearm passes in front of them instead of pushing through
     const arm = (g) => g.colliders.some((c) => /LowerArm|Hand/.test(c.parent?.name || ''));
-    for (const j of front) { j.colliderGroups = [...j.colliderGroups.filter((g) => !arm(g)), group]; j.settings.hitRadius = Math.max(j.settings.hitRadius, 0.012 * scale); }
+    for (const j of front) { j.colliderGroups = [...j.colliderGroups.filter((g) => !arm(g)), group]; j.settings.hitRadius = Math.max(j.settings.hitRadius, 0.012); }
   }
 
   /* ---------- movement ----------
