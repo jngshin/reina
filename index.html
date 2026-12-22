@@ -249,7 +249,7 @@ const APP_VERSION='20261222040246';
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222035447';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222040246';
 setInterval(()=>{try{if(!document.hidden&&!live&&phase==='idle')checkVersion()}catch(e){}},60000);
 const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
@@ -862,6 +862,7 @@ function setPhase(p){
  badge();
  callL.textContent=live?({listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[p]||'Listening'):'Talk to Reina';
 }
+let lastReply=null; // the latest finished reply, while she may still be saying it
 function interrupt(){
  if(phase!=='thinking'&&phase!=='speaking')return false;
  {const g=speakGate;if(!g.open){if(g.msg&&S.msgs[S.msgs.length-1]===g.msg)S.msgs.pop();g.el?.remove();restoreTurnState()}speakGate={open:true,q:[]}}
@@ -876,7 +877,12 @@ function interrupt(){
   if(said){note('r',said+' —');S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+said+' —'});if(curEl)fill(curEl,said+' —')}
   else curEl?.remove();
  }
- curEl=null;curText='';save();
+ else if(phase==='speaking'&&lastReply&&S.msgs[S.msgs.length-1]===lastReply.msg){
+  // the whole reply had arrived but you only heard part of it: remember just that part
+  const {msg,el,line}=lastReply,said=el.textContent,p=parse(msg.content);
+  if(said&&said!=='…'&&said.length<p.text.length){msg.content=(p.mood?'[mood:'+p.mood+'] ':'')+said+' —';fill(el,said+' —');if(line)line.text=said+' —';saveSess()}
+ }
+ lastReply=null;curEl=null;curText='';save();
  setPhase(live?'listening':'idle');
  return true;
 }
@@ -933,6 +939,7 @@ async function send(text,voice,redo){
   if(speakNow)flush(curText,true);else say(p.text);sayEnd();
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
+  lastReply=holdText?{msg:S.msgs[S.msgs.length-1],el,line:sess?.lines?.[sess.lines.length-1]}:null;
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
@@ -1207,7 +1214,7 @@ function dropDraft(){
 }
 function earEager(raw){
  const t=(heldSeg+' '+heard(raw)).trim();
- if(!live||draft||!t||straySound(t)||phase==='speaking')return;
+ if(!live||draft||!t||straySound(t)||phase==='speaking'||NEWS_ASK.test(t))return; // news needs a paid web search: wait until you're really done
  startDraft(t);
 }
 function earResumed(raw){
