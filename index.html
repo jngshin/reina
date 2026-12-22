@@ -242,8 +242,8 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222044554';
-const APP_VERSION='20261222044554';
+import Anthropic from './anthropic-sdk.js?v=20261222045129';
+const APP_VERSION='20261222045129';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -346,18 +346,26 @@ let logShas={};
 async function pushLog(x,final){
  let k='';try{k=localStorage.getItem(LOGKEY)||''}catch(e){}if(!k||!x)return;
  const {_tts0,_stt0,lines,...clean}=x;const body={...clean,endLocal:new Date(x.end).toString(),minutes:Math.round((x.end-x.start)/6000)/10,claudeUSD:+claudeUSD(x.claude).toFixed(5),ttsCredits:Math.round(x.ttsChars/2),final:!!final,app:APP_VERSION};
- const path='sessions/'+x.id+'.json',url='https://api.github.com/repos/'+LOGREPO+'/contents/'+path;
  const h={Authorization:'Bearer '+k,Accept:'application/vnd.github+json'};
+ const b64=t=>btoa(unescape(encodeURIComponent(t)));
+ // put one file; on a stale sha (409/422) fetch the current one fresh and retry once
+ const put=async(path,text,msg)=>{
+  const url='https://api.github.com/repos/'+LOGREPO+'/contents/'+path;
+  const getSha=async()=>{const g=await fetch(url+'?t='+Date.now(),{headers:h,cache:'no-store'});logShas[path]=g.ok?(await g.json()).sha:undefined};
+  if(logShas[path]===undefined)await getSha();
+  for(let i=0;i<2;i++){
+   const r=await fetch(url,{method:'PUT',headers:h,cache:'no-store',body:JSON.stringify({message:msg,content:b64(text),...(logShas[path]?{sha:logShas[path]}:{})})});
+   if(r.ok){logShas[path]=(await r.json()).content.sha;return 'ok'}
+   if((r.status===409||r.status===422)&&i===0){await getSha();continue}
+   logShas[path]=undefined;return String(r.status);
+  }
+ };
  try{
-  if(!logShas[path]){const g=await fetch(url,{headers:h});if(g.ok)logShas[path]=(await g.json()).sha}
-  const b64=t=>btoa(unescape(encodeURIComponent(t)));
-  const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'session '+x.id,content:b64(JSON.stringify(body,null,1)),...(logShas[path]?{sha:logShas[path]}:{})})});
-  if(lines&&lines.length){const tp='transcripts/'+x.id+'.md',tu='https://api.github.com/repos/'+LOGREPO+'/contents/'+tp;
-   if(!logShas[tp]){const g=await fetch(tu,{headers:h});if(g.ok)logShas[tp]=(await g.json()).sha}
-   const tr=await fetch(tu,{method:'PUT',headers:h,body:JSON.stringify({message:'transcript '+x.id,content:b64(transcriptMd(x)),...(logShas[tp]?{sha:logShas[tp]}:{})})});
-   if(tr.ok)logShas[tp]=(await tr.json()).content.sha}
-  if(r.ok){logShas[path]=(await r.json()).content.sha;const n=document.getElementById('logNote');if(n)n.textContent='Last sent '+new Date().toLocaleTimeString()}
-  else{const n=document.getElementById('logNote');if(n)n.textContent='Log send failed ('+r.status+'). Check the key and that the reina-logs repo exists.'}
+  const a=await put('sessions/'+x.id+'.json',JSON.stringify(body,null,1),'session '+x.id);
+  const t=(lines&&lines.length)?await put('transcripts/'+x.id+'.md',transcriptMd(x),'transcript '+x.id):'ok';
+  const n=document.getElementById('logNote');
+  if(a==='ok'&&t==='ok'){x.logOkAt=Date.now();if(n)n.textContent='Last sent '+new Date().toLocaleTimeString()}
+  else{noteErr('log',new Error('session '+a+', transcript '+t));if(n)n.textContent='Log send failed (session '+a+', transcript '+t+'). Check the key and that the reina-logs repo exists.'}
  }catch(e){noteErr('log',e)}
 }
 // send every few minutes while active, and when you leave the app
@@ -1278,7 +1286,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222044554');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261222045129');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1299,7 +1307,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222044554'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261222045129'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
