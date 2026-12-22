@@ -2,7 +2,8 @@
 // mood expressions and lip sync. The drawn SVG portrait stays as a fallback.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind } from '@pixiv/three-vrm';
+import { SHAPES } from './lipsync.js?v=20261222054731';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -13,6 +14,8 @@ const MOOD = {
   happy:     { happy: 1 },
   thinking:  { relaxed: 0.35, surprised: 0.1, gum: 1 },
 };
+// the face shape behind each mood, so its mouth part can step aside while she talks
+const MOOD_FACE = { happy: 'Joy', angry: 'Angry', sad: 'Sorrow', relaxed: 'Fun', surprised: 'Surprised' };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
 export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin }) {
@@ -20,7 +23,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
   } catch (e) { onFail?.(e); return null; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const maxRatio = Math.min(window.devicePixelRatio || 1, 2);
+  let ratio = maxRatio;
+  renderer.setPixelRatio(ratio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
@@ -28,8 +33,6 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   const light = new THREE.DirectionalLight(0xffffff, 2.2);
   light.position.set(0.6, 1.4, 1.6);
   scene.add(light, new THREE.AmbientLight(0xffffff, 0.45));
-  const gaze = new THREE.Object3D();
-  scene.add(gaze);
 
   let intensity = 1;
   let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
@@ -50,7 +53,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   const weights = {};
   const clock = new THREE.Timer ? new THREE.Timer() : new THREE.Clock();
-  let nextBlink = 2, blinkT = -1, t = 0;
+  let t = 0;
 
   function fit() {
     const r = canvas.parentElement.getBoundingClientRect();
@@ -82,8 +85,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const hb = vrm.humanoid.getNormalizedBoneNode('head');
     vrm.scene.updateMatrixWorld(true);
     if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
-    if (vrm.lookAt) vrm.lookAt.target = gaze;
+    addFaceParts();
     restPose();
+    if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
     onReady?.(vrm);
   };
@@ -102,62 +106,245 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (em && em.getExpression(name)) em.setValue(name, v);
   }
 
-  function tick() {
+  // Two extra face controls made from shapes already in the model: a brow raise, and "take this mood's mouth away".
+  function addFaceParts() {
+    const em = vrm.expressionManager; if (!em) return;
+    const parts = [];
+    vrm.scene.traverse((o) => {
+      if (!o.isMesh || !o.morphTargetInfluences) return;
+      const names = o.geometry.userData?.targetNames || Object.keys(o.morphTargetDictionary || {});
+      parts.push([o, (n) => o.morphTargetDictionary?.[n] ?? names.indexOf(n)]);
+    });
+    const make = (name, shape, weight) => {
+      const e = new VRMExpression(name); let n = 0;
+      for (const [mesh, find] of parts) { const index = find(shape); if (index >= 0) { e.addBind(new VRMExpressionMorphTargetBind({ primitives: [mesh], index, weight })); n++; } }
+      if (n) { vrm.scene.add(e); em.registerExpression(e); }
+    };
+    make('browRaise', 'Fcl_BRW_Surprised', 1);
+    for (const [k, f] of Object.entries(MOOD_FACE)) make(k + 'MouthOff', 'Fcl_MTH_' + f, -1);
+  }
+
+  /* ---------- movement ----------
+     Everything below is small and layered, so it never visibly repeats and never looks nervous.
+     Angles are in radians; +x on the head is down, +y is toward the right of the screen. */
+  const DEG = Math.PI / 180, rand = (a, b) => a + Math.random() * (b - a);
+  const ease = (from, to, tau, dt) => from + (to - from) * (1 - Math.exp(-dt / tau));
+  // smooth wandering between about -1 and 1: three waves whose periods never line up
+  const phase = Array.from({ length: 48 }, () => Math.random() * 6.283);
+  const drift = (n, speed) => (Math.sin(t * speed + phase[n * 3]) + 0.7 * Math.sin(t * speed * 1.618 + phase[n * 3 + 1]) + 0.5 * Math.sin(t * speed * 2.414 + phase[n * 3 + 2])) / 2.2;
+  const bump = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI) ** 2);
+
+  let scene_ = { phase: 'idle', live: false, you: false, youMs: 0, quietMs: 0 }, voice = null;
+  let breath = 0, breathLen = 4.2, deep = 0, wasTalking = false;
+  let lean = 0, leanGoal = 0, nextLean = 5, attend = 0;
+  let pitch = 0, turn = 0, tilt = 0, asking = 0, brow = 0;
+  let nodT = 9, nodSize = 0, lastNod = 9, nodded = false;
+  let beatT = 9, beatSize = 0, beatTilt = 0, sinceBeat = 9, fast = 0, slow = 0, wasEnded = false;
+  let eyeX = 0, eyeY = 0, eyeGoalX = 0, eyeGoalY = 0, nextDart = 1, away = 0;
+  let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, moodSeen = 'neutral';
+
+  function doBlink() { if (blinkT < 0 && sinceBlink > 0.5) { blinkT = 0; sinceBlink = 0; } }
+
+  function moveBody(dt) {
+    const talking = !!voice, thinking = mood === 'thinking', listening = scene_.you;
+    // breathing: each breath a little different, and a deeper one as she starts to speak
+    breath += dt / breathLen;
+    if (breath >= 1) { breath -= 1; breathLen = rand(3.6, 5); }
+    if (talking && !wasTalking) deep = 1;
+    wasTalking = talking; deep = ease(deep, 0, 0.7, dt);
+    const inhale = (0.5 - 0.5 * Math.cos(breath * 6.283)) + deep * 0.6;
+
+    // shifting her weight now and then
+    nextLean -= dt;
+    if (nextLean <= 0) { nextLean = rand(8, 15); leanGoal = rand(-1.7, 1.7) * DEG; }
+    lean = ease(lean, leanGoal, 1.1, dt);
+    attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
+
+    const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
+    if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG, lean);
+    if (ch) ch.rotation.set(-inhale * 0.9 * DEG, 0, -lean * 0.45);
+    if (uc) uc.rotation.x = -inhale * 0.7 * DEG;
+    // shoulders lift with the breath; arms are never quite still
+    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = inhale * 1.3 * DEG;
+    if (ls) ls.rotation.z = up; if (rs) rs.rotation.z = -up;
+    const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
+    if (lu) { lu.rotation.z = -1.22 - up * 0.6 + drift(2, 0.29) * 0.9 * DEG; lu.rotation.x = drift(3, 0.21) * 1.2 * DEG; }
+    if (ru) { ru.rotation.z = 1.22 + up * 0.6 + drift(4, 0.27) * 0.9 * DEG; ru.rotation.x = drift(5, 0.24) * 1.2 * DEG; }
+    if (ll) ll.rotation.z = -0.15 + drift(6, 0.19) * 1.5 * DEG; if (rl) rl.rotation.z = 0.15 + drift(7, 0.22) * 1.5 * DEG;
+
+    // nods while listening: at your pauses, never more than one every couple of seconds
+    lastNod += dt;
+    if (!listening || scene_.quietMs < 60) nodded = false;
+    if (listening && !nodded && scene_.quietMs >= 260 && scene_.youMs > 900 && lastNod > 2.2) {
+      nodded = true; // one chance per pause
+      if (Math.random() < 0.75) { nodT = 0; lastNod = 0; nodSize = rand(2.6, 4.4) * DEG; }
+    }
+    nodT += dt;
+    let nod = bump(nodT / 0.55) * nodSize + (nodSize > 3.6 * DEG ? bump((nodT - 0.42) / 0.45) * nodSize * 0.45 : 0);
+
+    // while she speaks: small beats on the stressed words, read from how loud she is and which word it is
+    const sNow = voice?.speech, level = voice?.level || 0;
+    fast = ease(fast, level, 0.05, dt); slow = ease(slow, level, 0.6, dt);
+    sinceBeat += dt; beatT += dt;
+    if (talking && sinceBeat > 0.55 && fast > 0.02 && fast > slow * 1.2 && (sNow ? sNow.strong : true)) {
+      sinceBeat = rand(-0.5, 0.1); beatT = 0;
+      beatSize = rand(1.1, 2.6) * DEG; beatTilt = rand(-1.3, 1.3) * DEG;
+    }
+    const beat = bump(beatT / 0.42);
+    nod += beat * beatSize;
+    asking = ease(asking, sNow?.question ? 1 : 0, 0.22, dt);
+    const ended = !!sNow?.ended;
+    if (ended && !wasEnded) { // a full stop: blink, settle, and often a quick look away before the next sentence
+      doBlink(); if (Math.random() < 0.45) glanceAway();
+    }
+    wasEnded = ended;
+    brow = ease(brow, Math.min(0.55, beat * 0.32 + asking * 0.4 + (listening ? 0.08 : 0)), 0.07, dt);
+    setExpr('browRaise', brow);
+
+    const calm = talking ? 0.8 : listening ? 0.55 : 1;
+    const wantPitch = drift(8, 0.41) * 1.5 * DEG * calm + (thinking ? -4.5 * DEG : 0) - attend * 0.8 * DEG;
+    const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + eyeGoalX * 0.25 * DEG;
+    const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (mood === 'smug' ? 4 : mood === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG;
+    pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
+    const x = pitch + nod + inhale * 0.5 * DEG, z = tilt + beat * beatTilt - lean * 0.5;
+    if (head) head.rotation.set(x * 0.65, turn * 0.6, z * 0.65);
+    if (nk) nk.rotation.set(x * 0.35, turn * 0.4, z * 0.35);
+  }
+
+  function glanceAway() {
+    away = rand(0.35, 0.8);
+    eyeGoalX = (Math.random() < 0.5 ? -1 : 1) * rand(4, 7); eyeGoalY = rand(-3, 2.5); nextDart = away;
+  }
+  // Eyes jump and then hold, the way real ones do. The numbers are degrees away from you.
+  const look = new THREE.Vector3();
+  function moveEyes(dt) {
+    const thinking = mood === 'thinking', talking = !!voice, listening = scene_.you;
+    nextDart -= dt; away -= dt;
+    if (nextDart <= 0) {
+      const px = eyeGoalX, py = eyeGoalY;
+      if (thinking) { eyeGoalX = rand(5, 9); eyeGoalY = rand(8, 13); nextDart = rand(0.9, 2.4); }
+      else if (!talking && !listening && Math.random() < 0.14) glanceAway();
+      else { const r = listening ? 1 : 1.9; eyeGoalX = rand(-r, r); eyeGoalY = rand(-r * 0.7, r * 0.6); nextDart = rand(0.8, listening ? 3.4 : 2.8); }
+      if (Math.hypot(eyeGoalX - px, eyeGoalY - py) > 4.5 && Math.random() < 0.65) doBlink();
+    } else if (!thinking && away <= 0 && Math.hypot(eyeGoalX, eyeGoalY) > 4) nextDart = 0; // finished thinking or glancing: back to you
+    eyeX = ease(eyeX, eyeGoalX, 0.014, dt); eyeY = ease(eyeY, eyeGoalY, 0.014, dt);
+    const la = vrm.lookAt; if (!la) return;
+    const d = camera.position.z;
+    look.set(Math.tan(eyeX * DEG) * d, camera.position.y + Math.tan(eyeY * DEG) * d, d);
+    la.lookAt(look);
+    // the model turns its eyes only about a tenth of what it's asked, so ask for more; it stops at its own limit
+    // less so up and down, where looking all the way down to the camera would hide half of each iris
+    const lim = (v, k) => Math.max(-90, Math.min(90, v * k));
+    const front = Math.abs(la.yaw) < 100;
+    const y = front ? lim(la.yaw, 8) : 0, p = front ? lim(la.pitch, 4.5) : 0;
+    la.yaw = y; la.pitch = p;
+  }
+
+  function moveFace(dt) {
+    // moods arrive quickly and leave slowly, with a blink at the change
+    if (mood !== moodSeen) { moodSeen = mood; doBlink(); }
+    const target = MOOD[mood] || MOOD.neutral;
+    for (const k of MOOD_KEYS) {
+      const goal = Math.min(1, (target[k] || 0) * (k === 'blush' || k === 'gum' || k === 'smug' ? 1 : intensity));
+      const was = weights[k] || 0;
+      weights[k] = ease(was, goal, goal > was ? 0.09 : 0.18, dt);
+      setExpr(k, weights[k]);
+    }
+
+    sinceBlink += dt; nextBlink -= dt;
+    if (nextBlink <= 0) { doBlink(); nextBlink = mood === 'thinking' ? rand(4, 7.5) : rand(2.6, 6); again = Math.random() < 0.14; }
+    let shut = 0;
+    if (blinkT >= 0) { // about 0.1 s to close, slower to open
+      blinkT += dt;
+      shut = blinkT < 0.09 ? blinkT / 0.09 : blinkT < 0.12 ? 1 : Math.max(0, 1 - (blinkT - 0.12) / 0.17);
+      shut = shut * shut * (3 - 2 * shut);
+      if (blinkT > 0.29) { blinkT = -1; if (again) { again = false; blinkT = 0; } }
+    }
+    lid = ease(lid, mood === 'smug' || mood === 'annoyed' ? 0.25 : 0, 0.1, dt);
+    // a happy face already half closes her eyes, so a blink has less far to go
+    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), lid));
+  }
+
+  // Lips: the letters choose the shape, her loudness decides how far it opens.
+  const lip = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+  const LOOSE = [{ aa: 0.9 }, { ee: 0.6, aa: 0.15 }, { oh: 0.75 }, { aa: 0.55, ih: 0.25 }, { ih: 0.6 }, { ou: 0.6 }];
+  let peak = 0.08, loose = 0, dipped = true, lastLevel = 0, mouthOff = 0;
+  function moveMouth(dt) {
+    const level = voice ? voice.level : 0;
+    peak = Math.max(level, 0.05, peak * Math.exp(-dt / 4)); // so a quiet voice still moves her lips
+    const loud = level < 0.006 ? 0 : Math.min(1, level / (peak * 0.6));
+    let shape = voice ? voice.mouth : null, shut = !!shape?.shut, open = 0;
+    if (shape) open = loud ? 0.4 + 0.6 * loud : 0;
+    else if (loud) { // no timing for this bit: go by loudness, changing shape once per syllable rather than on a clock
+      if (level < lastLevel * 0.8 || loud < 0.35) dipped = true;
+      else if (dipped && level > lastLevel) { dipped = false; loose = (loose + 1 + Math.floor(Math.random() * (LOOSE.length - 1))) % LOOSE.length; }
+      shape = LOOSE[loose]; open = loud;
+    }
+    lastLevel = ease(lastLevel, level, 0.04, dt);
+    open *= (0.82 + 0.14 * intensity) * (mood === 'smug' || mood === 'annoyed' ? 0.8 : 1);
+    let sum = 0;
+    for (const k of SHAPES) {
+      const goal = (shape?.[k] || 0) * open;
+      lip[k] = ease(lip[k], goal, goal > lip[k] ? 0.032 : shut ? 0.022 : 0.06, dt);
+      if (lip[k] < 0.004) lip[k] = 0;
+      sum += lip[k]; setExpr(k, lip[k]);
+    }
+    // a big smile and a spoken vowel on top of each other would stretch her mouth, so the smile's mouth eases off while she talks
+    mouthOff = ease(mouthOff, !voice ? 0 : shut ? 0.9 : sum > 0.02 ? 0.65 : 0, voice ? 0.08 : 0.25, dt);
+    for (const k in MOOD_FACE) setExpr(k + 'MouthOff', (weights[k] || 0) * mouthOff);
+  }
+
+  /* ---------- drawing, without draining the phone ----------
+     30 pictures a second is plenty while she idles or listens; 60 while she talks or you spin her, if the phone keeps up. */
+  let inView = true, lastDraw = 0, cost = 0, gap = 0, slowFor = 0, fastFor = 0, only30 = false, thinHair = false, hairTurn = false, hairDt = 0;
+  try { new IntersectionObserver((e) => { inView = e[e.length - 1].isIntersecting; }).observe(canvas.parentElement); } catch (_) {}
+  function quality(ms, since, wants60) {
+    cost = cost ? cost * 0.95 + ms * 0.05 : ms;
+    if (since > 250) return; // coming back from a pause says nothing about speed
+    gap = gap ? gap * 0.95 + since * 0.05 : since;
+    // after about three slow seconds, give up the least noticeable thing first
+    const behind = cost > 14 || gap > (wants60 && !only30 ? 24 : 42);
+    slowFor = behind ? slowFor + since : Math.max(0, slowFor - since * 2);
+    if (slowFor < 3000) return;
+    slowFor = 0; gap = 0;
+    if (wants60 && !only30) only30 = true;
+    else if (ratio > 1.25) { ratio = Math.max(1.25, ratio - 0.25); renderer.setPixelRatio(ratio); fit(); }
+    else thinHair = true;
+  }
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (!vrm || !inView || document.hidden) return;
+    const busy = dragging || Math.abs(yawVel) > 0.0005 || !!voice;
+    const wants60 = busy, since = now - lastDraw;
+    if ((!wants60 || (only30 && !dragging)) && since < 29) return;
+    lastDraw = now;
+    const t0 = performance.now();
     if (clock.update) clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
-    t += dt;
-    if (vrm) {
-      // breathing and a slow, small sway
-      const sp = bone('spine'), ch = bone('chest'), nk = bone('neck');
-      if (sp) sp.rotation.x = Math.sin(t * 1.5) * 0.015;
-      if (ch) ch.rotation.x = Math.sin(t * 1.5 + 0.6) * 0.012;
-      const thinking = mood === 'thinking';
-      if (head) {
-        head.rotation.y = Math.sin(t * 0.37) * 0.06;
-        head.rotation.x = Math.sin(t * 0.23) * 0.03 + (thinking ? -0.08 : 0);
-        head.rotation.z = Math.sin(t * 0.29) * 0.03 + (mood === 'smug' ? 0.07 : mood === 'flustered' ? -0.05 : 0);
-      }
-      if (nk) nk.rotation.y = Math.sin(t * 0.31) * 0.03;
-      // eyes follow the viewer; glance up and aside while thinking
-      gaze.position.set(thinking ? 0.25 : Math.sin(t * 0.5) * 0.03, camera.position.y + (thinking ? 0.25 : 0), camera.position.z);
-
-      // mood expressions ease toward their targets
-      const target = MOOD[mood] || MOOD.neutral;
-      for (const k of MOOD_KEYS) {
-        const goal = Math.min(1, (target[k] || 0) * (k === 'blush' || k === 'gum' || k === 'smug' ? 1 : intensity));
-        weights[k] = (weights[k] || 0) + (goal - (weights[k] || 0)) * Math.min(1, dt * 6);
-        setExpr(k, weights[k]);
-      }
-
-      // blinking
-      nextBlink -= dt;
-      if (nextBlink <= 0 && blinkT < 0) { blinkT = 0; nextBlink = 2.5 + Math.random() * 4; }
-      let blink = 0;
-      if (blinkT >= 0) { blinkT += dt; blink = Math.sin(Math.min(1, blinkT / 0.16) * Math.PI); if (blinkT > 0.16) blinkT = -1; }
-      setExpr('blink', Math.max(blink, mood === 'smug' || mood === 'annoyed' ? 0.25 : 0));
-
-      // lip sync: follow the loudness of her voice; vary the vowel a little
-      const level = window.reinaVoiceLevel ? window.reinaVoiceLevel() : 0;
-      const talking = window.reinaTalking ? window.reinaTalking() : false;
-      let open = level > 0 ? Math.min(1, level * 9) : talking ? (0.35 + 0.35 * Math.sin(t * 18)) : 0;
-      if (open < 0.06) open = 0;
-      const vowel = Math.floor(t * 7) % 5;
-      setExpr('aa', open * (vowel === 0 || vowel === 3 ? 1 : 0.55));
-      setExpr('oh', open * (vowel === 1 ? 0.6 : 0));
-      setExpr('ih', open * (vowel === 2 ? 0.5 : 0));
-      setExpr('ou', open * (vowel === 4 ? 0.5 : 0));
-
-      if (!dragging) {
-        if (Math.abs(yawVel) > 0.0005) { yaw += yawVel; gestTurn += Math.abs(yawVel); yawVel *= 0.93; lastMove = performance.now(); }
-        else if (performance.now() - lastMove > 2500) { const home = Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI; yaw += (home - yaw) * Math.min(1, dt * 2.5); }
-      }
-      if (!spun && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
-      vrm.scene.rotation.y = yaw;
-      vrm.update(dt);
-    }
+    step(dt);
     renderer.render(scene, camera);
-    requestAnimationFrame(tick);
+    quality(performance.now() - t0, since, wants60);
   }
+  function step(dt) {
+    t += dt;
+    try { voice = window.reinaVoice?.() || null; scene_ = window.reinaScene?.() || scene_; } catch (_) { voice = null; }
+    if (!dragging) {
+      if (Math.abs(yawVel) > 0.0005) { const f = dt * 60; yaw += yawVel * f; gestTurn += Math.abs(yawVel) * f; yawVel *= 0.93 ** f; lastMove = performance.now(); }
+      else if (performance.now() - lastMove > 2500) { const home = Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI; yaw += (home - yaw) * Math.min(1, dt * 2.5); }
+    }
+    if (!spun && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
+    vrm.scene.rotation.y = yaw;
+
+    moveBody(dt); moveFace(dt); moveMouth(dt);
+    vrm.humanoid.update();
+    vrm.scene.updateMatrixWorld(true);
+    moveEyes(dt);
+    vrm.lookAt?.update(dt); vrm.expressionManager?.update(); vrm.nodeConstraintManager?.update();
+    hairDt += dt; hairTurn = !hairTurn;
+    if (!thinHair || hairTurn) { vrm.springBoneManager?.update(Math.min(hairDt, 0.1)); hairDt = 0; }
+    vrm.materials?.forEach((m) => m.update?.(dt));
+  }
+  function stats() { return vrm ? cost.toFixed(1) + ' ms a frame, ' + (gap ? Math.round(1000 / gap) : 0) + ' fps, sharpness ' + ratio.toFixed(2) + (thinHair ? ', light hair' : '') : ''; }
   requestAnimationFrame(tick);
 
   // her standing height in metres, from the model's world-space bounds (scale included), floor to top of head/hair
@@ -187,5 +374,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, setIntensity(k) { intensity = k; }, snapshot, height };
+  return { setMood(m) { mood = MOOD[m] ? m : 'neutral'; }, setIntensity(k) { intensity = k; }, snapshot, height, stats };
 }
