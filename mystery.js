@@ -380,6 +380,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   // nothing in the case answers this: a suspect who improvises here invents clues, so she says they can't help and points somewhere real
   if(k==='other'){
    say(g,` They asked ${s.name}: "${t.slice(0,160)}". ${first(s.name)} doesn't know. As the narrator, in one short sentence, say so (a shrug, a blank look). Don't speak as ${first(s.name)} and don't explain. If they're after someone or somewhere that isn't one of the suspects or places, say that leads nowhere. Then suggest, in a few words, ${hintPlace(g)}.`,[],35);return}
+  if(has(g,id(k))){const nx=['alibi','victim','saw'].find(x=>!has(g,id(x)));if(nx){k=nx;dodge=` ${first(s.name)} has already answered that and moves on to something else: show that in your one sentence.`}}
   const old=has(g,id(k)),rep=g.rep=g.rep||{};
   if(old&&!rep[id(k)]){rep[id(k)]=1;say(g,` ${s.name} was asked that before and gives the same answer.`+exact(`${first(s.name)}: "${s.say[k].replace(/"/g,"'")}"`,`one short sentence as the narrator, saying it's the same story as before`),[id(k)],25);tailStop=new RegExp('["“]|\\b'+first(s.name)+'\\s*:');return}
   if(old){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, as the narrator. Don't speak as ${first(s.name)} and add nothing new.`,[id(k)],35);tail=pick([`${first(s.name)} won't add anything to that.`,`That's all ${first(s.name)} will say about it.`,`Nothing new from ${first(s.name)} there.`]);tailStop=/["“]/;return}
@@ -456,9 +457,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(!g){return invite(t)}
   if(g.stage==='writing'){out={cue:' The murder mystery you promised is still being put together, and you know nothing about it yet. Answer them normally. Don\'t start it, set a scene, or describe any case, body, clue or suspect. If they ask, it needs a little longer and you\'ll say when it\'s ready.',plain:1};return true}
   if(g.stage==='ready'){
-   if(YES.test(t)){begin(g.c);open(G());return true}
+   if(YES.test(t)||(!NO.test(t)&&/\b(who'?s (dead|the victim|the body)|who (died|got killed|was (it|killed|murdered))|the basics|what happened|body|victim|suspects?|case|mystery|murder\w*|start|begin|ready|hear it|set the scene|let'?s)\b/i.test(t))){begin(g.c);open(G());return true}
    if(NO.test(t)){s.mysteryNext=g.c;s.mystery=null;out={cue:' They don\'t want to start the murder mystery now. Fine: say it\'ll keep, and move on.',plain:1};return true}
-   if(!g.off){g.off=1;return false}
+   if(!g.off){g.off=1;out={cue:' Your murder mystery is ready but hasn\'t started, and you know nothing about it yet. Answer what they said. Don\'t describe any body, victim, scene or suspect. In a few words, say the case is waiting whenever they say go.',plain:1};return true}
    if(RESUME.test(t)){begin(g.c);open(G());return true}
    return false}
   if(g.stage==='done')return afterwards(g,t,tk);
@@ -500,7 +501,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
     say(g,` They're accusing ${x.name}. Don't react to whether it's right: you don't know. Say the name back clearly, warn them ${g.wrong.length?'this is their last try':'they only get two tries'}, and ask if that's final and what gave ${first(x.name)} away.`,[],40);break}
    case'think':say(g,` They're thinking out loud${/\byou\b/i.test(t)?' or asking what you think':''}. Be a sharp rival detective: react to their reasoning, or give your own hunch if they ask, and call it a hunch. Base it only on this: ${notes(g)} If they ask to check something or someone they haven't seen yet (clothes, hands, pockets, a room), don't describe it: tell them who or where to go to find out. Don't declare anything solved. ${unseen(g)}`,[],40);break;
    case'detail':say(g,` They asked you, the narrator, about the case: "${t.slice(0,200)}". Everything they can know so far: ${g.c.opening} ${notes(g)} If the answer is in there, give it plainly. If it isn't, say there's nothing here that tells them that; never guess or make up a detail to fill the gap. ${unseen(g)}${g.c.places[0].finds.some(f=>!has(g,'find:'+f))?` Then say there's more to find if they look around ${g.c.places[0].name}.`:''}`,[],45);break;
-   case'suspects':say(g,` They asked who the suspects are. They are read out right after your words (<<<${people(g)}>>>), so don't name them yourself: give a short lead-in only, under 12 words.`,[],25);tail=`${people(g)}.`;break;
+   case'suspects':say(g,` They asked who the suspects are. They are read out right after your words (<<<${people(g)}>>>), so don't name them yourself: give a short lead-in only, under 12 words.`,[],25);tail=`${people(g)}.`;tailStop=new RegExp(g.c.sus.map(x=>x.name).join('|'));break;
    case'lost':say(g,` They're lost, so make it simple and don't tease. They're the detective. ${g.c.victim.name}, ${g.c.victim.who}, was killed ${g.c.when}. The suspects: <<<${people(g)}>>> They can talk to any of them or search ${g.c.places[0].name}. Suggest one thing to do next: ${hintFor(g)}`,[],85);break;
    case'hint':g.hints++;say(g,` They want a hint. ${hintFor(g)} Tease them a little for asking.`,[],40);break;
    case'recap':say(g,` They want a recap. The dead person: ${g.c.victim.name}, ${g.c.victim.who}, ${g.c.when}. Suspects: ${people(g)}. What they know so far: ${notes(g)} Give them the points that matter most, grouped by person, without concluding anything. Mention the case file on the screen has it all.`,[],90);break;
