@@ -33,7 +33,7 @@ button{margin-top:18px;width:100%;padding:16px;border:0;border-radius:12px;backg
    storage and an adjustable clock, so prompts, memory, games and trimming are exactly the app's. Only the microphone and
    voice are left out. Plans come from, and results go to, the BRANCH of the private log repo. */
 const CAP=20; // dollars, all practice together (the user's limit, 2026-12-23), last night's $2.59 included
-const PAGE=2; // a plan that needs a newer page makes this one reload itself
+const PAGE=3; // a plan that needs a newer page makes this one reload itself
 const REPO='jngshin/reina',LOGS='jngshin/reina-logs',BRANCH='claude/project-thread-yfhakn',LANES=4;
 const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-6':[2,10]},SEARCH=0.01;
 const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -98,11 +98,11 @@ const inFront=async()=>{while(document.hidden)await new Promise(r=>document.addE
 const DROPPED=/load failed|failed to fetch|network|connection|timed? ?out|did not start/i;
 
 /* ---------- the person talking to her ---------- */
-async function person(c,turns){for(let i=0;;i++){await inFront();try{return await personOnce(c,turns)}catch(e){if(i>=3||stopWhy||e.status&&e.status<500&&e.status!==429)throw e;await sleep(3000*(i+1))}}}
-async function personOnce(c,turns){
- const talk=turns.map(t=>(t.u?'You: '+t.u+'\n':'')+(t.r?'Roommate: '+t.r:'')).join('\n');
+async function person(c,turns,now){for(let i=0;;i++){await inFront();try{return await personOnce(c,turns,now)}catch(e){if(i>=3||stopWhy||e.status&&e.status<500&&e.status!==429)throw e;await sleep(3000*(i+1))}}}
+async function personOnce(c,turns,now){
+ const talk=turns.map(t=>t.gapH?`(${t.gapH} hours later, a new call)`:(t.u?'You: '+t.u+'\n':'')+(t.r?'Roommate: '+t.r:'')).join('\n');
  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-  body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:900,output_config:{effort:'low'},system:`You are playing a real person on a voice call with their roommate Reina, to test how natural she sounds. ${c.who||''}\nWrite only the next thing you say out loud, as speech recognition would write it. Real people on calls are brief: usually 2 to 15 words, often fragments, sometimes "um" or a restart. React to what she actually said. If it is confusing, wrong or annoying, react the way this person really would. Never compliment her to be polite, never help her along, never sound like an assistant, no stage directions, no quotation marks.`,
+  body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:900,output_config:{effort:'low'},system:`You are playing a real person on a voice call with their roommate Reina, to test how natural she sounds. ${c.who||''}\nRight now it is ${now} where you both live.\nWrite only the next thing you say out loud, as speech recognition would write it. Real people on calls are brief: usually 2 to 15 words, often fragments, sometimes "um" or a restart. React to what she actually said. If it is confusing, wrong or annoying, react the way this person really would. Never compliment her to be polite, never help her along, never sound like an assistant, no stage directions, no quotation marks.`,
    messages:[{role:'user',content:(talk?'The call so far:\n'+talk+'\n\n':'The call just connected.\n\n')+'Say your next line.'}]})});
  if(!r.ok)throw Object.assign(new Error('person '+r.status),{status:r.status});
  const j=await r.json();charge('claude-haiku-5-5',j.usage);return(j.content.find(b=>b.type==='text')?.text||'').trim().replace(/^You:\s*/,'').replace(/^"|"$/g,'')}
@@ -118,7 +118,7 @@ async function runOne(plan,c){
    if(s.waitCase){const l0=w.__app.S.msgs.length;for(let k=0;k<260&&!stopWhy;k++){const g=w.__app.S.mystery;if(!g||(g.stage!=='writing'&&w.__app.S.msgs.length>l0))break;await sleep(500)}
     const m=w.__app.S.msgs.at(-1);out.turns.push({r:m?.role==='assistant'?w.__app.parse(m.content).text:'',announced:true,stage:w.__app.S.mystery?.stage||null});continue}
    if(s.cutIn){const l=w.__app.S.msgs.at(-1);if(l&&l.role==='assistant'){const tg=(l.content.match(/^(\s*\[[^\]]*\])*\s*/)||[''])[0],ws=l.content.slice(tg.length).split(' ');l.content=tg+ws.slice(0,Math.max(2,Math.ceil(ws.length*0.4))).join(' ')+' —';w.__app.save();const t=out.turns.at(-1);if(t)t.cutAt=l.content.slice(tg.length)}continue}
-   const u=typeof s==='string'?s:await person(c,out.turns.filter(t=>t.u||t.r));
+   const u=typeof s==='string'?s:await person(c,out.turns.filter(t=>t.u||t.r||t.gapH),new w.Date().toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}));
    if(!u)continue;
    w.__skip(4000+u.split(/\s+/).length*400);
    const n=w.__app.S.msgs.length,t0=performance.now();
