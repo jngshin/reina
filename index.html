@@ -251,11 +251,11 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261223063705';
-import {lips,timedReader} from './lipsync.js?v=20261223063705';
-import {createMystery} from './mystery.js?v=20261223063705';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261223063705';
-const APP_VERSION='20261223063705';
+import Anthropic from './anthropic-sdk.js?v=20261223064859';
+import {lips,timedReader} from './lipsync.js?v=20261223064859';
+import {createMystery} from './mystery.js?v=20261223064859';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261223064859';
+const APP_VERSION='20261223064859';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -771,7 +771,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261223063705';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261223064859';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -1513,7 +1513,7 @@ function earReset(){earOpen=false;earText='';earQuiet=0;earMs=0;earAsked=0;earLo
 function clearLive(){liveEl?.remove();liveEl=null}
 function earBegin(){
  if(!ears||ears.closed)earsStart();
- earOpen=true;earText='';earQuiet=0;earMs=0;earAsked=0;earBarged=false;
+ earOpen=true;uttAt=Date.now();earText='';earQuiet=0;earMs=0;earAsked=0;earBarged=false;
  earClear=!isSpeaking()&&Date.now()-lastSpeakEnd>1200; // you started once her voice had died away, so it can't be her echo even if you use her words
  ears.begin();const pre=earPre;earPre=[];for(const c of pre){use.sttMs+=c.length/16;ears.push(c)}
 }
@@ -1623,7 +1623,9 @@ let micStream=null,actx=null,proc=null,micPaused=false,liveEl=null;
 const words=s=>s.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 // everything she said in the last 30 s, so her own voice coming back through the speaker is recognised
 const said=[];
-const FILLER=new Set(['um','uh','uhh','umm','hmm','hm','mm','oh','ah','okay','ok','like','so','yeah','it\'s','its','the','a','i','and']);
+const FILLER=new Set(['um','uh','uhh','umm','hmm','hm','mm']);
+// little words everyone says: they prove nothing either way
+const STOPW=new Set(['a','an','the','i','it','it\'s','its','is','are','was','be','to','of','in','on','at','and','or','but','so','than','that','this','you','me','my','we','for','with','do','just','like','oh','ah']);
 const lev1=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
 // is this heard word probably her own voice, misheard? ("ready" for "already", "agree" for "agreed")
 function hersLike(w,mine){if(mine.has(w)||FILLER.has(w))return true;if(w.length<4)return false;for(const m of mine){if(m.length>=4&&(m.includes(w)||w.includes(m)||lev1(w,m)))return true}return false}
@@ -1634,8 +1636,13 @@ function isEcho(t){
  const w=words(t);if(!w.length)return true;
  // "Desmond." right after she says "Desmond" is you answering her, once her voice has had time to die away
  if(!isSpeaking()&&Date.now()-lastSpeakEnd>1200&&w.length<9&&mystery.expects(t)&&(w.length<3||!(' '+words(said.map(x=>x.t).join(' ')).join(' ')+' ').includes(' '+w.join(' ')+' ')))return false;
+ // you started talking well after her voice stopped: it can't be her echo
+ if(!isSpeaking()&&uttAt-lastSpeakEnd>1200)return false;
+ // a bare yes/no/okay answering her question is you
+ if(w.length<=3&&/^(yes|yeah|yep|yup|no|nope|nah|okay|ok|sure|go on|keep going|right|uh huh|mhm)\b/.test(w.join(' '))&&/\?\s*$/.test(said.length?said[said.length-1].t:''))return false;
  const mine=mineSet();
- const share=w.filter(x=>hersLike(x,mine)).length/w.length;
+ const cw=w.filter(x=>!STOPW.has(x)),ww=cw.length?cw:w;
+ const share=ww.filter(x=>hersLike(x,mine)).length/ww.length;
  return share>=(w.length<=3||herWarmMs<WARM_MS?0.5:0.6);
 }
 // words you said that she didn't: used to decide whether you're really cutting in
@@ -1646,7 +1653,7 @@ function showLive(){
 }
 // voice activity detection
 // cut-in: tell your voice apart from hers leaking out of the speakers by comparing the mic with what she's playing
-const WARM_MS=8000;let herWarmMs=0,echoG=null,micS=0,outHist=[],overMs=0,quietMs=0,ducked=false,bargeT0=0;
+const WARM_MS=8000;let uttAt=0,herWarmMs=0,echoG=null,micS=0,outHist=[],overMs=0,quietMs=0,ducked=false,bargeT0=0;
 function logCut(how,extra){
  const rec=Object.assign({at:new Date().toISOString(),how,stopMs:bargeT0?Date.now()-bargeT0:null,phase,micWhileTalking:S.micWhileTalking},extra||{});
  S.cutLog=(S.cutLog||[]).concat(rec).slice(-40);
@@ -1681,7 +1688,7 @@ function onFrame(buf){
   if(overMs>=280&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=0;ducked=false;barged=true;const waiting=phase==='thinking';interrupt();
    if(earsNew()){if(!earOpen)earBegin();earBarged=true;if(waiting)owed=true;showLive()}else{
    // she's quiet now: make sure what you're saying is being transcribed, from the start of it
-   if(!inSpeech){inSpeech=true;holdPending();clearTimeout(gateTimer);chunks=pre.slice();pre=[];silentMs=0;loud=3}
+   if(!inSpeech){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();pre=[];silentMs=0;loud=3}
    speechMs=Math.max(speechMs,300);if(sttOn()&&!utt){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}showLive()}
    logCut('voice',{mic:lv,her:ov,echo:+echoG.toFixed(2)})}
   else if(ducked&&quietMs>=250){bargeReset()} // a cough or a bump: back to normal
@@ -1691,7 +1698,7 @@ function onFrame(buf){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
   loud=rms>thr?loud+1:0;
-  if(loud>=3){inSpeech=true;holdPending();clearTimeout(gateTimer);chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
+  if(loud>=3){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
   return;
  }
  chunks.push(pcm);if(utt)sttPush(utt,pcm);
@@ -1856,7 +1863,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261223063705');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261223064859');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1877,7 +1884,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261223063705'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261223064859'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
