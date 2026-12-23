@@ -24,6 +24,7 @@ button{margin-top:18px;width:100%;padding:16px;border:0;border-radius:12px;backg
 <button id="go">Start practice</button>
 <div id="big" role="status">Not started.</div>
 <p id="money"></p>
+<p id="awake"></p>
 <div id="log"></div>
 </main>
 <script type="module">
@@ -90,8 +91,14 @@ async function openApp(sha,c){
  const r=await Promise.race([ready.then(()=>1),sleep(30000).then(()=>0)]);if(!r){fr.remove();throw new Error('app did not start')}
  return{w:fr.contentWindow,close(){fr.remove();delete window.__practice[id]}}}
 
+/* ---------- phones ---------- */
+// a locked screen or another app freezes the page and drops whatever was loading: wait until we're in front again, then retry
+const inFront=async()=>{while(document.hidden)await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}))};
+const DROPPED=/load failed|failed to fetch|network|connection|timed? ?out|did not start/i;
+
 /* ---------- the person talking to her ---------- */
-async function person(c,turns){
+async function person(c,turns){for(let i=0;;i++){await inFront();try{return await personOnce(c,turns)}catch(e){if(i>=3||stopWhy||e.status&&e.status<500&&e.status!==429)throw e;await sleep(3000*(i+1))}}}
+async function personOnce(c,turns){
  const talk=turns.map(t=>(t.u?'You: '+t.u+'\n':'')+(t.r?'Roommate: '+t.r:'')).join('\n');
  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
   body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:900,output_config:{effort:'low'},system:`You are playing a real person on a voice call with their roommate Reina, to test how natural she sounds. ${c.who||''}\nWrite only the next thing you say out loud, as speech recognition would write it. Real people on calls are brief: usually 2 to 15 words, often fragments, sometimes "um" or a restart. React to what she actually said. If it is confusing, wrong or annoying, react the way this person really would. Never compliment her to be polite, never help her along, never sound like an assistant, no stage directions, no quotation marks.`,
@@ -104,6 +111,7 @@ async function runOne(plan,c){
  try{
   const steps=c.steps.flatMap(s=>s&&s.ai?Array.from({length:s.ai},()=>({say:1})):[s]);
   for(const s of steps){
+   await inFront();
    if(stopWhy){out.cut=stopWhy;break}
    if(s.gapH){w.__skip(s.gapH*3600e3);out.turns.push({gapH:s.gapH});continue}
    if(s.waitCase){const l0=w.__app.S.msgs.length;for(let k=0;k<260&&!stopWhy;k++){const g=w.__app.S.mystery;if(!g||(g.stage!=='writing'&&w.__app.S.msgs.length>l0))break;await sleep(500)}
@@ -113,29 +121,40 @@ async function runOne(plan,c){
    if(!u)continue;
    w.__skip(4000+u.split(/\s+/).length*400);
    const n=w.__app.S.msgs.length,t0=performance.now();
-   for(let k=0;k<3;k++){await(k?w.__app.send('',true,true):w.__app.send(u,true));if(w.__app.S.msgs.at(-1)?.role==='assistant'||stopWhy)break;await sleep(4000*(k+1))}
+   for(let k=0;k<3;k++){await(k?w.__app.send('',true,true):w.__app.send(u,true));if(w.__app.S.msgs.at(-1)?.role==='assistant'||stopWhy)break;await sleep(4000*(k+1));await inFront()}
    for(let k=0;k<60&&w.__busy;k++)await sleep(250);
    const m=w.__app.S.msgs.at(-1),ok=m&&m.role==='assistant';
    const t={u,r:ok?w.__app.parse(m.content).text:'',ms:Math.round(performance.now()-t0)};
    if(ok)t.tags=(m.content.match(/^(\s*\[[^\]]*\])+/)||[''])[0].trim();else t.error=w.__app.err;
    if(w.__app.cue)t.cue=w.__app.cue.trim().slice(0,700);
+   if(w.__app.S.plans?.length)t.plans=w.__app.S.plans.map(p=>[p.what,p.state,new Date(p.start).toLocaleString('en-US'),new Date(p.end).toLocaleString('en-US'),p.ask].join(' | '));
    out.turns.push(t);w.__skip((t.r.split(/\s+/).length)*330);
    if(!ok)break}
-  const S=w.__app.S;out.after={notes:S.notes,level:S.level,profile:S.profile||null,pad:S.pad||null,game:S.game?S.game.kind:null};
+  const S=w.__app.S;out.after={notes:S.notes,level:S.level,profile:S.profile||null,birthday:S.birthday||'',bdays:S.bdays||null,pad:S.pad||null,game:S.game?S.game.kind:null};
  }finally{app.close()}
  return out}
 
 /* ---------- main loop ---------- */
 async function runPlan(plan){
- const q=[...plan.convs],res=[],base='practice/results/'+String(plan.round).replace(/[^\w.-]/g,'');let left=q.length,fails=0;const s0=spent;
+ let part=null;try{part=JSON.parse(ls('reina.practice.part'))}catch(e){}
+ if(part&&(part.round!==plan.round||part.sha!==plan.sha))part=null; // picks up a round the phone interrupted
+ const res=part?part.res:[],q=plan.convs.filter(c=>!res.some(x=>x.id===c.id)),tries={},base='practice/results/'+String(plan.round).replace(/[^\w.-]/g,'');let left=q.length,fails=0;const s0=part?part.s0:spent;
+ const keep=()=>{try{localStorage.setItem('reina.practice.part',JSON.stringify({round:plan.round,sha:plan.sha,s0,res}))}catch(e){}};
  const pack=done=>JSON.stringify({round:plan.round,sha:plan.sha,done,why:stopWhy||undefined,usd:+(spent-s0).toFixed(4),totalUsd:+spent.toFixed(4),convs:res});
  await Promise.all(Array.from({length:LANES},async()=>{while(q.length&&!stopWhy){const c=q.shift();
-  try{const o=await runOne(plan,c);res.push(o);if(o.turns.some(t=>t.error))fails++;else fails=0}catch(e){res.push({id:c.id,turns:[],error:String(e.message||e)});if(!/did not start/.test(String(e.message)))fails++}
+  await inFront();let o;try{o=await runOne(plan,c)}catch(e){o={id:c.id,turns:[],error:String(e.message||e)}}
+  const bad=o.error||o.turns.map(t=>t.error).find(Boolean);
+  if(bad&&!stopWhy&&!tries[c.id]){tries[c.id]=1;if(!DROPPED.test(bad))fails++;q.push(c);continue} // one more try
+  if(stopWhy&&(o.cut||bad))continue; // half a chat isn't a result
+  if(bad&&!DROPPED.test(bad))fails++;else if(!bad)fails=0;
+  res.push(o);keep();
   if(fails>=6)stopWhy='Stopped: Claude kept refusing requests. Check the key and credit, then press Start again.';
   left--;say('Version '+plan.round+': '+left+' conversations to go.')}}));
- await putFile(base+'.json',pack(true));line('Version '+plan.round+' finished, $'+(spent-s0).toFixed(3))}
-let lock=null;async function awake(){try{if(!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(running)awake()});
+ await putFile(base+'.json',pack(true));localStorage.removeItem('reina.practice.part');line('Version '+plan.round+' finished, $'+(spent-s0).toFixed(3))}
+let lock=null;async function awake(){try{if(!document.hidden&&(!lock||lock.released))lock=await navigator.wakeLock.request('screen')}catch(e){lock=null}
+ $('awake').textContent=!running?'':lock&&!lock.released?'The screen will stay on by itself.':'The screen may turn off. Tap this page once, or set Auto-Lock to Never while this runs.'}
+document.addEventListener('visibilitychange',()=>{if(running&&!document.hidden){awake();line('Back on screen, carrying on')}});
+document.addEventListener('pointerdown',()=>{if(running)awake()});
 async function start(){
  const k1=$('k1').value.trim(),k2=$('k2').value.trim();
  if(!ls('reina.apikey')){if(!/^sk-ant-/.test(k1)){say('The Claude key should start with sk-ant-.');return}localStorage.setItem('reina.apikey',k1)}
@@ -146,7 +165,7 @@ async function start(){
   const g=await gh('README.md');if(!g.ok){if(g.status===401||g.status===403||g.status===404)localStorage.removeItem('reina.logkey');throw new Error('GitHub answered '+g.status+' for the log key. Paste it again.')}
   await putFile('practice/hello.json',JSON.stringify({at:new Date().toISOString(),spent}))
  }catch(e){say(e.message);keysUI();$('go').disabled=false;return}
- keysUI();$('go').textContent='Running';running=true;awake();
+ keysUI();$('go').textContent='Running';running=true;localStorage.setItem('reina.practice.on','1');awake();
  let last=ls('reina.practice.last');say('Connected. Leave this page open and the device plugged in.');line('Connected');
  while(!stopWhy){
   try{const p=await getPlan();
@@ -155,9 +174,10 @@ async function start(){
     if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
   }catch(e){line('Will retry: '+(e.message||e))}
   await sleep(20000)}
- running=false;lock?.release?.();say(stopWhy);$('go').textContent='Start practice';$('go').disabled=spent>=CAP}
+ running=false;localStorage.removeItem('reina.practice.on');lock?.release?.();awake();say(stopWhy);$('go').textContent='Start practice';$('go').disabled=spent>=CAP}
 function keysUI(){$('ck').hidden=!!ls('reina.apikey');$('lk').hidden=!!ls('reina.logkey')}
 keysUI();money();$('go').addEventListener('click',start);
+if(ls('reina.practice.on')&&ls('reina.apikey')&&ls('reina.logkey'))start(); // the phone reloaded the page part way
 </script>
 </body>
 </html>
