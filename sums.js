@@ -21,6 +21,7 @@ let lastSpell=null;const COUNTS=['no','one','two','three','four','five','six'];
 export function spellNote(t){
  const m=t.match(/\bspell(?:ing of|ing for|ed)?\s+(?:the word\s+)?["'“‘]?([a-z][a-z'’-]*(?: [a-z][a-z'’-]*){0,3})["'”’]?\s*(?=[?.!,]|$)/i),w=m&&m[1].trim();
  if(w&&!/^(it|that|this|them|things?|words?|well|right|your|my|her|his|their|check(er)?|out|is|on|like)\b/i.test(w))lastSpell={w,n:0};
+ else if(w){lastSpell=null;return''}
  else if(!lastSpell||++lastSpell.n>4||!/\b(spell\w*|letters?|double|how many|just (the )?one|(one|two|three) [a-z]'?s?)\b/i.test(t))return'';
  const x=lastSpell.w.toLowerCase(),c={};for(const l of x.replace(/[^a-z]/g,''))c[l]=(c[l]||0)+1;
  const many=Object.entries(c).filter(([,n])=>n>1).map(([l,n])=>`${COUNTS[n]||n} ${l.toUpperCase()}'s`);

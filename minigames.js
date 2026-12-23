@@ -142,12 +142,12 @@ export function createMini({S,save,ask,err=()=>{}}){
   after='';let g=S.game;const kinds=['riddle','rps','chain','mine','hang'];
   if(g&&!kinds.includes(g.kind)){if(g.kind==='2t'&&!g.awaiting&&MINE.test(t)&&!/\byou go first\b/i.test(t)){put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}return null}
   const m=S.mini;if(m&&!g){
-   const n=m.turns=(m.turns||0)+1,fresh=Date.now()-m.at<5*60e3&&n<=6,more=fresh&&(wantsMore(t)||n===1&&AGAIN.test(t)&&!NO.test(t)&&t.split(/\s+/).length<10);
+   const n=m.turns=(m.turns||0)+1,fresh=Date.now()-m.at<5*60e3&&n<=6,about=/\b(told you|i'?d win|i won|you won|i win|(zero|one|two|three) (to|-) ?(zero|one|two|three))\b/i.test(t),more=fresh&&(wantsMore(t)||n===1&&!about&&AGAIN.test(t)&&!NO.test(t)&&t.split(/\s+/).length<10);
    if(!fresh)S.mini=null;
    else if(more){S.mini=null;save();
     if(m.kind==='trivia'){S.again={kind:'trivia',at:Date.now(),turns:0,end:''};return null}
     return m.kind==='riddle'?newRiddle():m.kind==='hang'?newHang():m.kind==='rps'?(put({kind:'rps',best:3,you:0,me:0,idle:0}),rps(S.game,t,true)):m.kind==='chain'?(put({kind:'chain',used:[],need:'',idle:0}),chain(S.game,t,true)):null}
-   else if(m.fin&&n<4&&(/\b(scores?|points?|who won|(did|do) (i|we|you) (actually |really )?win|i won|i win|you won|not (right|fair)|miscounted|supposed to be)\b/i.test(t)||m.kind==='rps'&&n===1&&/\b(wait|wrong|what\?|don'?t (even )?know|should be|told you|i'?d win|(zero|one|two|three) (to|-) ?(zero|one|two|three)|yes+|haha?)\b/i.test(t))){save();
+   else if(m.fin&&n<4&&(/\b(scores?|points?|who won|(did|do) (i|we|you) (actually |really )?win|i won|i win|you won|not (right|fair)|miscounted|supposed to be)\b/i.test(t)||m.kind==='rps'&&n===1&&/\b(wait|wrong|what\?|don'?t (even )?know|should be)/i.test(t)||m.kind==='rps'&&about)){save();
     return m.kind==='trivia'?line(' The trivia duel was stopped early and it stays that way: nobody won it. Where it stopped is read out right after your words. React in under 10 words, with no score, and don\'t say anyone won.',m.fin,'short',/\b(won|win|winner|zero|one|two|three|four|five|scores?)\b/i)
      :line(' The match is over and the result stands, whatever they say: never say it isn\'t over or that it went another way. You never miscounted. The result is read out right after your words. React in under 10 words, with no throws and no score.',m.fin+' Rematch?','short',RPS_BAN)}
    else{save();after=` The ${({riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie',trivia:'trivia duel'})[m.kind]} is over${m.fin?' and the result stands':''}. No game is running: don't start one, and give no new riddle, throw, word, question or score of your own. If they want another they only have to say so.`}}
