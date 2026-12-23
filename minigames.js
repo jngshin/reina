@@ -42,6 +42,8 @@ const HANG_BAN=/\b(letters?|blanks?|wrong|left|one|two|three|four|five|six|seven
 const HANG_LIVES=6,NTH=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
 // what she may not add around the lines the app reads out
 const RPS_BAN=/\b(rock|paper|scissors?|shoot|scores?|lead|ahead|draw|tie[ds]?|zero|one|two|three|won|win|mine|yours|round|threw|had)\b/i;
+// a lead-in to a riddle can't sound like part of it
+const RIDDLE_BAN=/\?|\b(think|guess|what|who|hints?|clues?|the (more|less)|i (have|am|speak|run)|it (has|is|can)|has|belongs?)\b/i;
 const chainBan=said=>new RegExp('\\b('+ANIMALS.filter(x=>x!==said).join('|')+')s?\\b|\\b(starts?|ends?) (with|in|on)\\b|\\bletter\\b|\\byour turn\\b|\\b(gives you|you (need|owe|want)|your next)\\b|\\b(an?|on|with) ["“]?[B-Z]["”]?(?![a-z\'])','i');
 const str={type:'string'},bool={type:'boolean'},obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
 const NAMES={riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie',trivia:'trivia duel'};
@@ -93,7 +95,7 @@ export function createMini({S,save,ask,err=()=>{}}){
  function newRiddle(first){
   const used=S.riddles||[];let pool=RIDDLES.filter(r=>!used.includes(r[1]));if(!pool.length){S.riddles=[];pool=RIDDLES}
   const r=pick(pool);S.riddles=[...(S.riddles||[]),r[1]].slice(-28);put({kind:'riddle',q:r[0],a:r[1],ok:r[2],hint:r[3],tries:0,idle:0});
-  return line(` ${first?'They want a riddle':'They want another riddle'}. The riddle is read out right after your words, so give none of your own.${OPEN}`,r[0])}
+  return line(` ${first?'They want a riddle':'They want another riddle'}. The riddle is read out right after your words, so give none of your own and don't hint at what it's about.${OPEN}`,r[0],'short',RIDDLE_BAN)}
  async function riddle(g,t){
   const n=norm(t);let hit=g.ok.some(a=>n.includes(' '+norm(a).trim()+' ')),j={kind:hit?'guess':'other',correct:hit};
   if(!hit||/\b(not|no)\b/i.test(t))try{j=await ask(`A riddle: "${g.q}" The answer: ${g.a}. The player said (speech recognition, may mishear): "${t}"\nkind: "guess" if they offer an answer, "hint" if they ask for help or a hint, "give_up" if they want to be told, "repeat" if they want to hear it again, "other" for anything else.\ncorrect: true if their final guess means the same as the answer, or is an answer that fits every part of the riddle just as well.`,obj({kind:{type:'string',enum:['guess','hint','give_up','repeat','other']},correct:bool}))}catch(e){err(e)}
@@ -108,13 +110,16 @@ export function createMini({S,save,ask,err=()=>{}}){
  const score=g=>g.you===g.me?`${N[g.you][0].toUpperCase()+N[g.you].slice(1)} all.`:`${g.you>g.me?'You':'I'} lead ${N[Math.max(g.you,g.me)]} to ${N[Math.min(g.you,g.me)]}.`;
  function rps(g,t,fresh){
   // "I threw scissors and you threw paper, so that's two zero" goes over the last round: it isn't a throw
-  const rest=t.replace(new RegExp(START.rps.source,'gi'),'. ').split(/[.!?,;]+|\band\b|\bso\b/i).filter(x=>!/\b(threw|thrown|had|did|said|you|your|covers?|cuts?|beats?|breaks?|breaking|wins?|loses?|was|were|last)\b/i.test(x)).join(' . '),m=[...rest.matchAll(/\b(rock|paper|scissors?)\b/gi)].pop();
+  const rest=t.replace(new RegExp(START.rps.source,'gi'),'. ').split(/[.!?,;]+|\band\b|\bso\b/i).filter(x=>!/\b(threw|thrown|had|did|said|you|your|covers?|cuts?|beats?|breaks?|breaking|wins?|loses?|was|were|last)\b/i.test(x)).join(' . '),chant=START.rps.test(t),mineT=(chant||g.wait||!g.last)&&!/\byou (threw|had|did|picked|said)\b/i.test(t)?t.replace(new RegExp(START.rps.source,'gi'),'. ').match(/\bi (?:just |already )?(?:threw|had|said|did|picked|pick|throw|go(?: with)?|went(?: with)?|choose|chose) (rock|paper|scissors?)\b/i):null,m=[...rest.matchAll(/\b(rock|paper|scissors?)\b/gi)].pop()||mineT;
   if(!m){if(fresh)return line(` Game started: rock paper scissors, best of ${N[g.best]}. You make your throw at the same moment they say theirs, and it is read out for you, so never say what you throw. Tell them to go ahead and say theirs, in under 15 words.`,'');
    // "you only said it after me" and "what did you throw?": her throw is fixed before they speak, so say that instead of arguing
    const fair=/\b(cheat\w*|fair|rigged|after (i|me)|(didn'?t|did not|never) (even )?(throw|say|show)|redo|do (it|that) (again|over)|doesn'?t count|same time|what did you (throw|have|pick)|what'?d you (throw|have|pick))\b/i.test(t);
    if(fair&&(g.fair=(g.fair||0)+1)<4){g.idle=0;save();return line(' Rock paper scissors: they want to know about your throw or say it wasn\'t fair. How it works is read out right after your words. React in under 8 words, with no throw, no score and no giving in.',`${g.last?`I pick mine before you speak, I just say it second. ${g.last} ${score(g)}`:'I\'ve got mine ready. You say yours, then I tell you what I had.'} Rock, paper or scissors?`,'short',RPS_BAN)}
-   if(++g.idle>2)return paused(g);save();return line(` Rock paper scissors is on: them ${N[g.you]}, you ${N[g.me]}, best of ${N[g.best]}. They haven't thrown yet. ${g.last?'The last round and the score are':'A prompt to throw is'} read out right after your words, so mention no throw, no score and no winner. React to what they said in under 8 words. You never got the score wrong.`,`${g.last?g.last+' '+score(g)+' ':''}${pick(['Rock, paper or scissors?','Say yours.','Your throw.'])}`,'short',RPS_BAN)}
-  g.idle=0;const y=m[1].toLowerCase().replace(/^scissor$/,'scissors'),r=pick(['rock','paper','scissors']);let o=`I had ${r}. `;
+   // "rock, paper, scissors, shoot!" with no throw after it: she has thrown, they haven't said theirs
+   if(chant||/\b(shoot|i threw|ready|go)\b\W*$/i.test(t)){g.wait=true;g.idle=0;save();return line(' Rock paper scissors: they counted down but never said what they threw. Asking for it is read out right after your words. React in under 6 words, with no throw, no round and no score.',pick(['Mine\'s ready. Which one did you throw?','I\'ve thrown. What did you have?','And? Say yours out loud.']),'short',RPS_BAN)}
+   const score0=g.last&&/\b(scores?|who'?s (winning|ahead)|what'?s it|last (one|round)|won|win|lost|zero|one|two|three|repeat)\b/i.test(t);
+   if(++g.idle>2)return paused(g);save();return line(` Rock paper scissors is on: them ${N[g.you]}, you ${N[g.me]}, best of ${N[g.best]}. They haven't thrown yet. ${score0?'The last round and the score are':'A prompt to throw is'} read out right after your words, so mention no throw, no score and no winner. React to what they said in under 8 words. You never got the score wrong.`,`${score0?g.last+' '+score(g)+' ':''}${pick(['Rock, paper or scissors?','Say yours.','Your throw.'])}`,'short',RPS_BAN)}
+  g.idle=0;g.wait=false;const y=m[1].toLowerCase().replace(/^scissor$/,'scissors'),r=pick(['rock','paper','scissors']);let o=`I had ${r}. `;
   if(r===y)o+='A draw, so that one doesn\'t count. ';else if(WINS[y]===r){g.you++;o+=`${DOES[y]}, so that's yours. `}else{g.me++;o+=`${DOES[r]}, so that's mine. `}
   g.last=`You had ${y}, I had ${r}.`;
   const need=Math.ceil(g.best/2),end=g.you>=need||g.me>=need;
