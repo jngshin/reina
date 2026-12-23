@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223161800';
-import { makeHabits, makeArms } from './habits.js?v=20261223161800';
+import { SHAPES } from './lipsync.js?v=20261223163750';
+import { makeHabits, makeArms } from './habits.js?v=20261223163750';
+import { makeHair } from './hair.js?v=20261223163750';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -39,7 +40,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   scene.add(light, rimLight, new THREE.HemisphereLight(0xfff6ee, 0x9a9cb8, 0.3));
 
   let intensity = 1;
-  let vrm = null, mood = 'neutral', head = null, frameY = 1.35;
+  let vrm = null, hair = null, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
   let yaw = 0, yawVel = 0, dragging = false, dragX = 0, moved = 0, lastMove = 0, gestTurn = 0, spun = false, justDragged = false, lastT = 0;
   // two fingers pinch to zoom (about 20% in or out) and never spin her, until every finger is up
@@ -104,6 +105,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
     addFaceParts();
     padChest();
+    hair = makeHair(vrm);
     restPose();
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
@@ -430,7 +432,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     moveEyes(dt);
     vrm.lookAt?.update(dt); vrm.expressionManager?.update(); vrm.nodeConstraintManager?.update();
     hairDt += dt; hairTurn = !hairTurn;
-    if (!thinHair || hairTurn) { vrm.springBoneManager?.update(Math.min(hairDt, 0.1)); hairDt = 0; }
+    if (!thinHair || hairTurn) { hair.update(Math.min(hairDt, 0.1)); hairDt = 0; }
     vrm.materials?.forEach((m) => m.update?.(dt));
   }
   function stats() { return vrm ? cost.toFixed(1) + ' ms a frame, ' + (gap ? Math.round(1000 / gap) : 0) + ' fps, sharpness ' + ratio.toFixed(2) + (thinHair ? ', light hair' : '') : ''; }

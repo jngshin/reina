@@ -13,6 +13,8 @@ Reina's model is private. `models/reina.vrm.enc` is her VRoid model encrypted wi
 
 Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`, `blush` and `gum` are used if the model has them.
 
+Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a sliding shine. It attaches to whichever model loads, so nothing about it is stored in the model file.
+
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
