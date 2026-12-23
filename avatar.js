@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223211417';
-import { makeHabits, makeArms } from './habits.js?v=20261223211417';
-import { makeHair } from './hair.js?v=20261223211417';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261223211417';
-import { PLAIN_LIGHT } from './rooms.js?v=20261223211417';
+import { SHAPES } from './lipsync.js?v=20261223212007';
+import { makeHabits, makeArms } from './habits.js?v=20261223212007';
+import { makeHair } from './hair.js?v=20261223212007';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261223212007';
+import { PLAIN_LIGHT } from './rooms.js?v=20261223212007';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -49,6 +49,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let intensity = 1;
   let vrm = null, hair = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
+  // drag up or down to tilt the view about 15 degrees (see the top of her head, or under her chin); it springs back after you let go
+  const TILT = THREE.MathUtils.degToRad(15);
+  let camTilt = 0, tiltVel = 0, tiltHeld = 0, dragY = 0, tiltFrom = 0, tiltY = 0;
   let yaw = 0, yawVel = 0, dragging = false, dragX = 0, moved = 0, lastMove = 0, gestTurn = 0, spun = false, justDragged = false, lastT = 0;
   // two fingers pinch to zoom (about 20% in or out) and never spin her, until every finger is up
   const touches = new Map(); let pinch = false, pinchD = 0, pinchZ = 1, zoom = 1;
@@ -63,16 +66,20 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   canvas.addEventListener('pointerup', lift, true); canvas.addEventListener('pointercancel', lift, true);
   // trackpad pinch on a computer arrives as ctrl + wheel
   canvas.addEventListener('wheel', (e) => { if (!e.ctrlKey || !vrm) return; e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * 0.01)); }, { passive: false });
-  canvas.addEventListener('pointerdown', (e) => { if (!vrm || pinch) return; dragging = true; dragX = e.clientX; moved = 0; gestTurn = 0; spun = false; yawVel = 0; lastT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+  canvas.addEventListener('pointerdown', (e) => { if (!vrm || pinch) return; dragging = true; dragX = e.clientX; dragY = tiltY = e.clientY; tiltFrom = camTilt; tiltVel = 0; moved = 0; gestTurn = 0; spun = false; yawVel = 0; lastT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
   canvas.addEventListener('pointermove', (e) => {
     if (!dragging || pinch) return;
-    const dx = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(dx);
+    const dx = e.clientX - dragX, dy = e.clientY - dragY; dragX = e.clientX; dragY = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
     if (moved < 8) return;
     e.preventDefault();
+    // finger up = look down on her from above; past 15 degrees it resists instead of stopping dead
+    const raw = tiltFrom + (e.clientY - tiltY) * -0.0035, lim = TILT;
+    camTilt = Math.abs(raw) <= lim ? raw : Math.sign(raw) * (lim + (1 - Math.exp(-(Math.abs(raw) - lim) / lim)) * lim * 0.25);
+    place();
     const d = dx * 0.012, now = performance.now();
     yaw += d; gestTurn += Math.abs(d); yawVel = d / Math.max(8, now - lastT) * 16; lastT = now; lastMove = now;
   });
-  const endDrag = () => { if (!dragging) return; dragging = false; if (moved >= 8) { justDragged = true; setTimeout(() => { justDragged = false; }, 400); } };
+  const endDrag = () => { if (!dragging) return; dragging = false; tiltHeld = 0; if (moved >= 8) { justDragged = true; setTimeout(() => { justDragged = false; }, 400); } };
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('click', (e) => { if (justDragged) { e.stopImmediatePropagation(); e.preventDefault(); justDragged = false; } }, true);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -93,7 +100,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     place();
   }
   let baseDist = 1;
-  function place() { const cy = frameY - 0.06; camera.position.set(0, cy, baseDist * zoom); camera.lookAt(0, cy, 0); }
+  function place() { const cy = frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);
 
@@ -413,7 +420,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function tick(now) {
     requestAnimationFrame(tick);
     if (!vrm || !inView || document.hidden) return;
-    const busy = dragging || Math.abs(yawVel) > 0.0005 || !!voice;
+    const busy = dragging || Math.abs(yawVel) > 0.0005 || Math.abs(camTilt) > 0.0005 || !!voice;
     const wants60 = busy, since = now - lastDraw;
     if ((!wants60 || (only30 && !dragging)) && since < 29) return;
     lastDraw = now;
@@ -432,6 +439,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (!dragging) {
       if (Math.abs(yawVel) > 0.0005) { const f = dt * 60; yaw += yawVel * f; gestTurn += Math.abs(yawVel) * f; yawVel *= 0.93 ** f; lastMove = performance.now(); }
       else if (performance.now() - lastMove > 2500) { const home = Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI; yaw += (home - yaw) * Math.min(1, dt * 2.5); }
+    }
+    // after a beat, the tilt eases home with a little give, like letting go of something on a spring
+    if (!dragging && (camTilt || tiltVel)) {
+      if ((tiltHeld += dt) > 0.35) { const h = Math.min(dt, 1 / 30); tiltVel += (-38 * camTilt - 10.5 * tiltVel) * h; camTilt += tiltVel * h;
+        if (Math.abs(camTilt) < 0.0005 && Math.abs(tiltVel) < 0.002) { camTilt = 0; tiltVel = 0; } place(); }
     }
     if (!spun && !pinch && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
     vrm.scene.rotation.y = yaw;
