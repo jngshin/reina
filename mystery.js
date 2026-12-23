@@ -64,7 +64,7 @@ const str={type:'string'};
 const obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
 const lines=keys=>obj(Object.fromEntries(keys.map(k=>[k,str])));
 function writerSchema(four){
- const base={who:str,voice:str,mood:{type:'string',enum:MOODS},notice:str,alibi:str,victim:str,saw:str,deflect:str};
+ const base={who:str,voice:str,mood:{type:'string',enum:MOODS},notice:str,about:str,alibi:str,victim:str,saw:str,deflect:str};
  return obj({title:str,when:str,victim_who:str,markName:str,accessName:str,opening:str,places:lines(PLACE_KEYS),
   suspects:obj({killer:obj({...base,crack:str}),herring:obj({...base,crack:str,clear:str}),nomark:obj({...base,clear:str}),...(four?{noaccess:obj({...base,clear:str})}:{})}),
   finds:obj(Object.fromEntries(FIND_KEYS.map(k=>[k,obj({label:str,text:str})]))),solution:str});
@@ -102,6 +102,7 @@ What to write:
   - voice: how they talk, three or four words.
   - mood: the face that suits them most.
   - notice: one sentence, spoken by the narrator, on what you see when you meet them. It must make plain whether the mark fits them, as something seen and not explained. Do this for all of them, in the same matter-of-fact tone.
+  - about: what they answer when asked about the very thing you noticed ("where did you get that?"), in their own words. An everyday explanation that nobody can check and that proves nothing either way. No times, and no hint of guilt.
   - alibi: what they say about where they were, in their own words, with a place and time.
   - victim: how they got on with the victim, in their own words. Every one of them has some reason to be glad.
   - saw: what they tell you about someone else, in their own words, naming the person.
@@ -116,7 +117,7 @@ What to write:
   - access, at the scene: say what is there, then say plainly what the killer must have had. Name no suspect.
   - lie, in place b: the physical fact, with its time, that makes the killer's story impossible. Do not say whose story it breaks.
   - suspicion, in place c: the fact that shows the herring wasn't there.
-  - proof, in place d: a record or object that puts ${N.herring} there for the whole time of the murder.
+  - proof, in place d: a record or object that puts ${N.herring} there for the whole time of the murder. Say plainly whose it is: a signature, a coat or a voice has their name with it.
   - motive, in place d: something of the victim's that points to the reason for the murder, without naming the killer.
 - solution: under 70 words, spoken. Who did it, why, and how the three things point to them.
 
@@ -135,7 +136,7 @@ export function caseProblems(c){
  for(const k of PLACE_KEYS)need(c.places&&c.places[k],'place '+k,9);
  if(new Set(PLACE_KEYS.map(k=>norm(c.places&&c.places[k]))).size<4)bad.push('two places have the same name');
  for(const k of FIND_KEYS){need(c.finds&&c.finds[k]&&c.finds[k].text,'find '+k,60);need(c.finds&&c.finds[k]&&c.finds[k].label,'label of find '+k,10)}
- for(const r of roles){const s=c.suspects[r];for(const k of ['who','voice',...SAY_ORDER,'deflect'])need(s[k],r+'.'+k,55);if(r==='killer'||r==='herring')need(s.crack,r+'.crack',60);if(r!=='killer')need(s.clear,r+'.clear',50)}
+ for(const r of roles){const s=c.suspects[r];for(const k of ['who','voice','about',...SAY_ORDER,'deflect'])need(s[k],r+'.'+k,55);if(r==='killer'||r==='herring')need(s.crack,r+'.crack',60);if(r!=='killer')need(s.clear,r+'.clear',50)}
  if(bad.length)return bad;
  const names=roles.map(r=>first(c.suspects[r].name));
  const names1=t=>names.filter(n=>norm(t).includes(' '+n.toLowerCase()+' '));
@@ -143,7 +144,7 @@ export function caseProblems(c){
  const K=first(c.suspects.killer.name);
  for(const k of ['lie','motive'])if(names1(c.finds[k].text+' '+c.finds[k].label).includes(K))bad.push('the '+k+' find names the killer');
  if(names1(c.opening).length)bad.push('the opening names a suspect');
- const all=[c.opening,...FIND_KEYS.map(k=>c.finds[k].text),...roles.flatMap(r=>[...SAY_ORDER,'deflect','crack','clear'].map(k=>c.suspects[r][k]||''))].join(' \n ');
+ const all=[c.opening,...FIND_KEYS.map(k=>c.finds[k].text),...roles.flatMap(r=>['about',...SAY_ORDER,'deflect','crack','clear'].map(k=>c.suspects[r][k]||''))].join(' \n ');
  for(const n of names)if(new RegExp('\\b'+n+'\\b(?: \\w+)? (?:is the (?:killer|murderer)|did it|is guilty|(?:killed|murdered) (?:him|her|them))\\b','i').test(all))bad.push('a line says outright that '+n+' did it');
  if(/[*\[\]{}<>_]/.test(all+c.solution))bad.push('a line has symbols that can\'t be spoken');
  return bad;
@@ -151,7 +152,7 @@ export function caseProblems(c){
 // the locked form the game runs on: neutral ids, suspects and places in a random order
 export function lockCase(c,rnd=Math.random){
  const roles=shuffle(SUSPECT_ROLES.filter(r=>c.suspects[r]),rnd);
- const sus=roles.map((r,i)=>{const s=c.suspects[r];return{id:'s'+(i+1),name:s.name,who:s.who,voice:s.voice,mood:MOODS.includes(s.mood)?s.mood:'neutral',say:Object.fromEntries(SAY_ORDER.map(k=>[k,s[k]])),deflect:s.deflect,crack:s.crack||'',crackBy:r==='killer'?'lie':r==='herring'?'suspicion':'',clear:s.clear||''}});
+ const sus=roles.map((r,i)=>{const s=c.suspects[r];return{id:'s'+(i+1),name:s.name,who:s.who,voice:s.voice,mood:MOODS.includes(s.mood)?s.mood:'neutral',say:Object.fromEntries([...SAY_ORDER,'about'].map(k=>[k,s[k]||''])),deflect:s.deflect,crack:s.crack||'',crackBy:r==='killer'?'lie':r==='herring'?'suspicion':'',clear:s.clear||''}});
  const id=r=>'s'+(roles.indexOf(r)+1);
  const places=['scene',...shuffle(['b','c','d'],rnd)].map((k,i)=>({id:'p'+(i+1),name:c.places[k],finds:FIND_KEYS.filter(f=>FIND_AT[f]===k)}));
  return{id:c.id||'',title:c.title,setting:c.setting,when:c.when,victim:c.victim,opening:c.opening,markName:c.markName,accessName:c.accessName,sus,places,finds:c.finds,solution:c.solution,
@@ -171,6 +172,7 @@ ${L.places.map(p=>p.finds.map(f=>`- ${p.name}: ${L.finds[f].text}`).join('\n')).
 The suspects:
 ${L.sus.map(s=>`${s.id}. ${s.name}, ${s.who}
   Noticed: ${s.say.notice}
+  Says about that, if asked: "${s.say.about}"
   Says about where they were: "${s.say.alibi}"
   Says about the victim: "${s.say.victim}"
   Says about others: "${s.say.saw}"${s.crack?`\n  Admits when shown proof: "${s.crack}"`:''}`).join('\n')}
@@ -201,7 +203,7 @@ export function checkResult(L,r){
 export function createMystery(D){
  const S=()=>D.S,doc=typeof document==='undefined'?null:document;
  const G=()=>S().mystery||null;
- const api={turn:false};
+ const api={turn:false,cap:95,tail:'',tailStop:null};
  let seq=0,snap=null,making=null,out=null; // out: this turn's cue and length
  const log=o=>{try{D.log({at:new Date().toISOString(),...o})}catch(e){}};
 
@@ -217,6 +219,8 @@ export function createMystery(D){
   return readJSON(r.content.filter(b=>b.type==='text').map(b=>b.text).join(''));
  }
 
+ // "A bartender who rents a room." goes in the middle of a sentence
+ const tidy=x=>String(x||'').trim().replace(/[.\s]+$/,'').replace(/^[A-Z][a-z]+(?=[ -][a-z])/,w=>w.toLowerCase());
  /* ----- making cases ahead of time ----- */
  async function writeCase(){
   const s=S(),four=Math.random()<0.75;let fix='';
@@ -228,9 +232,9 @@ export function createMystery(D){
    const names=Object.fromEntries(drawNames(roles.length,life).map((n,j)=>[roles[j],n]));
    let why;
    try{
-    const c=await ask(writerPrompt({...p,names,fix}),writerSchema(four),{max:16000,think:true,effort:'high',timeout:240e3,loose:true});
-    c.setting=p.setting;c.victim={name:names.victim,who:c.victim_who};
-    for(const r of roles.slice(1))c.suspects[r].name=names[r];
+    const c=await ask(writerPrompt({...p,names,fix}),writerSchema(four),{max:32000,think:true,effort:'medium',timeout:300e3,loose:true});
+    c.setting=p.setting;c.victim={name:names.victim,who:tidy(c.victim_who)};
+    for(const r of roles.slice(1)){c.suspects[r].name=names[r];c.suspects[r].who=tidy(c.suspects[r].who)}
     why=caseProblems(c);
     if(!why.length){const L=lockCase(c);L.id='c'+Date.now().toString(36);why=checkResult(L,await ask(checkPrompt(L),checkSchema(L),{max:12000,think:true,effort:'medium',timeout:180e3}));
      if(!why.length){log({what:'case written',tries:i,sec:Math.round((Date.now()-t0)/1000),setting:p.setting});return L}}
@@ -274,6 +278,8 @@ export function createMystery(D){
  function needed(g){const K=g.c.key,h=sus(g,K.herring);
   return['find:mark','find:access',...g.c.sus.map(s=>'say:'+s.id+':notice'),...g.c.sus.map(s=>'say:'+s.id+':alibi'),'say:'+K.nomark+':saw',...(K.noaccess?['say:'+K.herring+':saw']:[]),'find:lie','find:suspicion',...(h.crack?['crack:'+K.herring]:[]),'find:proof']}
  const missing=g=>needed(g).filter(f=>!has(g,f));
+ // somewhere they haven't finished with, or someone they haven't met
+ function hintPlace(g){const p=g.c.places.find(x=>x.finds.some(f=>!has(g,'find:'+f))),s=g.c.sus.find(x=>!has(g,'say:'+x.id+':notice'));return s?`talking to ${s.name}`:p?`trying ${p.name}`:'putting what they have together'}
  function hintFor(g){const m=missing(g)[0];
   if(!m)return'They have heard everything they need. Tell them to line the suspects up against three questions: who fits what the killer left behind, who had what the murder needed, and whose story about where they were falls apart.';
   const [k,a,b]=m.split(':');
@@ -309,26 +315,29 @@ Suspects: ${c.sus.map(s=>`${s.id} = ${s.name} (${s.who})`).join('; ')}
 Places to search: ${c.places.map(p=>`${p.id} = ${p.name}`).join('; ')}
 Victim: ${c.victim.name}, found in ${c.places[0].name}
 Person they are talking to right now: ${cur?cur.id+' '+cur.name:'nobody'}
+Place they are looking around right now: ${g.spot?g.spot+' '+place(g,g.spot).name:'none'}
 What they have found so far: ${fs.length?fs.map((f,i)=>`c${i+1} = ${/^find/.test(f)?c.finds[f.slice(5)].label:factLine(g,f).slice(0,130)}`).join('; '):'nothing'}
+What each suspect can say when asked (the player doesn't know this yet): ${c.sus.map(s=>`${s.id}: notice = ${s.say.notice} | alibi = ${s.say.alibi} | victim = ${s.say.victim} | saw = ${s.say.saw}`).join('; ')}
 ${stage}
 The narrator's last words: "${D.plain(lastR?.content||'').slice(-300)}"
 The player: "${t.slice(0,600)}"
 
 intent:
-- ask: question or talk to a suspect, including "you" said to the person they are talking to, or "anything else?" to them
+- ask: question, talk to, look for or go and see a suspect (also "check his jacket" or "check her cabin", if that cabin isn't one of the places to search), including "you" said to the person they are talking to, or "anything else?" to them
 - confront: put a finding or someone else's words to a suspect, or tell them they are lying
 - search: look around a place, look at the body, or look for clues
 - accuse: name the person they think is the killer as their answer. Wondering out loud ("could it be...", "I suspect...") is not accusing; that is think
 - think: they reason out loud, share a theory, or ask what the narrator thinks
-- detail: a question to the narrator, not to a suspect, about the scene, the body, a finding, the victim or how something fits ("is there any sign he drank the tea?", "what was he wearing?", "was the door locked?")
+- if they ask to look at a thing, or whether something is there ("look at the lamp", "is there paint in that room?", "check the door"), that is search, with the place it belongs to
+- detail: any other question to the narrator, not to a suspect, about the scene, the body, a finding, the victim or how something fits ("what was he wearing?", "how long was he dead?", "what does the paint mean?")
 - suspects (who are the suspects, who can I talk to), lost (confused: "wait, what's going on?", "what do I do?")
 - hint, recap (what do we know so far), places (where can I look), repeat (say that again), rules (how does this work, do you know who did it), give_up, pause (stop playing for now, do this later), yes, no
 - chat: not about the game at all, or about their real life
 suspect: the id of who the action is about (for "you", the person they are talking to), or empty.
-place: the id for a search, or empty if they named none or it isn't on the list.
-topic, for ask: notice (just meeting them, how they look), alibi (where they were, what they were doing), victim (how they got on with the victim, motive), saw (what they saw or heard, what they think of anyone else), next (anything else, go on, general "tell me"), other (anything else).
+place: the id for a search. If they name a thing in a room (a shelf, a desk, a window, the floor), use the place they are looking around right now. Empty if they named none or it isn't on the list.
+topic, for ask: pick the one whose line below best answers what they asked. notice (just meeting them, how they look, looking for them or their cabin), alibi (where they were, what they were doing), victim (how they got on with the victim, motive), saw (what they saw or heard, what they think of anyone else, who else had or could get something), about (a question about something seen ON them, given in their notice line: a stain, a mark, an injury, their height, their clothes; "where did that come from?"), next (anything else, go on, general "tell me"), other (none of the lines touches it at all). If a line answers even part of the question, pick that line, not other.
 clues: ids of the findings they mention, for confront, accuse, yes and think. Empty otherwise.`;
-  const r=await ask(prompt,obj({intent:{type:'string',enum:['ask','confront','search','accuse','think','detail','suspects','lost','hint','recap','places','repeat','rules','give_up','pause','yes','no','chat']},suspect:{type:'string',enum:['',...c.sus.map(s=>s.id)]},place:{type:'string',enum:['',...c.places.map(p=>p.id)]},topic:{type:'string',enum:['notice','alibi','victim','saw','next','other']},clues:{type:'array',items:str}}),{timeout:9e3});
+  const r=await ask(prompt,obj({intent:{type:'string',enum:['ask','confront','search','accuse','think','detail','suspects','lost','hint','recap','places','repeat','rules','give_up','pause','yes','no','chat']},suspect:{type:'string',enum:['',...c.sus.map(s=>s.id)]},place:{type:'string',enum:['',...c.places.map(p=>p.id)]},topic:{type:'string',enum:['notice','about','alibi','victim','saw','next','other']},clues:{type:'array',items:str}}),{timeout:9e3});
   r.clues=(r.clues||[]).map(x=>fs[+String(x).replace(/\D/g,'')-1]).filter(Boolean);
   return r;
  }
@@ -337,31 +346,53 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  const listOf=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
  const people=g=>listOf(g.c.sus.map(s=>`${s.name}, ${s.who}`));
  const where=g=>listOf(g.c.places.map(p=>p.name));
- const RULE=' You do NOT know who did it: the answer is in a sealed envelope and you haven\'t opened it (say so if they ask). Use only what this note gives you: never add a clue, time, object, name or alibi, and never say or hint who is guilty. Any other murder story earlier in this chat was made up on the spot and isn\'t this case: ignore it. Keep every detail in <<< >>> (names, places, times, objects), in natural spoken words.';
- const frame=(g,body,words)=>` Murder mystery game "${g.c.title}" (make-believe; the app runs the case). You tell the story and act out the suspects, enjoying it.${RULE}${body} Say it in under ${words||60} words, spoken words only, no stage directions.`;
- const act=(g,s,line)=>` Say in a few words that it's ${first(s.name)} talking, then speak AS ${s.name} (${s.who}; ${s.voice}) in the first person: <<<${line}>>> Use the mood tag [mood:${s.mood}].`;
- function say(g,cue,facts=[],words){facts.forEach(f=>add(g,f));g.last=facts;out={cue:frame(g,cue,words)}}
+ const RULE=' Stay inside the story: never say that the game, the case or the note does or doesn\'t have an answer for something. You do NOT know who did it: the answer is in a sealed envelope and you haven\'t opened it (say so only if they ask who did it). Use only what this note gives you: never add a clue, time, object, piece of furniture, room, direction, stain, name or alibi, even as decoration, and never say or hint who is guilty. If you suggest something to look at or someone to talk to, it must be named in this note. No pet names for the player. Any other murder story earlier in this chat was made up on the spot and isn\'t this case: ignore it. Keep every detail in <<< >>> (names, places, times, objects), in natural spoken words, and never say "note" or "notes", or write < or >.';
+ const frame=(g,body,words)=>` Murder mystery game "${g.c.title}" (make-believe). You tell the story and act out the suspects, enjoying it.${RULE}${body} Say it in under ${words||60} words, spoken words only, no stage directions.`;
+ // a suspect's words are read out by the app right after hers, so they are always exactly what the case says
+ let tail='',tailStop=null;
+ const startOf=x=>x.split(/\s+/).slice(0,4).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+');
+ // evidence is read out by the app word for word: retold, it grows details that aren't in the case
+ const exact=(x,lead)=>{tail=x;tailStop=new RegExp(startOf(x));return ` This is read out right after your words, exactly: <<<${x}>>> So do NOT say, sum up or hint at any of it. Your own part is ${lead}, under 12 words, with no facts in it.`};
+ const act=(g,s,line)=>{tail=`${first(s.name)}: "${line.replace(/"/g,"'")}"`;tailStop=new RegExp('["“]|\\b'+first(s.name)+'(?: '+s.name.split(' ').slice(1).join(' ')+')?(?:,? speaking)?\\s*:|'+line.split(/\s+/).slice(0,4).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+'));
+  return` Then ${first(s.name)} answers. Their words are read out right after yours: <<<${line}>>> So do NOT say, quote, sum up or hint at them, and don't speak as ${first(s.name)}. Apart from what you were told to describe, your own part is ONE short sentence, under 15 words, on how ${first(s.name)} takes the question: a look, a pause, a tone of voice. Nothing about where they are standing, what they are holding, what they saw, did or said. Use the mood tag [mood:${s.mood}].`};
+ function say(g,cue,facts=[],words){facts.forEach(f=>add(g,f));g.last=facts;out={cue:frame(g,cue,words),cap:Math.min(95,(words||60)+12)}}
 
  function open(g){
   g.last=['opening'];
-  out={cue:frame(g,` The case begins now. Set the scene with a bit of drama: <<<${g.c.opening}>>> Then name the suspects in one breath: <<<${people(g)}>>> End by asking where they want to start: talk to someone, or look around ${g.c.places[0].name}.`,95)};
+  out={cue:frame(g,` The case begins now. ${exact(g.c.opening,'one short line to set the mood')}`,30),cap:30};tail+=` The suspects: ${people(g)}. Do you want to talk to one of them, or look around ${g.c.places[0].name} first?`;
  }
+ // finds that prove this suspect's first story false
+ const breaks=s=>!s.crack?[]:s.crackBy==='suspicion'?['find:suspicion','find:proof']:['find:'+s.crackBy];
  function doAsk(g,r,t){
   const s=sus(g,r.suspect||g.cur);
   if(!s){say(g,` They want to question someone but it isn't clear who. Ask who, naming them: ${listOf(g.c.sus.map(x=>x.name))}.`,[],30);return}
-  g.cur=s.id;const id=k=>'say:'+s.id+':'+k;
+  g.cur=s.id;g.spot='';const id=k=>'say:'+s.id+':'+k;
   if(!has(g,id('notice'))){ // first meeting: what you see, plus what they asked (or where they were)
-   const k=['alibi','victim','saw'].includes(r.topic)?r.topic:'alibi';
-   say(g,` First time they meet ${s.name}. As yourself, tell them what they see: <<<${s.say.notice}>>>`+act(g,s,s.say[k]),[id('notice'),id(k)],75);return}
-  if(r.topic==='alibi'&&s.crack&&has(g,'find:'+s.crackBy)){doConfront(g,{...r,suspect:s.id,clues:['find:'+s.crackBy]});return}
-  let k=r.topic;if(k==='next')k=SAY_ORDER.find(x=>!has(g,id(x)))||'done';
+   const k=['alibi','victim','saw','about'].includes(r.topic)&&s.say[r.topic]?r.topic:'alibi';
+   api.one=true;api.ban=new RegExp(g.c.places.map(p=>p.name.replace(/^the /i,'').replace(/[^\w ]/g,'.')).concat(s.name.split(' ')).join('|'),'i');
+   say(g,` First time they meet ${s.name}.`+exact(`Here's ${s.name}. ${s.say.notice} ${first(s.name)}: "${s.say[k].replace(/"/g,"'")}"`,`two to six words that send them over, with no name and no place, such as "Right, let's hear this one."`)+` Don't speak as ${first(s.name)}. Use the mood tag [mood:${s.mood}].`,[id('notice'),id(k)],30);return}
+  {const b=breaks(s).find(f=>has(g,f));if(r.topic==='alibi'&&b&&!has(g,'crack:'+s.id)){doConfront(g,{...r,suspect:s.id,clues:[b]});return}}
+  let k=r.topic;if(k==='about'&&!s.say.about)k='other';
+  // a question nothing in the case covers: they brush it off and say the next thing they have to say, if there is one
+  let dodge='';if(k==='other'){const nx=['victim','saw','alibi'].find(x=>!has(g,id(x)));if(nx){k=nx;dodge=` ${first(s.name)} doesn't answer what was asked and talks about something else instead: show that in your one sentence.`}}
+  if(k==='next')k=SAY_ORDER.find(x=>!has(g,id(x)))||'done';
   if(k==='done'){say(g,` ${s.name} has told them everything they'll volunteer. Say so in your own words, and that they'd need to put something they've found to ${first(s.name)} to get more.`,[],35);return}
-  if(k==='notice'){say(g,` They take another look at ${s.name}: <<<${s.say.notice}>>>`,[id('notice')],40);return}
+  if(k==='notice'){say(g,` They take another look at ${s.name}.`+exact(s.say.notice,`one short sentence as the narrator, not as ${first(s.name)}`),[id('notice')],25);return}
+  // nothing in the case answers this: a suspect who improvises here invents clues, so she says they can't help and points somewhere real
   if(k==='other'){
-   const known=g.got.filter(f=>f.startsWith('say:'+s.id)||f==='crack:'+s.id).map(f=>factText(g,f)).join(' ');
-   say(g,` They asked ${s.name} something the case has no answer for ("${t.slice(0,160)}"). Answer briefly AS ${s.name} (${s.who}; ${s.voice}), first person, saying whose voice it is. What they've already told the player: "${known}" Stay consistent with it. They can brush it off, not remember, or answer with feeling, but must not state any new fact about the night, the victim, the other suspects, keys, codes, clothes or times. Use the mood tag [mood:${s.mood}].`,[],40);return}
-  const old=has(g,id(k));
-  say(g,(old?' They asked this before, so give it again, shorter.':'')+act(g,s,s.say[k]),[id(k)],60);
+   say(g,` They asked ${s.name}: "${t.slice(0,160)}". ${first(s.name)} doesn't know. As the narrator, in one short sentence, say so (a shrug, a blank look). Don't speak as ${first(s.name)} and don't explain. If they're after someone or somewhere that isn't one of the suspects or places, say that leads nowhere. Then suggest, in a few words, ${hintPlace(g)}.`,[],35);return}
+  if(has(g,id(k))&&!(k==='alibi'&&!(g.rep||{})[id(k)])){const nx=['alibi','victim','saw'].find(x=>!has(g,id(x)));if(nx){k=nx;dodge=` ${first(s.name)} has already answered that and moves on to something else: show that in your one sentence.`}}
+  const old=has(g,id(k)),rep=g.rep=g.rep||{};
+  if(old&&!rep[id(k)]){rep[id(k)]=1;say(g,` ${s.name} was asked that before and gives the same answer.`+exact(`${first(s.name)}: "${s.say[k].replace(/"/g,"'")}"`,`one short sentence as the narrator, saying it's the same story as before`),[id(k)],25);tailStop=new RegExp('["“]|\\b'+first(s.name)+'\\s*:');return}
+  if(old){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, as the narrator. Don't speak as ${first(s.name)} and add nothing new.`,[id(k)],35);tail=pick([`${first(s.name)} won't add anything to that.`,`That's all ${first(s.name)} will say about it.`,`Nothing new from ${first(s.name)} there.`]);tailStop=/["“]/;return}
+  say(g,dodge+act(g,s,s.say[k]),[id(k)],60);
+ }
+ async function doDetail(g,t){
+  let a='',near='';
+  try{const j=await ask(`A murder mystery game. Everything the player has found out so far: ${g.c.opening} The suspects: ${people(g)}. ${notes(g)}\nThe player asks: "${t.slice(0,200)}"\nknown: true only if the facts above plainly answer that question. Something merely likely, or true in most stories, is not known.\nanswer: if known, the answer in one spoken sentence, using only those facts and naming who said it if a suspect said it. Otherwise empty.\nclosest: if it isn't known but one of the facts is about that same object or person, what that fact does say, in one spoken sentence starting with "All we know is that". Otherwise empty.`,obj({known:{type:'boolean'},answer:str,closest:str}),{timeout:8e3});if(j.known)a=String(j.answer||'').trim();else near=String(j.closest||'').trim()}catch(e){D.err(e)}
+  api.one=true;const next=`You could try ${hintPlace(g)}.`;
+  if(a){say(g,' They asked you something about the case, and the answer is known.'+exact(a.replace(/([^.!?])$/,'$1.'),'two to five words, such as "Good question"'),[],25);return}
+  say(g,' They asked about something nobody has found out yet.'+exact((near?near.replace(/([^.!?])$/,'$1.')+' ':'')+next,'two to five words, such as "Can\'t say."'),[],25);
  }
  function doConfront(g,r){
   const s=sus(g,r.suspect||g.cur);
@@ -369,20 +400,24 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   g.cur=s.id;
   if(!has(g,'say:'+s.id+':notice')){doAsk(g,{...r,topic:'alibi',suspect:s.id},'');return}
   // the find that breaks their story works whether the player names it or just calls the story a lie once they've found it
-  const by=s.crack&&'find:'+s.crackBy;
-  if(by&&has(g,by)&&(!r.clues.length||r.clues.includes(by))){
+  const by=breaks(s).filter(f=>has(g,f));
+  if(by.length&&has(g,'crack:'+s.id)){say(g,` ${s.name} already admitted it: <<<${s.crack}>>> Remind them in one sentence that ${first(s.name)} is sticking to that.`,['crack:'+s.id],45);return}
+  if(by.length&&(!r.clues.length||r.clues.some(c=>by.includes(c)))){
    const a='say:'+s.id+':alibi',newA=!has(g,a);
    say(g,` They've caught ${s.name} in a lie about where they were.${newA?` ${first(s.name)}'s story had been: <<<${s.say.alibi}>>> Mention that first.`:''} The composure slips.`+act(g,s,s.crack),newA?[a,'crack:'+s.id]:['crack:'+s.id],newA?85:65);return}
+  const n=((g.defl=g.defl||{})[s.id]=(g.defl[s.id]||0)+1);
+  if(n>1){say(g,` They're pushing ${s.name} again with nothing new. In one sentence, say ${first(s.name)} won't budge, then suggest ${hintPlace(g)}.`,[],35);return}
   say(g,` They're pushing ${s.name}, but what they have doesn't break ${first(s.name)}.`+act(g,s,s.deflect),[],40);
  }
  function doSearch(g,r,t){
   let p=place(g,r.place);
   if(!p&&(/\b(body|victim|corpse|scene)\b/i.test(t)||!g.c.places[0].finds.some(f=>has(g,'find:'+f))&&(/\b(clues?|around)\b/i.test(t)||wordsOf(t)<4)))p=g.c.places[0];
-  if(!p){say(g,` They want to search, but ${r.place?'':'that isn\'t a place worth searching, or they didn\'t say where'}. Tell them where they can look: <<<${where(g)}>>>`,[],40);g.told=1;return}
+  if(!p){say(g,` They want to search, but that place isn't part of this case, or they didn't say where. Don't describe it, and don't say it's locked or that anyone is there: just say there's nothing for them there. Tell them where they can look: <<<${where(g)}>>>`,[],40);g.told=1;return}
+  g.spot=p.id;g.cur='';
   const f=p.finds.find(x=>!has(g,'find:'+x));
-  if(!f){say(g,` They've already found everything in ${p.name}. Tell them there's nothing new. If they want a reminder, what was there: ${p.finds.map(x=>g.c.finds[x].text).join(' ')}`,[],45);return}
+  if(!f){say(g,` They've already found everything in ${p.name}. Tell them there's nothing more in here, plainly and in one sentence, then suggest ${hintPlace(g)}. If they asked about something that was found, it is one of these: ${p.finds.map(x=>g.c.finds[x].text).join(' ')}`,[],45);return}
   const more=p.finds.some(x=>x!==f&&!has(g,'find:'+x));
-  say(g,` They search ${p.name}. Tell them what's there: <<<${g.c.finds[f].text}>>> ${more?'Then mention there\'s more to look at in here.':'That\'s all there is in here.'}`,['find:'+f],70);
+  say(g,` They search ${p.name}.`+exact(g.c.finds[f].text+(more?' '+pick(['There\'s more to look at in here.','And that isn\'t everything in here.','Keep looking, there\'s more in here.']):''),'one short lead-in'),['find:'+f],25);
  }
  function rating(g){
   const m=missing(g).length,n=needed(g).length,mins=Math.max(1,Math.round((Date.now()-g.started)/MIN));
@@ -430,9 +465,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(!g){return invite(t)}
   if(g.stage==='writing'){out={cue:' The murder mystery you promised is still being put together, and you know nothing about it yet. Answer them normally. Don\'t start it, set a scene, or describe any case, body, clue or suspect. If they ask, it needs a little longer and you\'ll say when it\'s ready.',plain:1};return true}
   if(g.stage==='ready'){
-   if(YES.test(t)){begin(g.c);open(G());return true}
+   if(YES.test(t)||(!NO.test(t)&&/\b(who'?s (dead|the victim|the body)|who (died|got killed|was (it|killed|murdered))|the basics|what happened|body|victim|suspects?|case|mystery|murder\w*|start|begin|ready|hear it|set the scene|let'?s)\b/i.test(t))){begin(g.c);open(G());return true}
    if(NO.test(t)){s.mysteryNext=g.c;s.mystery=null;out={cue:' They don\'t want to start the murder mystery now. Fine: say it\'ll keep, and move on.',plain:1};return true}
-   if(!g.off){g.off=1;return false}
+   if(!g.off){g.off=1;out={cue:' Your murder mystery is ready but hasn\'t started, and you know nothing about it yet. Answer what they said. Don\'t describe any body, victim, scene or suspect. In a few words, say the case is waiting whenever they say go.',plain:1};return true}
    if(RESUME.test(t)){begin(g.c);open(G());return true}
    return false}
   if(g.stage==='done')return afterwards(g,t,tk);
@@ -448,8 +483,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(tk!==seq)return true; // a newer message took over while this one was being read
   g=G();
   if(r.intent==='chat'){
+   api.brief=!HEAVY.test(t);
    g.off=(g.off||0)+1;if(g.off>=4)g.paused=1;
-   out={cue:` You are in the middle of a murder mystery game, but this message isn't about it. Answer them normally as yourself. Don't add or invent anything about the case. If it's something serious in their real life, forget the game.`,plain:1};return true}
+   out={cue:` You are in the middle of a murder mystery game, but this message isn't about it. Answer them in one or two short sentences as yourself. Say nothing about the case, its rooms or its people: no clue, no object, no suggestion of where to look. If it's something serious in their real life, forget the game.`,plain:1};return true}
   g.off=0;g.at=Date.now();g.turns++;
   if(g.stage==='confirm'){
    g.stage='play';
@@ -458,6 +494,12 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    if(r.intent!=='accuse')g.acc=''}
   if(g.stage==='quit'){g.stage='play';if(r.intent==='yes'||r.intent==='give_up'){finish(g,false,'gave up');return true}
    if(r.intent==='no'){say(g,' They decided not to give up. Approve, briefly, and ask what\'s next.',[],25);return true}}
+  if(r.intent==='ask'&&!/\b(you|your)\b/i.test(t)){const n=norm(t),x=g.c.sus.filter(q=>q.name.split(' ').some(w=>n.includes(' '+w.toLowerCase()+' ')||n.includes(' '+w.toLowerCase()+' s ')));if(x.length===1)r.suspect=x[0].id}
+  {const m=norm(t).match(/ where(?: s| is| was| did)? ([a-z]+) /),x=m&&g.c.sus.find(q=>q.name.toLowerCase().split(' ').includes(m[1]));if(x&&r.intent==='ask')r.suspect=x.id}
+  // "let's check her cabin": a place that can be searched wins over a question about its owner
+  if((r.intent==='ask'||r.intent==='think'||r.intent==='detail')&&/\b(check|search|look (in|at|around|inside|through)|go (to|in|into|inside|back)|get in|inside|open)\b/i.test(t)){
+   const n=norm(t),last=p=>{const w=norm(p.name).trim().split(' ').pop();return /^(back|front|street|room|house|side|end|out|.{1,3})$/.test(w)?'-':w},p=g.c.places.find(p=>n.includes(' '+norm(p.name.replace(/^the /i,'')).trim()+' ')||(g.c.places.filter(q=>last(q)===last(p)).length===1&&last(p)!=='-'&&n.includes(' '+last(p)+' ')));
+   const who=r.suspect||g.cur;if(p&&p.finds.some(f=>!has(g,'find:'+f))&&(!who||has(g,'say:'+who+':notice'))){r.intent='search';r.place=p.id}}
   switch(r.intent){
    case'ask':doAsk(g,r,t);break;
    case'confront':doConfront(g,r);break;
@@ -467,9 +509,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
     if(g.wrong.includes(x.id)){say(g,` They accused ${x.name} again, who has already been cleared: <<<${x.clear}>>> It doesn't cost them a try.`,[],35);break}
     g.acc=x.id;g.stage='confirm';g.cited=r.clues;
     say(g,` They're accusing ${x.name}. Don't react to whether it's right: you don't know. Say the name back clearly, warn them ${g.wrong.length?'this is their last try':'they only get two tries'}, and ask if that's final and what gave ${first(x.name)} away.`,[],40);break}
-   case'think':say(g,` They're thinking out loud${/\byou\b/i.test(t)?' or asking what you think':''}. Be a sharp rival detective: react to their reasoning, or give your own hunch if they ask, and call it a hunch. Base it only on this: ${notes(g)} Don't declare anything solved.`,[],55);break;
-   case'detail':say(g,` They asked you, the narrator, about the case: "${t.slice(0,200)}". Everything they can know so far: ${g.c.opening} ${notes(g)} If the answer is in there, give it plainly. If it isn't, say there's nothing here that tells them that; never guess or make up a detail to fill the gap.${g.c.places[0].finds.some(f=>!has(g,'find:'+f))?` Then say there's more to find if they look around ${g.c.places[0].name}.`:''}`,[],45);break;
-   case'suspects':say(g,` They asked who the suspects are. Name every one, with who they are: <<<${people(g)}>>> Ask who they want to talk to first${g.got.length?' or next':''}.`,[],60);break;
+   case'think':api.brief=true;say(g,` They're thinking out loud${/\byou\b/i.test(t)?' or asking what you think':''}. Be a sharp rival detective: react to their reasoning, or give your own hunch if they ask, and call it a hunch. Base it only on this: ${notes(g)} If they ask to check something or someone they haven't seen yet (clothes, hands, pockets, a room), don't describe it: tell them who or where to go to find out. Don't declare anything solved. ${unseen(g)}`,[],40);break;
+   case'detail':await doDetail(g,t);break;
+   case'suspects':say(g,` They asked who the suspects are. They are read out right after your words (<<<${people(g)}>>>), so don't name them yourself: give a short lead-in only, under 12 words.`,[],25);api.one=true;tail=`${people(g)}.`;tailStop=new RegExp(g.c.sus.map(x=>x.name).join('|'));break;
    case'lost':say(g,` They're lost, so make it simple and don't tease. They're the detective. ${g.c.victim.name}, ${g.c.victim.who}, was killed ${g.c.when}. The suspects: <<<${people(g)}>>> They can talk to any of them or search ${g.c.places[0].name}. Suggest one thing to do next: ${hintFor(g)}`,[],85);break;
    case'hint':g.hints++;say(g,` They want a hint. ${hintFor(g)} Tease them a little for asking.`,[],40);break;
    case'recap':say(g,` They want a recap. The dead person: ${g.c.victim.name}, ${g.c.victim.who}, ${g.c.when}. Suspects: ${people(g)}. What they know so far: ${notes(g)} Give them the points that matter most, grouped by person, without concluding anything. Mention the case file on the screen has it all.`,[],90);break;
@@ -480,10 +522,12 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    case'pause':g.paused=1;g.nudged=1;say(g,' They want to stop for now. Say the case will keep, and that they can say "back to the case" whenever they like.',[],30);break;
    default:say(g,` It isn't clear what they want to do in the case. Ask, in a few words: question someone, search somewhere, or name the killer?`,[],30);
   }
-  if(g.stage==='play'&&!g.told&&g.turns>=1&&r.intent==='ask'){g.told=1;out.cue+=` At the very end, mention in passing the places they can search: ${where(g)}.`}
+  if(g.stage==='play'&&!g.told&&g.turns>=1&&r.intent==='ask'){g.told=1;if(tail)tail+=` You can also look around: ${where(g)}.`;else out.cue+=` At the very end, mention in passing the places they can search: ${where(g)}.`}
   if(g.stage==='play'&&!missing(g).length&&!g.ripe){g.ripe=1;out.cue+=' Also let them know, in a few words, that you think they\'ve seen everything they need to name someone.'}
   return true;
  }
+ // what she must not fill in for herself
+ const unseen=g=>{const x=g.c.sus.filter(q=>!has(g,'say:'+q.id+':notice')).map(q=>q.name);return x.length?`Nobody has met these people yet: ${listOf(x)}. Say nothing about how they look, act or feel, or where they were.`:''};
  const notes=g=>g.got.length?g.got.map(f=>factLine(g,f)).join(' '):'nothing yet.';
  function back(g){say(g,` They're back on the case. Remind them where they were in two sentences: ${g.c.victim.name}, ${g.c.victim.who}, killed ${g.c.when}. Suspects: ${people(g)}. ${g.got.length?'Lately they learned: '+g.got.slice(-3).map(f=>factLine(g,f)).join(' '):'They have only just started.'} Then ask what they want to do.`,[],75)}
  async function start(tk){
@@ -497,19 +541,19 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    if(!c){S().mystery=null;D.save();D.announce('I can\'t come up with a murder I\'m happy with. Give me a while and ask me again.','annoyed');return}
    S().mystery={stage:'ready',c,at:Date.now()};D.save();ui();
    D.announce(pick(['All right, it\'s ready. Someone\'s dead, and it\'s your problem now. Shall we?','Okay. I have a body and a room full of liars. Ready when you are.','Done. It\'s a good one, too. Want to begin?']),'smug')};
-  stock(true).then(ready,ready);setTimeout(ready,D.waitMs||100e3); // a backup case steps in if writing takes too long
+  stock(true).then(ready,ready);setTimeout(ready,D.waitMs||170e3); // a backup case steps in if writing takes too long
   return true;
  }
- function waiting(){out={cue:' They want to play a murder mystery. You\'re putting a brand new case together right now, and it takes about a minute. Say so with some relish, in under 25 words, and tell them you\'ll say when it\'s ready. Don\'t make up any part of the case.',plain:1}}
+ function waiting(){out={cue:' They want to play a murder mystery. You\'re putting a brand new case together right now, and it takes a couple of minutes. Say so with some relish, in under 25 words, and tell them you\'ll say when it\'s ready. Don\'t make up any part of the case.',plain:1}}
  async function afterwards(g,t,tk){
   g.after++;
   const about=/\b(case|mystery|killer|murder\w*|clues?|alibi|how|why|what about|solution|envelope|suspects?)\b/i.test(t)||g.c.sus.some(x=>norm(t).includes(' '+first(x.name).toLowerCase()+' '));
-  if(Date.now()-g.at>15*MIN||g.after>6){S().mystery=null;return false}
+  if(Date.now()-g.at>15*MIN||g.after>12){S().mystery=null;return false}
   if(g.after===1&&YES.test(t)||/\b(another|new|next) (one|case)\b|\bplay again\b/i.test(t)){S().mystery=null;return await start(tk)}
   if(g.after===1&&NO.test(t)){S().mystery=null;return false}
-  if(!about)return false;
+  if(!about&&!/\b(he|she|him|her|they|them)\b/i.test(t))return false;
   const c=g.c;
-  out={cue:` The murder mystery "${c.title}" is over, and they're still talking about it. You've read the envelope now, so you can answer anything about it. The answer: ${c.solution} The facts: ${c.places.map(p=>p.finds.map(f=>c.finds[f].text).join(' ')).join(' ')} ${c.sus.map(x=>`${x.name}: ${x.say.notice} "${x.say.alibi}" "${x.say.saw}"${x.crack?` Later: "${x.crack}"`:''}${x.clear?' '+x.clear:''}`).join(' ')} Stick to these facts. Under 70 words.`};
+  out={cue:` The murder mystery "${c.title}" is over, and they're still talking about it. You've read the envelope now, so you can answer anything about it. The answer: ${c.solution} The facts: ${c.places.map(p=>p.finds.map(f=>c.finds[f].text).join(' ')).join(' ')} ${c.sus.map(x=>`${x.name}: ${x.say.notice} "${x.say.alibi}" "${x.say.saw}"${x.crack?` Later: "${x.crack}"`:''}${x.clear?' '+x.clear:''}`).join(' ')} Stick to these facts; if the answer isn't in them, say the case never told us. The investigation is closed: nobody can be questioned and nothing can be searched any more, so if they want to, say it's too late for that and offer a new case. If they ask who the suspects were, name all of them: ${people(g)}. If their message isn't about the case at all, just answer it normally. Under 60 words.`};
   return true;
  }
 
@@ -528,7 +572,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  // public: called once per user message, before her reply is written
  api.cue='';
  api.prep=async t=>{
-  api.turn=false;api.cue='';out=null;const s=S(),tk=++seq;
+  api.turn=false;api.brief=api.one=false;api.ban=null;api.cue='';api.tail='';api.tailStop=null;tail='';tailStop=null;out=null;const s=S(),tk=++seq;
   // the same message coming round again (she was interrupted before answering, or they kept talking): undo and redo it whole
   const idx=s.msgs.length-1,pack=()=>JSON.stringify([s.mystery||null,s.mysteryNext||null,s.mysteryInvite||null,s.mysteryStats||null,s.game||null]);
   if(snap&&snap.idx===idx){const st=s.mystery?.stage;
@@ -547,7 +591,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(!mine||!out)return false;
   const h=G();
   if(h&&h.stage==='play'&&h.redo&&h.redo.length&&!out.plain){const f=h.redo.filter(x=>!(h.last||[]).includes(x));h.redone=[...(h.redone||[]),...h.redo];if(f.length)out.cue+=` They may not have heard this from last turn, so fit it in first, briefly: <<<${f.map(x=>factLine(h,x)).join(' ')}>>>`}
-  api.cue=out.cue;api.turn=!out.plain;D.save();return true;
+  api.cue=out.cue;api.tail=tail;api.tailStop=tailStop;api.cap=tail&&!out.keep?Math.min(out.cap||95,55):out.cap||95;api.turn=!out.plain;D.save();return true;
  };
  // public: called once her reply is complete
  api.after=text=>{const v=S().mysteryInvite;if(v&&v.trying){v.trying=0;v.open=/\b(murder|mystery|body|corpse|case|killer|detective|dead)\b/i.test(text)?1:0;D.save()}ui()};
