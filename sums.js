@@ -1,4 +1,4 @@
-// Dates and arithmetic, worked out in code: she is quick with words, not with numbers.
+// Dates, spelling and arithmetic, worked out in code: she is quick with words, not with numbers.
 const DAY=864e5,DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],MON=['january','february','march','april','may','june','july','august','september','october','november','december'];
 const nth=(y,m,wd,n)=>{const d=new Date(y,m,1);d.setDate(1+(wd-d.getDay()+7)%7+(n-1)*7);return d};
 const easter=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,g=Math.floor((8*b+13)/25),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)};
@@ -14,7 +14,17 @@ export function dateNote(t,now){
  if(m&&+m[2]>0&&+m[2]<32)add(m[0],next(y=>new Date(y,MON.indexOf(m[1].toLowerCase()),+m[2])));
  if(!out.length&&lastDay&&/\b(that|it)\b/i.test(t))add(...lastDay);
  if(!out.length&&/\bwhen('?s| is| was| do i| am i)\b/i.test(t))return' If they told you a day or a time for it, say it just as they said it, and don\'t work out how long until then.';
- return out.length?` Exact dates, already worked out, so use these and count nothing yourself: today is ${DAYS[today.getDay()]}; ${out.join('; ')}.`:''}
+ return out.length?` Exact dates, already worked out, so use these, count nothing yourself and don't list the days in between: today is ${DAYS[today.getDay()]}; ${out.join('; ')}.`:''}
+
+// letters are read off the word itself: she says "two Ts" and then talks herself out of it
+let lastSpell=null;const COUNTS=['no','one','two','three','four','five','six'];
+export function spellNote(t){
+ const m=t.match(/\bspell(?:ing of|ing for|ed)?\s+(?:the word\s+)?["'“‘]?([a-z][a-z'’-]*(?: [a-z][a-z'’-]*){0,3})["'”’]?\s*(?=[?.!,]|$)/i),w=m&&m[1].trim();
+ if(w&&!/^(it|that|this|them|things?|words?|well|right|your|my|her|his|their|check(er)?|out|is|on|like)\b/i.test(w))lastSpell={w,n:0};
+ else if(!lastSpell||++lastSpell.n>4||!/\b(spell\w*|letters?|double|how many|just (the )?one|(one|two|three) [a-z]'?s?)\b/i.test(t))return'';
+ const x=lastSpell.w.toLowerCase(),c={};for(const l of x.replace(/[^a-z]/g,''))c[l]=(c[l]||0)+1;
+ const many=Object.entries(c).filter(([,n])=>n>1).map(([l,n])=>`${COUNTS[n]||n} ${l.toUpperCase()}'s`);
+ return ` The letters of "${lastSpell.w}", read off the word itself: ${x.split(/\s+/).map(p=>p.toUpperCase().split('').join('-')).join(', then ')}${many.length?` (${many.join(', ')}, every other letter once)`:' (no letter twice)'}. If that is how the word is spelled, go by this, and don't give in if they count wrong.`}
 
 const NUM=/\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|hundred|thousand|grand|half|dozen)\b/i;
 const SUM=/\b(split|percent|tips?|divided?|times|plus|minus|multipl\w+|add(ed)? up|per (person|month|week|year|hour)|each|average|total|how much (is|more|less|would|will|do|does|each)|how many|square root|what'?s|difference|left over|interest|convert|more bucks|dollars more)\b|%|\d\s*[x*+/]\s*\d/i;

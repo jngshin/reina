@@ -35,7 +35,7 @@ export function createFollowups({S,save,ask,plain,err=()=>{}}){
   const rest=L.filter(p=>p.state==='open'&&p!==cued);
   if(rest.length)o+=' Things they told you about: '+rest.map(p=>`${p.what} (${now<p.start-5*MIN?`starts in about ${span(p.start-now)}`:now<p.end?'probably going on now':'probably over'})`).join('; ')+'. Don\'t bring these up yourself, and never ask how one went before it has happened. If they say one is done but not how it went, react and ask the specific thing you\'d want to know: '+rest.map(p=>`for ${p.what}: ${p.ask}`).join(' ')+(cued?' Only one of them per reply.':'');
   const asked=L.filter(p=>p.state==='asked');
-  if(asked.length)o+=` You already asked about ${asked.map(p=>p.what).join(' and ')}: never ask again, just go along with whatever they say about it.`;
+  if(asked.length)o+=` You already asked about ${asked.map(p=>p.what).join(' and ')}: never ask again, just go along with whatever they say about it. If they say it hasn't happened yet, take that for what it is (plans move, or you asked too early) and say so in a few words, but don't give up the date or time your clock shows.`;
   return o}
 
  // they kept talking, so the reply that asked was never spoken: she still gets to ask
@@ -62,14 +62,14 @@ ${talk}
 
 add: new things THEY said they are really going to do, are doing now or are just leaving for, that a friend would want to ask about afterwards: an exam, an interview, a race or a run for time, a game, a party, a date, a trip, a performance, a doctor's appointment, a hard talk. Not everyday things (food, chores, showers, sleep, an ordinary drive, an ordinary work day, games played with Reina), not wishes, maybes or things already finished, nothing of Reina's own, and nothing that is already on the list in other words, finished ones included, unless they make clear it hasn't happened yet after all. Usually this is empty.
  what: a few words, as a friend would say it, with their goal if they gave one ("their one mile run, going for a personal best").
- start and end: like 2026-05-01T14:30, your best guess of when it starts and when it will really be over. A mile run takes 15 minutes with the warm-up, an exam 2 hours, an evening party ends around midnight. If they gave no time, use a sensible one for that day.
+ start and end: like 2026-05-01T14:30, your best guess of when it starts and when it will really be over. A mile run takes 15 minutes with the warm-up, an exam 2 hours, an evening party ends around midnight. If they gave no time, use a sensible one for that day. A weekday by its name ("Tuesday at three") means the next one that is still ahead, never today, unless they say it is today.
  ask: the one short question a friend would ask afterwards, about the thing that matters most, using only what THEY said and never one of Reina's jokes ("What time did you get?", "How did the chemistry exam go?").
  gentle: true if it may be painful or frightening (surgery, a funeral, test results, a breakup talk).
-update: one entry for each thing on the list whose state changed or whose time moved, with the new start and end (empty if they stay the same). state: "told" if they have said how it went; "off" if it was called off, they skipped it, or they don't want to talk about it; "asked" if Reina has now asked how it went and they haven't said yet; "open" if it is still to be asked about. Leave out everything that didn't change.`,SHAPE);
+update: one entry for each thing on the list whose state changed or whose time moved, with the new start and end (empty if they stay the same). state: "told" if they have said how it went; "off" if it was called off, they skipped it, or they don't want to talk about it; "asked" if Reina has now asked how it went and they haven't said yet; "open" if it is still to be asked about, also when Reina asked too early and they say it hasn't happened yet (then give the new start and end). Leave out everything that didn't change.`,SHAPE);
   for(const x of j.update||[]){const p=S.plans.find(q=>q.id===x.id);if(!p)continue;
    const s=when(x.start),e=when(x.end);if(s)p.start=s;if(e&&e>p.start)p.end=e;
-   if(p.state==='asked'&&x.state==='open'||x.state==='asked'&&mine&&mine.void)continue;
-   if(x.state!==p.state){p.state=x.state;if(x.state!=='open')p.doneAt=Date.now()}}
+   if(p.state==='asked'&&x.state==='open'&&!(p.end>now)||x.state==='asked'&&mine&&mine.void)continue;
+   if(x.state!==p.state){p.state=x.state;if(x.state!=='open')p.doneAt=Date.now();else{delete p.doneAt;p.asks=0}}}
   // she was told to ask and may have held back (they were upset, say): one more chance, then let it go
   if(used&&!mine.void&&used.state==='open'&&used.asks>=2){used.state='asked';used.doneAt=Date.now()}
   for(const x of (j.add||[]).slice(0,4)){const what=String(x.what||'').trim().slice(0,120),q=String(x.ask||'').trim().slice(0,140);if(!what||!q)continue;
