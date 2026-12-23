@@ -15,6 +15,12 @@ Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`
 
 Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a sliding shine. It attaches to whichever model loads, so nothing about it is stored in the model file.
 
+## Backgrounds
+
+`rooms.js` puts a background behind her and sets the light she stands in. Each one is two WebP pictures in `rooms/`: `far` (the view) and `near` (the room, see-through where the view shows), which slide slightly against each other when she is spun. There is a wide pair and a `-tall` pair for upright windows, plus a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default.
+
+The pictures are rendered with Blender by `tools/rooms/rooms.py` and packed by `tools/rooms/pack.py` (`pip install bpy pillow`). When a picture changes, raise `V` in `rooms.js`.
+
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
