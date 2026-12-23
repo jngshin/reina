@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Reina practice</title>
+<style>
+body{margin:0;background:#24121c;color:#f3e9ee;font:16px/1.5 system-ui,sans-serif;padding:24px 18px 60px}
+main{max-width:560px;margin:auto}h1{font-size:24px;margin:0 0 4px}p{margin:8px 0;color:#d5c3cc}
+label{display:block;margin:14px 0 4px}input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #6b4a5c;background:#1a0c14;color:#fff;font-size:16px}
+button{margin-top:18px;width:100%;padding:16px;border:0;border-radius:12px;background:#e0b15e;color:#24121c;font-size:18px;font-weight:600}button:disabled{opacity:.5}
+#big{font-size:19px;color:#fff;margin-top:20px}#log{white-space:pre-wrap;font-size:13px;color:#b9a3ae;margin-top:14px}.fr{position:absolute;left:-9999px;top:0;width:400px;height:700px;border:0}
+[hidden]{display:none}
+</style>
+</head>
+<body><main>
+<h1>Reina practice</h1>
+<p>Runs practice conversations with Reina. Your own chats, her memory of you and her app are not touched. Keys stay in this browser: the Claude key is only sent to Claude, the log key only to GitHub.</p>
+<div id="keys">
+<div id="ck" hidden><label for="k1">Claude key (starts with sk-ant-)</label><input id="k1" type="password" autocomplete="off"></div>
+<div id="lk" hidden><label for="k2">Log key (the GitHub one from her Settings)</label><input id="k2" type="password" autocomplete="off"></div>
+</div>
+<button id="go">Start practice</button>
+<div id="big" role="status">Not started.</div>
+<p id="money"></p>
+<div id="log"></div>
+</main>
+<script type="module">
+/* Practice runner.
+   Each conversation runs the real app (index.html at the commit named in the plan) in its own hidden frame, with separate
+   storage and an adjustable clock, so prompts, memory, games and trimming are exactly the app's. Only the microphone and
+   voice are left out. Plans come from, and results go to, the BRANCH of the private log repo. */
+const CAP=10; // dollars, all practice on this browser together
+const REPO='jngshin/reina',LOGS='jngshin/reina-logs',BRANCH='claude/project-thread-yfhakn',LANES=4;
+const PRICE={'claude-haiku-5-5':[0.10,0.50]},SEARCH=0.01;
+const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ls=k=>localStorage.getItem(k)||'';
+let spent=+ls('reina.practice.spent')||0,running=false,stopWhy='';
+const say=t=>{$('big').textContent=t};
+const line=t=>{const l=$('log');l.textContent=(new Date().toLocaleTimeString()+'  '+t+'\n'+l.textContent).slice(0,4000)};
+const money=()=>{$('money').textContent='Spent about $'+spent.toFixed(2)+' of the $'+CAP+' limit.'};
+function charge(model,u){if(!u)return;const [i,o]=PRICE[model]||[4,20]; // unknown models are counted at the highest price
+ spent+=((u.input_tokens||0)*i+(u.cache_creation_input_tokens||0)*i*1.25+(u.cache_read_input_tokens||0)*i*0.1+(u.output_tokens||0)*o)/1e6+(u.server_tool_use?.web_search_requests||0)*SEARCH;
+ localStorage.setItem('reina.practice.spent',String(spent));money();if(spent>=CAP)stopWhy='Reached the $'+CAP+' limit. All done, nothing more will be spent.'}
+
+/* ---------- private log repo ---------- */
+const gh=(p,o={})=>fetch('https://api.github.com/repos/'+LOGS+'/contents/'+p,{cache:'no-store',...o,headers:{Authorization:'Bearer '+ls('reina.logkey'),Accept:'application/vnd.github+json'}});
+const enc=t=>{const b=new TextEncoder().encode(t);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function getPlan(){const r=await gh('practice/plan.json?ref='+encodeURIComponent(BRANCH)+'&t='+Date.now());if(r.status===404)return null;if(!r.ok)throw new Error('log repo answered '+r.status);return JSON.parse(dec((await r.json()).content))}
+async function putFile(path,text){for(let i=0;i<4;i++){
+  const g=await gh(path+'?ref='+encodeURIComponent(BRANCH)+'&t='+Date.now());const sha=g.ok?(await g.json()).sha:undefined;
+  const r=await gh(path,{method:'PUT',body:JSON.stringify({message:'practice: '+path,content:enc(text),branch:BRANCH,...(sha?{sha}:{})})});
+  if(r.ok)return;if(i===3)throw new Error('saving failed ('+r.status+')');await sleep(1500*(i+1))}}
+
+/* ---------- the app at one commit, prepared for a frame ---------- */
+const builds={};
+function build(sha){return builds[sha]=builds[sha]||(async()=>{
+ if(!/^[0-9a-f]{40}$/.test(sha))throw new Error('bad version');
+ const raw=async f=>{const r=await fetch('https://raw.githubusercontent.com/'+REPO+'/'+sha+'/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
+ let html=await raw('index.html');const mods=[...new Set([...html.matchAll(/^import .* from '\.\/([a-z-]+\.js)\?v=\d+';?$/gm)].map(m=>m[1]))];
+ for(const f of mods){const url=f==='anthropic-sdk.js'?new URL('./'+f,location.href).href:URL.createObjectURL(new Blob([await raw(f)],{type:'text/javascript'}));
+  html=html.replace(new RegExp("from '\\./"+f.replace('.','\\.')+"\\?v=\\d+'"),()=>"from '"+url+"'")}
+ const end='if(!client)openSetup();else loadEars();',bill='function bill(model,u){';
+ if(html.split(end).length!==2||html.split(bill).length!==2)throw new Error('app layout changed');
+ html=html.replace(bill,()=>bill+'window.__bill(model,u);').replace(end,()=>`window.__app={get S(){return S},send,parse,save,get cue(){return gameCue},get err(){return lastErr},get hint(){return turnHint}};window.__ready();`);
+ const shim=`<script>(${String(function(){
+  const P=parent.__practice[window.name];let off=0;const D=Date;
+  class F extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+off)}static now(){return D.now()+off}}
+  window.Date=F;window.__skip=ms=>{off+=ms};window.__clock=t=>{off=t-D.now()};__clock(P.start);
+  const m=new Map(P.store);const st={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)},clear:()=>m.clear()};
+  Object.defineProperty(window,'localStorage',{value:st,configurable:true});
+  window.__bill=P.bill;window.__ready=P.ready;window.__busy=0;
+  const f=window.fetch.bind(window);
+  window.fetch=async(u,o)=>{const url=String(u&&u.url||u);if(!url.startsWith('https://api.anthropic.com/'))throw new TypeError('blocked in practice');P.check();window.__busy++;try{return await f(u,o)}finally{window.__busy--}};
+  const T=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...a)=>[20000,25000,45000].includes(ms)?0:T(fn,ms,...a); // no background news, quirk or case writing
+  const I=window.setInterval.bind(window);window.setInterval=(fn,ms,...a)=>ms>=60000?0:I(fn,ms,...a);
+ })})()<\/script>`;
+ return html.replace('<head>',()=>'<head>'+shim);
+})()}
+window.__practice={};let seq=0;
+async function openApp(sha,c){
+ const html=await build(sha),id='p'+(++seq),fr=document.createElement('iframe');fr.className='fr';fr.name=id;
+ const seed={msgs:[],notes:'',level:1,chats:1,last:0,userCount:0,voice:true,micWhileTalking:true,emo:7,talkMs:0,...(c.seed||{})};
+ const start=Date.parse(c.start||'')||Date.now();if(seed.agoH){seed.last=start-seed.agoH*3600e3;delete seed.agoH}
+ let ok;const ready=new Promise(r=>ok=r);
+ window.__practice[id]={start,store:[['reina.v1',JSON.stringify(seed)],['reina.apikey',ls('reina.apikey')],['reina.fixNotes1','1'],['reina.newsReset2','1']],bill:charge,ready:ok,check:()=>{if(stopWhy)throw new TypeError('practice stopped')}};
+ fr.srcdoc=html;document.body.append(fr);
+ const r=await Promise.race([ready.then(()=>1),sleep(30000).then(()=>0)]);if(!r){fr.remove();throw new Error('app did not start')}
+ return{w:fr.contentWindow,close(){fr.remove();delete window.__practice[id]}}}
+
+/* ---------- the person talking to her ---------- */
+async function person(c,turns){
+ const talk=turns.map(t=>(t.u?'You: '+t.u+'\n':'')+(t.r?'Roommate: '+t.r:'')).join('\n');
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:900,output_config:{effort:'low'},system:`You are playing a real person on a voice call with their roommate Reina, to test how natural she sounds. ${c.who||''}\nWrite only the next thing you say out loud, as speech recognition would write it. Real people on calls are brief: usually 2 to 15 words, often fragments, sometimes "um" or a restart. React to what she actually said. If it is confusing, wrong or annoying, react the way this person really would. Never compliment her to be polite, never help her along, never sound like an assistant, no stage directions, no quotation marks.`,
+   messages:[{role:'user',content:(talk?'The call so far:\n'+talk+'\n\n':'The call just connected.\n\n')+'Say your next line.'}]})});
+ if(!r.ok)throw Object.assign(new Error('person '+r.status),{status:r.status});
+ const j=await r.json();charge('claude-haiku-5-5',j.usage);return(j.content.find(b=>b.type==='text')?.text||'').trim().replace(/^You:\s*/,'').replace(/^"|"$/g,'')}
+
+async function runOne(plan,c){
+ const out={id:c.id,held:!!c.held,turns:[]},app=await openApp(plan.sha,c),w=app.w;
+ try{
+  const steps=c.steps.flatMap(s=>s&&s.ai?Array.from({length:s.ai},()=>({say:1})):[s]);
+  for(const s of steps){
+   if(stopWhy){out.cut=stopWhy;break}
+   if(s.gapH){w.__skip(s.gapH*3600e3);out.turns.push({gapH:s.gapH});continue}
+   if(s.waitCase){const l0=w.__app.S.msgs.length;for(let k=0;k<260&&!stopWhy;k++){const g=w.__app.S.mystery;if(!g||(g.stage!=='writing'&&w.__app.S.msgs.length>l0))break;await sleep(500)}
+    const m=w.__app.S.msgs.at(-1);out.turns.push({r:m?.role==='assistant'?w.__app.parse(m.content).text:'',announced:true,stage:w.__app.S.mystery?.stage||null});continue}
+   if(s.cutIn){const l=w.__app.S.msgs.at(-1);if(l&&l.role==='assistant'){const tg=(l.content.match(/^(\s*\[[^\]]*\])*\s*/)||[''])[0],ws=l.content.slice(tg.length).split(' ');l.content=tg+ws.slice(0,Math.max(2,Math.ceil(ws.length*0.4))).join(' ')+' —';w.__app.save();const t=out.turns.at(-1);if(t)t.cutAt=l.content.slice(tg.length)}continue}
+   const u=typeof s==='string'?s:await person(c,out.turns.filter(t=>t.u||t.r));
+   if(!u)continue;
+   w.__skip(4000+u.split(/\s+/).length*400);
+   const n=w.__app.S.msgs.length,t0=performance.now();
+   for(let k=0;k<3;k++){await(k?w.__app.send('',true,true):w.__app.send(u,true));if(w.__app.S.msgs.at(-1)?.role==='assistant'||stopWhy)break;await sleep(4000*(k+1))}
+   for(let k=0;k<60&&w.__busy;k++)await sleep(250);
+   const m=w.__app.S.msgs.at(-1),ok=m&&m.role==='assistant';
+   const t={u,r:ok?w.__app.parse(m.content).text:'',ms:Math.round(performance.now()-t0)};
+   if(ok)t.tags=(m.content.match(/^(\s*\[[^\]]*\])+/)||[''])[0].trim();else t.error=w.__app.err;
+   if(w.__app.cue)t.cue=w.__app.cue.trim().slice(0,700);
+   out.turns.push(t);w.__skip((t.r.split(/\s+/).length)*330);
+   if(!ok)break}
+  const S=w.__app.S;out.after={notes:S.notes,level:S.level,profile:S.profile||null,pad:S.pad||null,game:S.game?S.game.kind:null};
+ }finally{app.close()}
+ return out}
+
+/* ---------- main loop ---------- */
+async function runPlan(plan){
+ const q=[...plan.convs],res=[],base='practice/results/'+String(plan.round).replace(/[^\w.-]/g,'');let left=q.length,fails=0;const s0=spent;
+ const pack=done=>JSON.stringify({round:plan.round,sha:plan.sha,done,why:stopWhy||undefined,usd:+(spent-s0).toFixed(4),totalUsd:+spent.toFixed(4),convs:res});
+ await Promise.all(Array.from({length:LANES},async()=>{while(q.length&&!stopWhy){const c=q.shift();
+  try{const o=await runOne(plan,c);res.push(o);if(o.turns.some(t=>t.error))fails++;else fails=0}catch(e){res.push({id:c.id,turns:[],error:String(e.message||e)});fails++}
+  if(fails>=6)stopWhy='Stopped: Claude kept refusing requests. Check the key and credit, then press Start again.';
+  left--;say('Version '+plan.round+': '+left+' conversations to go.')}}));
+ await putFile(base+'.json',pack(true));line('Version '+plan.round+' finished, $'+(spent-s0).toFixed(3))}
+let lock=null;async function awake(){try{if(!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(running)awake()});
+async function start(){
+ const k1=$('k1').value.trim(),k2=$('k2').value.trim();
+ if(!ls('reina.apikey')){if(!/^sk-ant-/.test(k1)){say('The Claude key should start with sk-ant-.');return}localStorage.setItem('reina.apikey',k1)}
+ if(!ls('reina.logkey')){if(!k2){say('The log key is needed too.');return}localStorage.setItem('reina.logkey',k2)}
+ $('k1').value=$('k2').value='';stopWhy=spent>=CAP?'Reached the $'+CAP+' limit.':'';$('go').disabled=true;say('Checking…');
+ try{const r=await fetch('https://api.anthropic.com/v1/models/claude-haiku-5-5',{headers:{'x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});
+  if(r.status===401){localStorage.removeItem('reina.apikey');throw new Error('Claude rejected that key. Paste it again.')}if(!r.ok)throw new Error('Claude answered '+r.status+'. Try again in a minute.');
+  const g=await gh('README.md');if(!g.ok){if(g.status===401||g.status===403||g.status===404)localStorage.removeItem('reina.logkey');throw new Error('GitHub answered '+g.status+' for the log key. Paste it again.')}
+  await putFile('practice/hello.json',JSON.stringify({at:new Date().toISOString(),spent}))
+ }catch(e){say(e.message);keysUI();$('go').disabled=false;return}
+ keysUI();$('go').textContent='Running';running=true;awake();
+ let last=ls('reina.practice.last');say('Connected. Leave this page open and the device plugged in.');line('Connected');
+ while(!stopWhy){
+  try{const p=await getPlan();
+   if(p&&p.stop){stopWhy='All done for tonight.';break}
+   if(p&&String(p.round)!==last){line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
+  }catch(e){line('Will retry: '+(e.message||e))}
+  await sleep(20000)}
+ running=false;lock?.release?.();say(stopWhy);$('go').textContent='Start practice';$('go').disabled=spent>=CAP}
+function keysUI(){$('ck').hidden=!!ls('reina.apikey');$('lk').hidden=!!ls('reina.logkey')}
+keysUI();money();$('go').addEventListener('click',start);
+</script>
+</body>
+</html>
