@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223171428';
-import { makeHabits, makeArms } from './habits.js?v=20261223171428';
-import { makeHair } from './hair.js?v=20261223171428';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261223171428';
+import { SHAPES } from './lipsync.js?v=20261223191055';
+import { makeHabits, makeArms } from './habits.js?v=20261223191055';
+import { makeHair } from './hair.js?v=20261223191055';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261223191055';
+import { PLAIN_LIGHT } from './rooms.js?v=20261223191055';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -21,7 +22,7 @@ const MOOD = {
 const MOOD_FACE = { happy: 'Joy', angry: 'Angry', sad: 'Sorrow', relaxed: 'Fun', surprised: 'Surprised' };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
-export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin }) {
+export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin, onFrame }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -34,11 +35,16 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
   // warm key from the side, soft sky/ground fill, cool back rim (shading values live in the model file)
-  const light = new THREE.DirectionalLight(0xfff3e6, 1.9);
-  light.position.set(1.5, 1.3, 1.0);
-  const rimLight = new THREE.DirectionalLight(0xdde8ff, 1.1);
-  rimLight.position.set(-0.9, 1.5, -1.4);
-  scene.add(light, rimLight, new THREE.HemisphereLight(0xfff6ee, 0x9a9cb8, 0.3));
+  // each background brings its own light (rooms.js); a change eases in over about half a second
+  const lamps = { key: new THREE.DirectionalLight(), rim: new THREE.DirectionalLight(), fill: new THREE.DirectionalLight() }, sky = new THREE.HemisphereLight();
+  scene.add(...Object.values(lamps), sky);
+  let lit = PLAIN_LIGHT, litFor = 0;
+  const hue = new THREE.Color(), spot = new THREE.Vector3();
+  function shine(l, k) {
+    for (const n in lamps) { const [c, power, at] = l[n], o = lamps[n]; o.color.lerp(hue.set(c), k); o.intensity += (power - o.intensity) * k; o.position.lerp(spot.set(...at), k); }
+    const [up, down, power] = l.hemi; sky.color.lerp(hue.set(up), k); sky.groundColor.lerp(hue.set(down), k); sky.intensity += (power - sky.intensity) * k;
+  }
+  shine(lit, 1);
 
   let intensity = 1;
   let vrm = null, hair = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
@@ -416,10 +422,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const dt = Math.min(clock.getDelta(), 0.1);
     step(dt);
     renderer.render(scene, camera);
+    onFrame?.(yaw, zoom, t);
     quality(performance.now() - t0, since, wants60);
   }
   function step(dt) {
     t += dt;
+    if (litFor > 0) { litFor -= dt; shine(lit, litFor > 0 ? 1 - Math.exp(-dt / 0.18) : 1); }
     try { voice = window.reinaVoice?.() || null; scene_ = window.reinaScene?.() || scene_; } catch (_) { voice = null; }
     if (!dragging) {
       if (Math.abs(yawVel) > 0.0005) { const f = dt * 60; yaw += yawVel * f; gestTurn += Math.abs(yawVel) * f; yawVel *= 0.93 ** f; lastMove = performance.now(); }
@@ -452,6 +460,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function snapshot() {
     if (!vrm) return null;
     const shots = {};
+    shine(PLAIN_LIGHT, 1); // plain light, so a warm or blue room doesn't change how her clothes are described
     const cam = new THREE.PerspectiveCamera(24, 0.75, 0.1, 20);
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const views = { bust: [0.7, frameY - 0.1], full: [frameY + 0.35, (frameY + 0.3) / 2] };
@@ -462,11 +471,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       renderer.render(scene, cam);
       shots[k] = canvas.toDataURL('image/jpeg', 0.82);
     }
-    mood = prevMood; vrm.scene.rotation.y = prevYaw; specs.show(hadSpecs); fit();
+    mood = prevMood; vrm.scene.rotation.y = prevYaw; specs.show(hadSpecs); shine(lit, 1); fit();
     const mats = new Set();
     vrm.scene.traverse((o) => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => x.name && mats.add(x.name)); });
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, snapshot, height, stats, glasses: () => !!specs?.on };
+  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
 }
