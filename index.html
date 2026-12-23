@@ -288,11 +288,11 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261223194522';
-import {lips,timedReader} from './lipsync.js?v=20261223194522';
-import {createMystery} from './mystery.js?v=20261223194522';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261223194522';
-const APP_VERSION='20261223194522';
+import Anthropic from './anthropic-sdk.js?v=20261223201730';
+import {lips,timedReader} from './lipsync.js?v=20261223201730';
+import {createMystery} from './mystery.js?v=20261223201730';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261223201730';
+const APP_VERSION='20261223201730';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -467,7 +467,7 @@ const LEN_WORDS={short:15,medium:35,long:70};
 const QUIRKS=['a dream you had last night (for example "I dreamt of Paris again last night.")','a line from a classic film that has been stuck in your head, said like your own thought','a historical fact you cannot stop thinking about','a song stuck in your head (a Beatles, 90s rock or K-pop one)','the odd mood you woke up in, and why','a small, strange confession','a tiny observation about the world that bugged you today','a poker hand you keep replaying in your head','a painting you keep thinking about','a question about whether you are real that crossed your mind'];
 let quirkCue='',quirkBusy=false,newsCue=null,turnSnap=null,greetCue='',greetDays=0;
 // a dropped draft must not use up one-time cues (birthday, holiday, quirk, news): put them back
-function restoreTurnState(){const t=turnSnap;if(!t)return;quirkCue=t.quirkCue;greetCue=t.greetCue;S.met=t.met;newsCue=t.newsCue;S.bdayWished=t.bdayWished;S.holWished=t.holWished;S.pbWished=JSON.parse(t.pbWished);turnSnap=null;save()}
+function restoreTurnState(){const t=turnSnap;if(!t)return;quirkCue=t.quirkCue;greetCue=t.greetCue;S.met=t.met;newsCue=t.newsCue;S.bdayWished=t.bdayWished;S.holWished=t.holWished;S.pbWished=JSON.parse(t.pbWished);S.bdWished=JSON.parse(t.bdWished||'{}');turnSnap=null;save()}
 const qWords=t=>new Set(t.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(w=>w.length>3));
 function quirkIsNew(line){
  const n=line.toLowerCase().replace(/[^a-z0-9]+/g,'');const w=qWords(line);
@@ -775,7 +775,7 @@ function habitNote(){
  return (first.length?` Your last replies started with "${first.join('", "')}": start this one with a different word.`:'')+(()=>{const n=[['to drink water',/\bwater\b/i],['to eat',/\b(eat (something|a|some)|get some food|grab (some )?food)\b/i],['to go to sleep',/\b(go to (bed|sleep)|get some sleep|try to rest|lie down)\b/i]].filter(([,x])=>S.msgs.filter(m=>m.role==='assistant').slice(-10).some(m=>x.test(m.content))).map(x=>x[0]);return n.length?` You have already told them ${n.join(' and ')}: once was enough, unless they bring it up.`:''})()+(()=>{const v=rs.slice(-3).map(x=>(x.match(/(?:, )([A-Z][a-z]+)(?=[.,!?])|^([A-Z][a-z]+)(?=,)/)||[]).slice(1).find(Boolean)).filter(Boolean),n=v.find((x,i)=>v.indexOf(x)!==i);return n?` You have been saying "${n}" a lot: leave it out this time.`:''})()+(asked?' You have asked them something twice in a row now: no questions at all in this reply, just say your piece (unless someone may be hurt or in danger).':'');
 }
 function turnNote(voice){
- turnSnap={quirkCue,newsCue,greetCue,met:S.met,bdayWished:S.bdayWished,holWished:S.holWished,pbWished:JSON.stringify(S.pbWished||{})};
+ turnSnap={quirkCue,newsCue,greetCue,met:S.met,bdayWished:S.bdayWished,holWished:S.holWished,pbWished:JSON.stringify(S.pbWished||{}),bdWished:JSON.stringify(S.bdWished||{})};
  let quirk='';
  if(newsCue){const n=newsCue;quirk=` ${n.p&&n.i<9?'News you saw today that ties into what they care about':'Big news today (you saw it)'}: ${n.h}. ${n.w} ${n.p&&n.i<9?'Mention it briefly':'This is historic-level, so mention it briefly'} in your own words with your honest take, once.${n.s?' It is serious: be sober and caring, no jokes, no sass, no conspiracy angle.':''} If they opened with something urgent of their own, deal with that first.`;newsCue=null}
  if(quirkCue){quirk=` Be spontaneously quirky this once: open with this line (you can adjust a word or two to fit): "${quirkCue}" Then respond to them normally. If they opened with a real request or something serious, skip the line and just answer.`;quirkCue=''}
@@ -812,12 +812,15 @@ function turnNote(voice){
  let life='';
  if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favorites to show them off.`}
  let pb='';
- if(S.pbday&&/^\d{2}-\d{2}$/.test(S.pbday)){
-  const y=now.getFullYear(),[pm,pd]=S.pbday.split('-').map(Number);let bd=new Date(y,pm-1,pd);const t0=new Date(y,now.getMonth(),now.getDate());if(bd<t0)bd=new Date(y+1,pm-1,pd);
-  const days=Math.round((bd-t0)/864e5),who=S.pbdayWho||'their partner',W=S.pbWished||{};
-  if(days===0&&W.day!==y){pb=` Today is ${who}'s birthday: remind the user warmly, early in your reply.`;W.day=y}
-  else if(days>=1&&days<=3&&W.soon!==bd.getFullYear()){pb=` ${who}'s birthday is in ${days} day${days>1?'s':''} (${bd.toLocaleDateString([], {month:'long',day:'numeric'})}): give the user a friendly heads-up, early in your reply.`;W.soon=bd.getFullYear()}
-  S.pbWished=W;
+ {const W=S.bdWished||{},y0=now.getFullYear(),t0=new Date(y0,now.getMonth(),now.getDate());
+  for(const b of bdayList()){
+   const [bm,bdd]=b.md.split('-').map(Number);let bd=new Date(y0,bm-1,bdd);if(bd<t0)bd=new Date(y0+1,bm-1,bdd);
+   const days=Math.round((bd-t0)/864e5),key=b.who.toLowerCase()+'|'+bd.getFullYear(),pet=/\b(dog|cat|pet|puppy|kitten|bird|hamster|rabbit|bunny|fish|horse|turtle|lizard|parrot)\b/i.test(b.rel);
+   const name=b.who+(b.rel?` (their ${b.rel})`:'');
+   if(days===0&&W[key]!=='day'){pb+=pet?` Today is ${name}'s birthday: mention it to the user with a little warmth, early in your reply.`:` Today is ${name}'s birthday: remind the user warmly, early in your reply.`;W[key]='day'}
+   else if(!pet&&days>=1&&days<=3&&!W[key]){pb+=` ${name}'s birthday is in ${days} day${days>1?'s':''} (${bd.toLocaleDateString([], {month:'long',day:'numeric'})}): give the user a friendly heads-up, early in your reply.`;W[key]='soon'}
+  }
+  S.bdWished=W;
  }
  const today=now.getFullYear()+'-'+md,hol=holidayToday(now),ctry=userCountry();
  let holNote='';
@@ -828,11 +831,11 @@ function turnNote(voice){
  }
  return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+habitNote()+padTxt}${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
-const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
-function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
+const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['kids','Kids','sons and daughters: names and ages'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
+function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>'Birthday, '+b.who+(b.rel?' ('+b.rel+')':'')+': '+b.md)).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
- const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).join('; ');
+ const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>b.who+(b.rel?' ('+b.rel+')':'')+"'s birthday: "+b.md+' (MM-DD)')).join('; ');
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
  const prof=`\nYour profile: age 22, and you stay 22 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
@@ -1446,7 +1449,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
   if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
-  if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|dog|cat|puppy|kitten|roommate|coworker|team|coach|league)|i play|play(ing)? (soccer|football|basketball|baseball|tennis|golf|hockey|volleyball|pickleball)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
+  if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|kids?|children|baby|husband's|wife's|dog|cat|puppy|kitten|pet|bird|hamster|bunny|roommate|coworker|team|coach|league)|i play|play(ing)? (soccer|football|basketball|baseball|tennis|golf|hockey|volleyball|pickleball)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
  }catch(e){
   if(my!==turn)return;
   stream=null;face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
@@ -1459,17 +1462,26 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
  }
 }
 
+// everyone's birthdays the user has told her: partner, kids, family, friends, pets. Old single partner birthday folds in.
+function bdayList(){
+ const L=Array.isArray(S.bdays)?S.bdays.filter(b=>b&&b.who&&/^\d{2}-\d{2}$/.test(b.md)):[];
+ if(S.pbday&&/^\d{2}-\d{2}$/.test(S.pbday)&&!L.some(b=>b.md===S.pbday))L.push({who:S.pbdayWho||'their partner',rel:'partner',md:S.pbday});
+ return L;
+}
+// a profile slot must never lose a name it already held, even if the update forgot it
+const NAMEWORD=/\b[A-Z][a-z'’-]+\b/g,NOTNAME=new Set(['The','A','An','And','Or','Mom','Dad','Mother','Father','Dog','Cat','Older','Younger','Big','Little','Lives','Works','Has','Is','In','At','From','Ex','He','She','They','His','Her','Their','College','High','School','University','Grandma','Grandpa','Aunt','Uncle','Cousin','Brother','Sister','Son','Daughter','Wife','Husband','Girlfriend','Boyfriend','Partner','Best','Friend']);
+function keepNames(oldV,newV){if(!oldV)return newV;const lost=[...new Set((oldV.match(NAMEWORD)||[]).filter(n=>!NOTNAME.has(n)&&!newV.includes(n)))];return lost.length?newV+' (earlier also: '+lost.join(', ')+')':newV}
 async function remember(){
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
-  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},partnerBirthday:{type:'string'},partnerName:{type:'string'},profile:{type:'object',properties:Object.fromEntries(PSLOTS.map(([k])=>[k,{type:'string'}])),required:PSLOTS.map(([k])=>k),additionalProperties:false}},required:['notes','level','birthday','partnerBirthday','partnerName','profile'],additionalProperties:false}}},
+  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},birthdays:{type:'array',items:{type:'object',properties:{who:{type:'string'},relation:{type:'string'},date:{type:'string'}},required:['who','relation','date'],additionalProperties:false}},profile:{type:'object',properties:Object.fromEntries(PSLOTS.map(([k])=>[k,{type:'string'}])),required:PSLOTS.map(([k])=>k),additionalProperties:false}},required:['notes','level','birthday','birthdays','profile'],additionalProperties:false}}},
    messages:[{role:'user',content:`You maintain private memory notes for Reina, a companion character, about the user she talks to.
 Current notes: ${S.notes||'(none)'}
 Current closeness level (1 to 5): ${S.level}
 User's birthday so far: ${S.birthday||'unknown'}. If the conversation reveals the user's own birthday, return it as MM-DD (for example 03-14); otherwise return the current value, or an empty string if unknown.
-Their partner's (girlfriend/boyfriend/spouse) birthday so far: ${S.pbday||'unknown'}, partner: ${S.pbdayWho||'unknown'}. If the conversation reveals the partner's birthday, return it as MM-DD in partnerBirthday and the partner's name (or "your girlfriend" etc.) in partnerName; otherwise return the current values, or empty strings.
+Birthdays of the people and pets in their life so far: ${JSON.stringify(bdayList().map(b=>({who:b.who,relation:b.rel,date:b.md})))}. Return the full updated list in birthdays: every entry already there, plus any birthday the conversation reveals for anyone in their life (partner, spouse, kids, parents, siblings, friends, coworkers, pets). who = their name (or "your mom" if no name was given), relation = who they are to the user (wife, son, best friend, dog...), date = MM-DD. Never drop an entry unless the user corrected it.
 Permanent profile of the user so far: ${JSON.stringify(S.profile||{})}
-Return the updated profile, one fixed slot each: ${PSLOTS.map(([k,l,d])=>k+' ('+d+')').join('; ')}. Keep everything already there unless the conversation shows it changed (new job, graduated, breakup, new pet): then update it. Only facts the user actually stated. Empty string if unknown.
+Return the updated profile, one fixed slot each: ${PSLOTS.map(([k,l,d])=>k+' ('+d+')').join('; ')}. Keep everything already there, every name included, unless the conversation shows it changed (new job, graduated, breakup, new pet): then update it, and keep old names with a note ("ex: Sam") rather than deleting them. Only facts the user actually stated. Empty string if unknown.
 Recent conversation:
 ${recent}
 ${mystery.memoryNote()}
@@ -1479,9 +1491,8 @@ Rules for closeness: move up at most one level, only if the recent conversation 
   const txt=r.content.find(b=>b.type==='text')?.text;const out=JSON.parse(txt);
   if(typeof out.notes==='string')S.notes=out.notes.slice(0,900);
   if(typeof out.birthday==='string'&&/^\d{2}-\d{2}$/.test(out.birthday))S.birthday=out.birthday;
-  if(typeof out.partnerBirthday==='string'&&/^\d{2}-\d{2}$/.test(out.partnerBirthday))S.pbday=out.partnerBirthday;
-  if(typeof out.partnerName==='string'&&out.partnerName.trim())S.pbdayWho=out.partnerName.trim().slice(0,40);
-  if(out.profile&&typeof out.profile==='object'){const P=S.profile||{};for(const [k] of PSLOTS){const v=out.profile[k];if(typeof v==='string'&&v.trim())P[k]=v.trim().slice(0,300)}S.profile=P;const f=document.getElementById('aboutInfo');if(f)f.textContent=aboutTxt()}
+  if(Array.isArray(out.birthdays)){const L=bdayList(),M=new Map(L.map(b=>[b.who.toLowerCase(),b]));for(const b of out.birthdays){const who=String(b?.who||'').trim().slice(0,40),md=String(b?.date||'').trim();if(who&&/^\d{2}-\d{2}$/.test(md))M.set(who.toLowerCase(),{who,rel:String(b.relation||'').trim().slice(0,30),md})}S.bdays=[...M.values()].slice(0,40);if(S.pbday&&S.bdays.some(b=>b.md===S.pbday)){S.pbday='';S.pbdayWho=''}}
+  if(out.profile&&typeof out.profile==='object'){const P=S.profile||{};for(const [k] of PSLOTS){const v=out.profile[k];if(typeof v==='string'&&v.trim())P[k]=keepNames(P[k],v.trim()).slice(0,400)}S.profile=P;const f=document.getElementById('aboutInfo');if(f)f.textContent=aboutTxt()}
   if(Number.isInteger(out.level))S.level=Math.max(1,Math.min(5,Math.max(S.level-1,Math.min(S.level+1,out.level))));
   save();
  }catch(e){}
@@ -1880,7 +1891,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261223194522',pct);
+  return unlock('./models/reina.vrm.enc?v=20261223201730',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -1896,7 +1907,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();location.reload()});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261223194522')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261223201730')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -1912,7 +1923,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261223194522'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261223201730'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1921,7 +1932,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261223194522').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261223201730').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
