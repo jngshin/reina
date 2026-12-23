@@ -280,7 +280,9 @@ export function createMystery(D){
   const S1=g.c.sus.find(s=>s.name.split(' ').some(w=>n.includes(' '+w.toLowerCase()+' ')||n.includes(' '+w.toLowerCase()+' s ')));
   const P1=g.c.places.find(p=>{const k=norm(p.name.replace(/^the /i,'')).trim();return n.includes(' '+k+' ')||n.includes(' '+k.split(' ').pop()+' ')});
   if(S1)x.suspect=S1.id;if(P1)x.place=P1.id;
-  if(/\b(hint|clue me|stuck|help me)\b/.test(n))x.intent='hint';
+  if(/\b(who (are|is|s) the suspects?|who can i (talk|speak))\b/.test(n))x.intent='suspects';
+  else if(/\b(what s going on|what is going on|confused|what do i do)\b/.test(n))x.intent='lost';
+  else if(/\b(hint|clue me|stuck|help me)\b/.test(n))x.intent='hint';
   else if(/\b(recap|sum up|summary|so far|what do we (have|know))\b/.test(n))x.intent='recap';
   else if(/\b(give up|just tell me)\b/.test(n))x.intent='give_up';
   else if(/\b(accuse|(it was|it s|did it|the killer|murderer|guilty))\b/.test(n)&&S1)x.intent='accuse';
@@ -310,13 +312,15 @@ intent:
 - search: look around a place, look at the body, or look for clues
 - accuse: name the person they think is the killer as their answer. Wondering out loud ("could it be...", "I suspect...") is not accusing; that is think
 - think: they reason out loud, share a theory, or ask what the narrator thinks
-- hint, recap (what do we know, who are the suspects), places (where can I look), repeat (say that again), rules (how does this work, do you know who did it), give_up, pause (stop playing for now, do this later), yes, no
+- detail: a question to the narrator, not to a suspect, about the scene, the body, a finding, the victim or how something fits ("is there any sign he drank the tea?", "what was he wearing?", "was the door locked?")
+- suspects (who are the suspects, who can I talk to), lost (confused: "wait, what's going on?", "what do I do?")
+- hint, recap (what do we know so far), places (where can I look), repeat (say that again), rules (how does this work, do you know who did it), give_up, pause (stop playing for now, do this later), yes, no
 - chat: not about the game at all, or about their real life
 suspect: the id of who the action is about (for "you", the person they are talking to), or empty.
 place: the id for a search, or empty if they named none or it isn't on the list.
 topic, for ask: notice (just meeting them, how they look), alibi (where they were, what they were doing), victim (how they got on with the victim, motive), saw (what they saw or heard, what they think of anyone else), next (anything else, go on, general "tell me"), other (anything else).
 clues: ids of the findings they mention, for confront, accuse, yes and think. Empty otherwise.`;
-  const r=await ask(prompt,obj({intent:{type:'string',enum:['ask','confront','search','accuse','think','hint','recap','places','repeat','rules','give_up','pause','yes','no','chat']},suspect:{type:'string',enum:['',...c.sus.map(s=>s.id)]},place:{type:'string',enum:['',...c.places.map(p=>p.id)]},topic:{type:'string',enum:['notice','alibi','victim','saw','next','other']},clues:{type:'array',items:str}}),{timeout:9e3});
+  const r=await ask(prompt,obj({intent:{type:'string',enum:['ask','confront','search','accuse','think','detail','suspects','lost','hint','recap','places','repeat','rules','give_up','pause','yes','no','chat']},suspect:{type:'string',enum:['',...c.sus.map(s=>s.id)]},place:{type:'string',enum:['',...c.places.map(p=>p.id)]},topic:{type:'string',enum:['notice','alibi','victim','saw','next','other']},clues:{type:'array',items:str}}),{timeout:9e3});
   r.clues=(r.clues||[]).map(x=>fs[+String(x).replace(/\D/g,'')-1]).filter(Boolean);
   return r;
  }
@@ -365,7 +369,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  }
  function doSearch(g,r,t){
   let p=place(g,r.place);
-  if(!p&&!g.c.places[0].finds.some(f=>has(g,'find:'+f))&&(/\b(body|victim|corpse|scene|clues?|around)\b/i.test(t)||wordsOf(t)<4))p=g.c.places[0];
+  if(!p&&(/\b(body|victim|corpse|scene)\b/i.test(t)||!g.c.places[0].finds.some(f=>has(g,'find:'+f))&&(/\b(clues?|around)\b/i.test(t)||wordsOf(t)<4)))p=g.c.places[0];
   if(!p){say(g,` They want to search, but ${r.place?'':'that isn\'t a place worth searching, or they didn\'t say where'}. Tell them where they can look: <<<${where(g)}>>>`,[],40);g.told=1;return}
   const f=p.finds.find(x=>!has(g,'find:'+x));
   if(!f){say(g,` They've already found everything in ${p.name}. Tell them there's nothing new. If they want a reminder, what was there: ${p.finds.map(x=>g.c.finds[x].text).join(' ')}`,[],45);return}
@@ -453,6 +457,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
     g.acc=x.id;g.stage='confirm';g.cited=r.clues;
     say(g,` They're accusing ${x.name}. Don't react to whether it's right: you don't know. Say the name back clearly, warn them ${g.wrong.length?'this is their last try':'they only get two tries'}, and ask if that's final and what gave ${first(x.name)} away.`,[],40);break}
    case'think':say(g,` They're thinking out loud${/\byou\b/i.test(t)?' or asking what you think':''}. Be a sharp rival detective: react to their reasoning, or give your own hunch if they ask, and call it a hunch. Base it only on this: ${notes(g)} Don't declare anything solved.`,[],55);break;
+   case'detail':say(g,` They asked you, the narrator, about the case: "${t.slice(0,200)}". Everything they can know so far: ${g.c.opening} ${notes(g)} If the answer is in there, give it plainly. If it isn't, say there's nothing here that tells them that; never guess or make up a detail to fill the gap.${g.c.places[0].finds.some(f=>!has(g,'find:'+f))?` Then say there's more to find if they look around ${g.c.places[0].name}.`:''}`,[],45);break;
+   case'suspects':say(g,` They asked who the suspects are. Name every one, with who they are: <<<${people(g)}>>> Ask who they want to talk to first${g.got.length?' or next':''}.`,[],60);break;
+   case'lost':say(g,` They're lost, so make it simple and don't tease. They're the detective. ${g.c.victim.name}, ${g.c.victim.who}, was killed ${g.c.when}. The suspects: <<<${people(g)}>>> They can talk to any of them or search ${g.c.places[0].name}. Suggest one thing to do next: ${hintFor(g)}`,[],85);break;
    case'hint':g.hints++;say(g,` They want a hint. ${hintFor(g)} Tease them a little for asking.`,[],40);break;
    case'recap':say(g,` They want a recap. The dead person: ${g.c.victim.name}, ${g.c.victim.who}, ${g.c.when}. Suspects: ${people(g)}. What they know so far: ${notes(g)} Give them the points that matter most, grouped by person, without concluding anything. Mention the case file on the screen has it all.`,[],90);break;
    case'places':g.told=1;say(g,` They want to know where they can look: <<<${g.c.places.map(p=>p.name+(p.finds.every(f=>has(g,'find:'+f))?' (done)':'')).join(', ')}>>>`,[],40);break;
