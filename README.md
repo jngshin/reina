@@ -19,7 +19,7 @@ Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a 
 
 `rooms.js` puts a background behind her and sets the light she stands in. Each one is a painted picture in `rooms/` that slides slightly when she is spun, plus a soft glow over its lamps and a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default.
 
-The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for each picture, and `pack.py` softens them slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
+The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, and `pack.py` softens them slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
 ## Updating
 
