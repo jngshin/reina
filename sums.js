@@ -13,6 +13,7 @@ export function dateNote(t,now){
  const m=t.match(new RegExp('\\b('+MON.join('|')+')\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b','i'));
  if(m&&+m[2]>0&&+m[2]<32)add(m[0],next(y=>new Date(y,MON.indexOf(m[1].toLowerCase()),+m[2])));
  if(!out.length&&lastDay&&/\b(that|it)\b/i.test(t))add(...lastDay);
+ if(!out.length&&/\bwhen('?s| is| was| do i| am i)\b/i.test(t))return' If they told you a day or a time for it, say it just as they said it, and don\'t work out how long until then.';
  return out.length?` Exact dates, already worked out, so use these and count nothing yourself: today is ${DAYS[today.getDay()]}; ${out.join('; ')}.`:''}
 
 const NUM=/\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|hundred|thousand|grand|half|dozen)\b/i;
