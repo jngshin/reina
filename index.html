@@ -80,6 +80,18 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 .fit{display:grid;gap:6px;padding:4px 4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--deep);color:var(--ink);font:inherit;font-size:12px;line-height:1.25;text-align:center;align-content:start;cursor:pointer}
 .fit[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
 .fitPic{display:block;aspect-ratio:3/4;border-radius:9px;background:var(--panel) var(--fits,none) 0 0/400% auto no-repeat}
+.rooms{position:absolute;inset:0;overflow:hidden;container-type:size;pointer-events:none}
+.roomSet{position:absolute;inset:0;opacity:0;transition:opacity .7s}.roomSet.on{opacity:1}
+.roomPic{position:absolute;left:50%;top:50%;width:max(107cqw,107cqh*1.2414);aspect-ratio:1152/928;transform:translate(-50%,-50%);will-change:transform}
+.roomPic img{display:block;width:100%;height:100%}
+.roomGlow{position:absolute;aspect-ratio:1;translate:-50% -50%;animation:waver 4s ease-in-out infinite alternate}
+@keyframes waver{0%{opacity:.62}28%{opacity:.86}46%{opacity:.7}73%{opacity:1}100%{opacity:.76}}
+body.room .stage::before{background:linear-gradient(#0007,#0000 24%);z-index:1}
+body.room .nameplate{text-shadow:0 1px 10px #000a}body.room .nameplate p,body.room #verTag{color:#f1e4ea!important}body.room .mood{background:#1a0c14b8;color:var(--ink)}
+#roomTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#roomTiles .fit{display:grid;gap:6px;padding:4px 4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--deep);color:var(--ink);font:inherit;font-size:12px;line-height:1.25;text-align:center;align-content:start;cursor:pointer}
+#roomTiles .fit[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
+#roomTiles .fitPic{display:block;aspect-ratio:1;border-radius:9px;background:radial-gradient(120% 90% at 50% 30%,#4b2236,#2c1220 55%,var(--deep)) center/cover}
 .prefsTop{display:none;align-items:center;justify-content:space-between;color:var(--ink)}
 .prefs{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:70dvh;flex:none}
 .setup{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
@@ -107,12 +119,13 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
  #face{max-height:100%;width:auto;height:100%}
  .nameplate p{display:none}.nameplate h1{font-size:34px}.nameplate{left:16px;top:12px}.mood{top:16px;right:14px}
 }
-@media(prefers-reduced-motion:reduce){#eyes,.mo-o,.call .dot{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.roomGlow{animation:none}#eyes,.mo-o,.call .dot{animation:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
+  <div class="rooms" id="rooms" aria-hidden="true"></div>
   <div class="nameplate"><h1>Reina</h1><p>Your roommate</p><small id="verTag" style="display:block;color:var(--mute);font-size:10px;opacity:.7"></small></div>
   <div class="mood" id="moodTag">composed</div>
   <div class="callbar"><button class="call" id="call" type="button"><span class="dot"></span><span id="callL">Talk to Reina</span></button><button class="hang" id="hang" type="button" aria-label="Stop talking">End</button></div>
@@ -135,6 +148,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <p id="diagFull" style="color:var(--mute);font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0"></p>
    <label style="display:block;margin:8px 0">Emotion: <b id="emoV"></b>/10<br><input type="range" id="emo" min="1" max="10" step="1" style="width:100%"></label>
    <details id="wardrobe" style="margin:6px 0"><summary>Wardrobe</summary><p style="font-size:12px;color:var(--mute)">Tap an outfit and the page reloads with her wearing it.</p><div id="outfits"></div></details>
+   <details id="roomBox" style="margin:6px 0"><summary>Background</summary><p style="font-size:12px;color:var(--mute)">Tap one and it changes behind her right away.</p><div id="roomTiles"></div></details>
    <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
     <p style="font-size:12px;color:var(--mute)">Every conversation's text transcript (no audio) and its numbers are saved on this phone. With a log key (GitHub), they're also sent to your private reina-logs repo.</p>
     <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p><div class="row"><button class="ib" id="trDl" type="button">Download all transcripts</button></div></details>
@@ -274,11 +288,11 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261223170442';
-import {lips,timedReader} from './lipsync.js?v=20261223170442';
-import {createMystery} from './mystery.js?v=20261223170442';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261223170442';
-const APP_VERSION='20261223170442';
+import Anthropic from './anthropic-sdk.js?v=20261223191232';
+import {lips,timedReader} from './lipsync.js?v=20261223191232';
+import {createMystery} from './mystery.js?v=20261223191232';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261223191232';
+const APP_VERSION='20261223191232';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -320,7 +334,7 @@ function makeClient(k){client=k?new Anthropic({apiKey:k,dangerouslyAllowBrowser:
 makeClient(getKey());
 
 /* ---------- face + log ---------- */
-let avatar=null;
+let avatar=null,rooms=null;
 function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;badge();avatar?.setMood(m)}
 // the badge shows what she's doing while listening or thinking, and her mood otherwise
 function badge(){let t=MOODS[face.dataset.mood]||'composed';try{if(live&&phase==='listening')t='listening';else if(phase==='thinking')t='thinking…'}catch(e){}moodTag.textContent=t}
@@ -822,7 +836,7 @@ function memoryBlock(){
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
  const prof=`\nYour profile: age 22, and you stay 22 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
- const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (thin dark frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
+ const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (big round ones with thin gold frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
  return `What you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You have none of your own, so never say "my corgi" or that work has been a lot): '+about:''}${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${specs}`;
 }
 function history(){
@@ -1866,7 +1880,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261223170442',pct);
+  return unlock('./models/reina.vrm.enc?v=20261223191232',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -1882,7 +1896,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();location.reload()});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261223170442')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261223191232')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -1898,12 +1912,31 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261223170442'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
-   onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
+  Promise.all([import('./avatar.js?v=20261223191232'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+   onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
 }
+
+/* ---------- her background ----------
+   loaded on its own, so the chat and her model work even if the pictures don't */
+import('./rooms.js?v=20261223191232').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+ const box=$('roomBox'),grid=$('roomTiles');
+ rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
+ const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
+ box.addEventListener('toggle',()=>{
+  if(!box.open||grid.children.length)return;
+  for(const r of ROOMS){
+   const b=document.createElement('button');b.type='button';b.className='fit';b.dataset.room=r.id;
+   const p=document.createElement('span');p.className='fitPic';const u=thumb(r);if(u)p.style.backgroundImage=`url(${u})`;
+   const t=document.createElement('span');t.textContent=r.name;b.append(p,t);
+   b.addEventListener('click',()=>rooms.show(r,true).then(mark));grid.append(b);
+  }
+  mark();
+ });
+ rooms.show(savedRoom()).then(mark);
+}).catch(e=>console.warn('backgrounds unavailable',e));
 
 /* ---------- typing + controls ---------- */
 $('f').addEventListener('submit',e=>{e.preventDefault();ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};const t=msg.value;msg.value='';grow();send(t,false)});
