@@ -386,6 +386,13 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(old){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, as the narrator. Don't speak as ${first(s.name)} and add nothing new.`,[id(k)],35);tail=pick([`${first(s.name)} won't add anything to that.`,`That's all ${first(s.name)} will say about it.`,`Nothing new from ${first(s.name)} there.`]);tailStop=/["“]/;return}
   say(g,dodge+act(g,s,s.say[k]),[id(k)],60);
  }
+ async function doDetail(g,t){
+  let a='';
+  try{const j=await ask(`A murder mystery game. Everything the player has found out so far: ${g.c.opening} The suspects: ${people(g)}. ${notes(g)}\nThe player asks: "${t.slice(0,200)}"\nknown: true only if the facts above plainly answer that question. Something merely likely, or true in most stories, is not known.\nanswer: if known, the answer in one spoken sentence, using only those facts and naming who said it if a suspect said it. Otherwise empty.`,obj({known:{type:'boolean'},answer:str}),{timeout:8e3});if(j.known)a=String(j.answer||'').trim()}catch(e){D.err(e)}
+  const next=`You could try ${hintPlace(g)}.`;
+  if(a){say(g,' They asked you something about the case, and the answer is known.'+exact(a.replace(/([^.!?])$/,'$1.'),'two to five words, such as "Good question"'),[],25);return}
+  say(g,' They asked about something nobody has found out yet.'+exact(next,'one short sentence saying nobody has told you that yet'),[],25);
+ }
  function doConfront(g,r){
   const s=sus(g,r.suspect||g.cur);
   if(!s){say(g,' They want to confront someone but it isn\'t clear who. Ask who they mean.',[],25);return}
@@ -475,8 +482,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(tk!==seq)return true; // a newer message took over while this one was being read
   g=G();
   if(r.intent==='chat'){
+   api.brief=!HEAVY.test(t);
    g.off=(g.off||0)+1;if(g.off>=4)g.paused=1;
-   out={cue:` You are in the middle of a murder mystery game, but this message isn't about it. Answer them normally as yourself. Don't add or invent anything about the case. If it's something serious in their real life, forget the game.`,plain:1};return true}
+   out={cue:` You are in the middle of a murder mystery game, but this message isn't about it. Answer them in one or two short sentences as yourself. Say nothing about the case, its rooms or its people: no clue, no object, no suggestion of where to look. If it's something serious in their real life, forget the game.`,plain:1};return true}
   g.off=0;g.at=Date.now();g.turns++;
   if(g.stage==='confirm'){
    g.stage='play';
@@ -499,8 +507,8 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
     if(g.wrong.includes(x.id)){say(g,` They accused ${x.name} again, who has already been cleared: <<<${x.clear}>>> It doesn't cost them a try.`,[],35);break}
     g.acc=x.id;g.stage='confirm';g.cited=r.clues;
     say(g,` They're accusing ${x.name}. Don't react to whether it's right: you don't know. Say the name back clearly, warn them ${g.wrong.length?'this is their last try':'they only get two tries'}, and ask if that's final and what gave ${first(x.name)} away.`,[],40);break}
-   case'think':say(g,` They're thinking out loud${/\byou\b/i.test(t)?' or asking what you think':''}. Be a sharp rival detective: react to their reasoning, or give your own hunch if they ask, and call it a hunch. Base it only on this: ${notes(g)} If they ask to check something or someone they haven't seen yet (clothes, hands, pockets, a room), don't describe it: tell them who or where to go to find out. Don't declare anything solved. ${unseen(g)}`,[],40);break;
-   case'detail':say(g,` They asked you, the narrator, about the case: "${t.slice(0,200)}". Everything they can know so far: ${g.c.opening} ${notes(g)} If the answer is in there, give it plainly. If it isn't, say there's nothing here that tells them that; never guess or make up a detail to fill the gap. ${unseen(g)}${g.c.places[0].finds.some(f=>!has(g,'find:'+f))?` Then say there's more to find if they look around ${g.c.places[0].name}.`:''}`,[],45);break;
+   case'think':api.brief=true;say(g,` They're thinking out loud${/\byou\b/i.test(t)?' or asking what you think':''}. Be a sharp rival detective: react to their reasoning, or give your own hunch if they ask, and call it a hunch. Base it only on this: ${notes(g)} If they ask to check something or someone they haven't seen yet (clothes, hands, pockets, a room), don't describe it: tell them who or where to go to find out. Don't declare anything solved. ${unseen(g)}`,[],40);break;
+   case'detail':await doDetail(g,t);break;
    case'suspects':say(g,` They asked who the suspects are. They are read out right after your words (<<<${people(g)}>>>), so don't name them yourself: give a short lead-in only, under 12 words.`,[],25);tail=`${people(g)}.`;tailStop=new RegExp(g.c.sus.map(x=>x.name).join('|'));break;
    case'lost':say(g,` They're lost, so make it simple and don't tease. They're the detective. ${g.c.victim.name}, ${g.c.victim.who}, was killed ${g.c.when}. The suspects: <<<${people(g)}>>> They can talk to any of them or search ${g.c.places[0].name}. Suggest one thing to do next: ${hintFor(g)}`,[],85);break;
    case'hint':g.hints++;say(g,` They want a hint. ${hintFor(g)} Tease them a little for asking.`,[],40);break;
@@ -562,7 +570,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  // public: called once per user message, before her reply is written
  api.cue='';
  api.prep=async t=>{
-  api.turn=false;api.cue='';api.tail='';api.tailStop=null;tail='';tailStop=null;out=null;const s=S(),tk=++seq;
+  api.turn=false;api.brief=false;api.cue='';api.tail='';api.tailStop=null;tail='';tailStop=null;out=null;const s=S(),tk=++seq;
   // the same message coming round again (she was interrupted before answering, or they kept talking): undo and redo it whole
   const idx=s.msgs.length-1,pack=()=>JSON.stringify([s.mystery||null,s.mysteryNext||null,s.mysteryInvite||null,s.mysteryStats||null,s.game||null]);
   if(snap&&snap.idx===idx){const st=s.mystery?.stage;
