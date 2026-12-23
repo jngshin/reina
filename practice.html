@@ -130,7 +130,7 @@ async function runPlan(plan){
  const q=[...plan.convs],res=[],base='practice/results/'+String(plan.round).replace(/[^\w.-]/g,'');let left=q.length,fails=0;const s0=spent;
  const pack=done=>JSON.stringify({round:plan.round,sha:plan.sha,done,why:stopWhy||undefined,usd:+(spent-s0).toFixed(4),totalUsd:+spent.toFixed(4),convs:res});
  await Promise.all(Array.from({length:LANES},async()=>{while(q.length&&!stopWhy){const c=q.shift();
-  try{const o=await runOne(plan,c);res.push(o);if(o.turns.some(t=>t.error))fails++;else fails=0}catch(e){res.push({id:c.id,turns:[],error:String(e.message||e)});fails++}
+  try{const o=await runOne(plan,c);res.push(o);if(o.turns.some(t=>t.error))fails++;else fails=0}catch(e){res.push({id:c.id,turns:[],error:String(e.message||e)});if(!/did not start/.test(String(e.message)))fails++}
   if(fails>=6)stopWhy='Stopped: Claude kept refusing requests. Check the key and credit, then press Start again.';
   left--;say('Version '+plan.round+': '+left+' conversations to go.')}}));
  await putFile(base+'.json',pack(true));line('Version '+plan.round+' finished, $'+(spent-s0).toFixed(3))}
@@ -151,7 +151,8 @@ async function start(){
  while(!stopWhy){
   try{const p=await getPlan();
    if(p&&p.stop){stopWhy='All done for tonight.';break}
-   if(p&&String(p.round)!==last){line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
+   if(p&&String(p.round)!==last){line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/refusing/.test(stopWhy)){line('Claude refused several requests. Waiting for the next version.');stopWhy=''} // one bad round doesn't end the night
+    if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
   }catch(e){line('Will retry: '+(e.message||e))}
   await sleep(20000)}
  running=false;lock?.release?.();say(stopWhy);$('go').textContent='Start practice';$('go').disabled=spent>=CAP}

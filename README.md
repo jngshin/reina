@@ -19,6 +19,14 @@ Reina's model is private. `models/reina.vrm.enc` is her VRoid model encrypted wi
 
 Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`, `blush` and `gum` are used if the model has them.
 
+Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a sliding shine. It attaches to whichever model loads, so nothing about it is stored in the model file.
+
+## Backgrounds
+
+`rooms.js` puts a background behind her and sets the light she stands in. Each one is a painted picture in `rooms/` that slides slightly when she is spun, plus a soft glow over its lamps and a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default.
+
+The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
+
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
