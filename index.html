@@ -250,9 +250,11 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261223040313';
-import {lips,timedReader} from './lipsync.js?v=20261223040313';
-const APP_VERSION='20261223040313';
+import Anthropic from './anthropic-sdk.js?v=20261223041300';
+import {lips,timedReader} from './lipsync.js?v=20261223041300';
+import {createMystery} from './mystery.js?v=20261223041300';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261223041300';
+const APP_VERSION='20261223041300';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -292,7 +294,7 @@ function parse(t){
  let no=false;const nm=t.match(/^\s*\[no\]\s*/i);if(nm){no=true;t=t.slice(nm[0].length)}
  let pad=null;const pm=t.match(/^\s*\[pad:\s*([^\]]*)\]\s*/i);if(pm){pad=pm[1].trim();t=t.slice(pm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- const ct=clean(t),cap=lenCap(len),out0=capWords(cap3(ct,cap>60?9:6),cap),out=parseFix?fixCount(out0):out0;return{mood,len,no,pad,text:out,trimmed:out.length<ct.length-2}
+ const ct=clean(t),cap=lenCap(len),out0=capWords(cap3(ct,cap>90?16:cap>60?9:6),cap),out=parseFix?fixCount(out0):out0;return{mood,len,no,pad,text:out,trimmed:out.length<ct.length-2}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -574,6 +576,7 @@ function hintFor(text){
 }
 function lenCap(len){
  if(!turnHint)return 200;
+ if(mystery.turn)return 95; // a scene in the murder mystery: a clue must never be cut off
  if(bigTalk)return 75; // user's rule: about 75 words a turn at most, then she asks whether to keep going
  const order=['short','medium','long'];
  let a=order.indexOf(len),h=order.indexOf(turnHint);if(a<0)a=h;
@@ -958,6 +961,7 @@ const three=r=>`1) ${r.statements[0]} 2) ${r.statements[1]} 3) ${r.statements[2]
 // runs for each user message before her reply; may make one small API call (picking a secret, writing a round)
 async function gamePrep(t){
  gameCue='';gameLen='';t=t||'';
+ if(await mystery.prep(t)){gameCue=mystery.cue;gameLen=mystery.turn?'long':'';if(mystery.turn)newsTurn=researchTurn=bigTalk=contTurn=false;return}
  if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
  if(S.game&&G_STOP.test(t)){const o=S.game;S.game=null;save();
   gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. Reveal your answer, which was: ${o.answer}. Be a good (smug) sport about it.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}.`:o.kind==='who'?` They are ending Who Am I. Drop the act and reveal: you were ${o.name}.`:o.kind==='trivia'?` They are ending the trivia duel. Final score: them ${o.score.user}, you ${o.score.reina}.`:' They are ending the game. Wrap it up in a line, in character.';return}
@@ -1083,6 +1087,14 @@ async function gamePrep2(t){
  return false;
 }
 
+/* ---------- murder mystery (mystery.js): the app holds the case; she only ever gets the lines for this turn ---------- */
+const mystery=createMystery({S,save,bill,model:MODEL,backups:BACKUP_CASES,client:()=>client,err:e=>noteErr('mystery',e),plain:t=>parse(t).text,
+ otherGame:t=>[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV].some(r=>r.test(t)),
+ log:o=>{const x=curSess();(x.mystery=x.mystery||[]).push(o);saveSess()},
+ // says a line of its own as soon as nobody is talking (gives up after 3 minutes; the case is still there)
+ announce:(t,mood)=>{const t0=Date.now();const go=()=>{if(Date.now()-t0>180e3)return;if((phase!=='idle'&&phase!=='listening')||isSpeaking()||inSpeech||liveEl||document.hidden)return void setTimeout(go,1000);
+  setMood(mood);bubble('r',t);S.msgs.push({role:'assistant',content:'[mood:'+mood+'] '+t});S.last=Date.now();note('r',t);save();spoken='';try{say(t)}catch(e){}};go()}});
+
 /* ---------- conversation turn ---------- */
 let phase='idle',live=false,stream=null,turn=0,curEl=null,curText='';
 function setPhase(p){
@@ -1173,12 +1185,12 @@ bigTalk=bigTalk||newsTurn||researchTurn||LONG_ASK.test(q)}const w=(text||'').spl
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');
   // she was cut at the word limit: end on a keep-going question (unless she already asked one)
-  let addQ='';if(p.trimmed&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
+  let addQ='';if(p.trimmed&&!mystery.turn&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
   if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow){flush(curText,true);if(addQ)sayPart(addQ)}else say(p.text);
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now();const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
-  try{gameAfter(p.text)}catch(e){}
+  try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
   parseFix=false;
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
@@ -1212,6 +1224,7 @@ Permanent profile of the user so far: ${JSON.stringify(S.profile||{})}
 Return the updated profile, one fixed slot each: ${PSLOTS.map(([k,l,d])=>k+' ('+d+')').join('; ')}. Keep everything already there unless the conversation shows it changed (new job, graduated, breakup, new pet): then update it. Only facts the user actually stated. Empty string if unknown.
 Recent conversation:
 ${recent}
+${mystery.memoryNote()}
 
 Rules for closeness: move up at most one level, only if the recent conversation had a real moment (the user shared something personal, made her laugh, or won an argument); never drop more than one level. Notes keep concrete facts about the user worth knowing later (names, plans, preferences, running jokes, arguments she lost), under 700 characters.`}]});
   bill('claude-haiku-5-5',r.usage);
@@ -1384,6 +1397,8 @@ function herRecent(){return isSpeaking()||phase==='speaking'||Date.now()-lastSpe
 function isEcho(t){
  if(!herRecent())return false;
  const w=words(t);if(!w.length)return true;
+ // "Desmond." right after she says "Desmond" is you answering her, once her voice has had time to die away
+ if(!isSpeaking()&&Date.now()-lastSpeakEnd>1200&&w.length<9&&mystery.expects(t)&&(w.length<3||!(' '+words(said.map(x=>x.t).join(' ')).join(' ')+' ').includes(' '+w.join(' ')+' ')))return false;
  const mine=mineSet();
  return w.filter(x=>mine.has(x)).length/w.length>=0.6;
 }
@@ -1587,7 +1602,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261223040313');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261223041300');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1608,7 +1623,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261223040313'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261223041300'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1622,7 +1637,7 @@ function grow(){msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeig
 msg.addEventListener('input',grow);
 $('reset').addEventListener('click',()=>{
  const r=$('reset');
- if(r.dataset.arm){hush();S.msgs=[];S.notes='';S.level=1;S.chats=1;S.userCount=0;save();render();setMood('neutral');r.textContent='New chat';delete r.dataset.arm;return}
+ if(r.dataset.arm){hush();S.msgs=[];S.notes='';S.level=1;S.chats=1;S.userCount=0;mystery.reset();save();render();setMood('neutral');r.textContent='New chat';delete r.dataset.arm;return}
  r.dataset.arm=1;r.textContent='Erase her memory?';
  setTimeout(()=>{r.textContent='New chat';delete r.dataset.arm},4000);
 });
