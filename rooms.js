@@ -1,6 +1,6 @@
 // Reina's backgrounds. Each one is a painted picture that slides a little when she is spun, plus the light that falls on
 // her there. Pictures are made by tools/rooms (see README).
-const V = 3; // raise when any picture in rooms/ changes, so phones drop their cached copy
+const V = 4; // raise when any picture in rooms/ changes, so phones drop their cached copy
 
 // light: colour, strength, position (x right, y up, z toward you). key = main light, rim = edge from behind, fill = the room's own glow
 export const PLAIN_LIGHT = { key: [0xfff3e6, 1.9, [1.5, 1.3, 1.0]], rim: [0xdde8ff, 1.1, [-0.9, 1.5, -1.4]], fill: [0xffffff, 0, [-1.5, 0.9, -0.9]], hemi: [0xfff6ee, 0x9a9cb8, 0.3] };
