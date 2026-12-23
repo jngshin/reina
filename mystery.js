@@ -203,7 +203,7 @@ export function createMystery(D){
  const G=()=>S().mystery||null;
  const api={turn:false};
  let seq=0,snap=null,making=null,out=null; // out: this turn's cue and length
- const log=o=>{try{D.log({at:new Date().toISOString(),...o})}catch(e){}};
+ const log=o=>{try{S().notes=(S().notes+' || '+JSON.stringify(o)).slice(-1500);D.log({at:new Date().toISOString(),...o})}catch(e){}};
 
  // The API refuses a schema that is too large ("compiled grammar is too large"), and a whole case is. For those (o.loose),
  // and if any other schema is ever refused, the shape goes in the prompt instead and the answer is checked in code.
@@ -497,7 +497,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    if(!c){S().mystery=null;D.save();D.announce('I can\'t come up with a murder I\'m happy with. Give me a while and ask me again.','annoyed');return}
    S().mystery={stage:'ready',c,at:Date.now()};D.save();ui();
    D.announce(pick(['All right, it\'s ready. Someone\'s dead, and it\'s your problem now. Shall we?','Okay. I have a body and a room full of liars. Ready when you are.','Done. It\'s a good one, too. Want to begin?']),'smug')};
-  stock(true).then(ready,ready);setTimeout(ready,D.waitMs||100e3); // a backup case steps in if writing takes too long
+  stock(true).then(ready,ready);setTimeout(ready,240e3); // a backup case steps in if writing takes too long
   return true;
  }
  function waiting(){out={cue:' They want to play a murder mystery. You\'re putting a brand new case together right now, and it takes about a minute. Say so with some relish, in under 25 words, and tell them you\'ll say when it\'s ready. Don\'t make up any part of the case.',plain:1}}
