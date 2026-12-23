@@ -251,9 +251,11 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261222234230';
-import {lips,timedReader} from './lipsync.js?v=20261222234230';
-const APP_VERSION='20261222234230';
+import Anthropic from './anthropic-sdk.js?v=20261223063705';
+import {lips,timedReader} from './lipsync.js?v=20261223063705';
+import {createMystery} from './mystery.js?v=20261223063705';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261223063705';
+const APP_VERSION='20261223063705';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -284,6 +286,7 @@ let avatar=null;
 function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;badge();avatar?.setMood(m)}
 // the badge shows what she's doing while listening or thinking, and her mood otherwise
 function badge(){let t=MOODS[face.dataset.mood]||'composed';try{if(live&&phase==='listening')t='listening';else if(phase==='thinking')t='thinking…'}catch(e){}moodTag.textContent=t}
+let parseFix=false; // during a game turn: her count of questions left is replaced with the app's
 function parse(t){
  let mood=null,len=null;const mm=t.match(/^\s*\[mood:\s*([a-z]+)\]\s*/i);
  if(mm){mood=mm[1].toLowerCase();t=t.slice(mm[0].length)}
@@ -292,7 +295,7 @@ function parse(t){
  let no=false;const nm=t.match(/^\s*\[no\]\s*/i);if(nm){no=true;t=t.slice(nm[0].length)}
  let pad=null;const pm=t.match(/^\s*\[pad:\s*([^\]]*)\]\s*/i);if(pm){pad=pm[1].trim();t=t.slice(pm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- const ct=clean(t),cap=lenCap(len),out=capWords(cap3(ct,cap>60?9:6),cap);return{mood,len,no,pad,text:out,trimmed:out.length<ct.length-2}
+ const ct=clean(t),cap=lenCap(len),out0=capWords(cap3(ct,cap>90?16:cap>60?9:6),cap),out=parseFix?fixCount(out0):out0;return{mood,len,no,pad,text:out,trimmed:out.length<ct.length-2}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -576,6 +579,7 @@ function hintFor(text){
 }
 function lenCap(len){
  if(!turnHint)return 200;
+ if(mystery.turn)return 95; // a scene in the murder mystery: a clue must never be cut off
  if(bigTalk)return 75; // user's rule: about 75 words a turn at most, then she asks whether to keep going
  const order=['short','medium','long'];
  let a=order.indexOf(len),h=order.indexOf(turnHint);if(a<0)a=h;
@@ -748,7 +752,7 @@ function history(){
  while(hist.length&&hist[0].role!=='user')hist.shift();
  // merge same-role neighbours, but never across a time gap: a system note separates them
  // (the API only allows a system message right after a user message, and never two in a row)
- const note=h=>`About ${h} hour${h===1?'':'s'} passed here. The conversation before this point has ended; a new one starts with the user message around this note. Answer only what they bring up now, and do not return to earlier topics unless they do.`;
+ const note=h=>`About ${h} hour${h===1?'':'s'} passed here. The conversation before this point has ended; a new one starts with the user message around this note. Answer only what they bring up now, and do not return to earlier topics unless they do. Any game from before is over: do not offer to finish it, and do not mention its answer.`;
  const out=[];
  for(const m of hist){const l=out[out.length-1];
   if(m.role==='user'&&m.gap&&l){
@@ -767,7 +771,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261222234230';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261223063705';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -1018,13 +1022,21 @@ async function gameJSON(prompt,schema){
  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:600,output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]});
  bill('claude-haiku-5-5',r.usage);return JSON.parse(r.content.find(b=>b.type==='text').text);
 }
+// picks the secret far from her own interests: asks for 12 candidates in a random category, drops anything near her favourites, and the app picks one at random
+const HER_STUFF=/\b(car|cars|vehicle|motor|motorcycle|bike|skyline|bmw|mercedes|benz|nissan|toyota|honda|mitsubishi|porsche|ferrari|truck|book|novel|library|scroll|map|tea|boba|sushi|poker|card|rome|roman|pyramid|egypt|history|museum|painting|violin|piano|k-?pop|cat|kitten)\b/i;
 async function pick20(){
- const used=(S.gameUsed||[]).slice(-40).join(', ')||'none';
- const kinds=['an everyday object','an animal','a famous historical figure','a famous place or landmark','a food','a vehicle','a musical instrument','something found in a kitchen','a sport','a famous invention'];
+ const used=(S.gameUsed||[]).slice(-60).join(', ')||'none';
+ const kinds=['something in a bathroom','a garden plant or flower','a farm animal','a sea creature','an insect or bug','a bird','a wild animal','a piece of furniture','a kitchen tool','a fruit','a vegetable','a dessert','a breakfast food','a drink you would order at a diner','a piece of clothing','an accessory you wear','a toy','a board game or party game','a sport','a piece of sports equipment','a school supply','an office item','a tool from a toolbox','a household appliance','something at the beach','something at a birthday party','a holiday decoration','a weather thing','something in space','a body part','a job or profession','a cartoon character','a superhero','a famous landmark outside Europe','a country','a US state','a city','a musical instrument other than piano or violin','a dance','a famous scientist','a famous athlete','a famous singer or band','a movie','a fairy tale character','a mythical creature','a camping item','something in a hospital','a gemstone or material','a shape or color','a hobby'];
  const kind=kinds[Math.floor(Math.random()*kinds.length)];
- const o=await gameJSON(`Pick a secret answer for a game of 20 questions: ${kind}. Something most adults know, not too obscure, not too easy. Do not use any of these: ${used}. Return the answer, its category, and 2 to 5 aliases: other specific names people might say for exactly this thing (no generic words like "car" or "animal").`,
-  {type:'object',properties:{answer:{type:'string'},category:{type:'string'},aliases:{type:'array',items:{type:'string'}}},required:['answer','category','aliases'],additionalProperties:false});
- (S.gameUsed=S.gameUsed||[]).push(o.answer);if(S.gameUsed.length>80)S.gameUsed.shift();return o;
+ const o=await gameJSON(`List 12 different possible secret answers for a game of 20 questions, all of this kind: ${kind}. Mix well-known and slightly less obvious ones; most adults should know each. Do not include any of these: ${used}. For each give the answer and 1 to 4 aliases (other specific names for exactly that thing, never generic words).`,
+  {type:'object',properties:{items:{type:'array',items:{type:'object',properties:{answer:{type:'string'},aliases:{type:'array',items:{type:'string'}}},required:['answer','aliases'],additionalProperties:false}}},required:['items'],additionalProperties:false});
+ const usedL=(S.gameUsed||[]).map(x=>x.toLowerCase());
+ let pool=(o.items||[]).filter(x=>x&&x.answer&&!HER_STUFF.test(x.answer)&&!usedL.includes(x.answer.toLowerCase()));
+ if(!pool.length)pool=(o.items||[]).filter(x=>x&&x.answer);
+ if(!pool.length)throw new Error('no secret');
+ const pick=pool[Math.floor(Math.random()*pool.length)];
+ (S.gameUsed=S.gameUsed||[]).push(pick.answer);if(S.gameUsed.length>120)S.gameUsed.shift();
+ return {answer:pick.answer,category:kind.replace(/^an? /,''),aliases:pick.aliases||[]};
 }
 async function make2T(){
  const used=(S.gameUsed2T||[]).slice(-20).join(' | ')||'none';
@@ -1041,25 +1053,33 @@ const norm=t=>' '+t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' '
 const three=r=>`1) ${r.statements[0]} 2) ${r.statements[1]} 3) ${r.statements[2]}`;
 // runs for each user message before her reply; may make one small API call (picking a secret, writing a round)
 async function gamePrep(t){
- gameCue='';t=t||'';
+ gameCue='';gameLen='';t=t||'';
+ if(await mystery.prep(t)){gameCue=mystery.cue;gameLen=mystery.turn?'long':'';if(mystery.turn)newsTurn=researchTurn=bigTalk=contTurn=false;return}
  if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
  if(S.game&&G_STOP.test(t)){const o=S.game;S.game=null;save();
-  gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. Reveal your answer, which was: ${o.answer}. Be a good (smug) sport about it.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}.`:' They are ending the game. Wrap it up in a line, in character.';return}
+  gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. Reveal your answer, which was: ${o.answer}. Be a good (smug) sport about it.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}.`:o.kind==='who'?` They are ending Who Am I. Drop the act and reveal: you were ${o.name}.`:o.kind==='trivia'?` They are ending the trivia duel. Final score: them ${o.score.user}, you ${o.score.reina}.`:' They are ending the game. Wrap it up in a line, in character.';return}
+ if(await gamePrep2(t))return;
  if(G_START20.test(t)&&!(S.game&&S.game.kind==='20q')){
   if(G_USER_HOLDS.test(t)){S.game={kind:'20q',holder:'user',asked:0,at:Date.now()};save();gameCue=' Game started: 20 questions, and THEY are thinking of something; YOU ask the yes-or-no questions to guess it. Ask your first question now. The app counts your questions.';return}
   const o=await pick20();S.game={kind:'20q',holder:'reina',answer:o.answer,category:o.category,aliases:[o.answer,...o.aliases],asked:0,at:Date.now()};save();
-  gameCue=` Game started: 20 questions. YOU hold the secret, picked by the app: "${o.answer}" (${o.category}). They ask, you answer yes or no truthfully about that exact thing. Say you've got something in mind (no hints) and tell them to start asking. Never reveal it unless they guess it or give up.`;return}
+  gameCue=' Game started: 20 questions, you are the one answering. The app has picked the secret and will tell you the true answer to each question; you do not know the secret yourself. Say you have something in mind and tell them to start asking. Give no hints and never name any object.';return}
  if(G_START2T.test(t)&&!(S.game&&S.game.kind==='2t')){
-  const r=await make2T();S.game={kind:'2t',round:r,awaiting:true,score:{user:0,reina:0},rounds:1,at:Date.now()};save();
-  gameCue=` Game started: two truths and a lie. Read these three out as your numbered statements (one, two, three), in your own voice, then ask which one is the lie. Do not hint. ${three(r)} (The lie is number ${r.lie+1}; keep that secret.)`;return}
+  const r=await make2T();S.game={kind:'2t',round:r,awaiting:true,score:{user:0,reina:0},rounds:1,at:Date.now()};save();gameLen='long';
+  gameCue=` Game started: two truths and a lie. Read these three out as your numbered statements (one, two, three), in your own voice, then ask which one is the lie. Do not hint. ${three(r)}`;return}
  const G=S.game;if(!G)return;G.at=Date.now();
  if(G.kind==='20q'&&G.holder==='reina'){
-  const n=norm(t),hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
+  // the app answers, not Reina: she is never told the secret, so she can't blurt it or bend it
+  const n=norm(t);let hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
+  let j={kind:isQ(t)?'question':'other',answer:'',correct_guess:false};
+  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}). Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no question about the secret), "guess" (they name a specific thing as their answer), or "other" (chat, complaints, not a question). answer: for a question or guess, the truthful answer about the secret: "yes", "no", or "sort of" only if genuinely both; empty for other. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category.`,
+   {type:'object',properties:{kind:{type:'string',enum:['question','guess','other']},answer:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'}},required:['kind','answer','correct_guess'],additionalProperties:false})}catch(e){noteErr('game',e)}
+  if(j.correct_guess)hit=true;
   if(hit){S.game=null;save();gameCue=` 20 questions: they just guessed it! The answer was "${G.answer}". They win on question ${G.asked+1}. React (a little sore, but fair), and offer another round.`;return}
-  if(isQ(t))G.asked++;save();
-  const left=20-G.asked;
-  if(left<=0){S.game=null;save();gameCue=` 20 questions: that was their 20th and last question. Answer it, then reveal the answer: "${G.answer}". You win.`;return}
-  gameCue=` 20 questions in progress (the app keeps count): YOUR secret is "${G.answer}" (${G.category}). They are guessing, you only answer. Answer truthfully about exactly that thing: yes, no, or "sort of" if it's genuinely both. If they only guessed the general type right, say yes to that part but that they haven't named it. If it's not a question, react but stay in the game. ${isQ(t)?`That was question ${G.asked}; ${left} left.`:`Questions used so far: ${G.asked}; ${left} left.`} Use these numbers, never your own count. Never change the secret, never claim they guessed it unless the app says so.`;return}
+  const counts=j.kind!=='other';if(counts){G.asked++;(G.log=G.log||[]).push(`${t.slice(0,80)} -> ${j.answer||'?'}`)}save();
+  const left=20-G.asked;G.left=left;
+  if(left<=0){S.game=null;save();gameCue=` 20 questions: that was their last question (the answer to it is "${j.answer||'no'}"). Tell them that, then reveal the secret: "${G.answer}". You win.`;return}
+  gameCue=counts?` 20 questions, you are the one answering. You do NOT know the secret yourself; the app does. The true answer to their question is: ${(j.answer||'no').toUpperCase()}. Say exactly that answer (yes, no, or sort of), in a few words, with some attitude. Do not add any hint, category, example or guess of your own, and never name any object. Questions left: ${left} (say this number or don't mention the count).`
+   :` 20 questions, you are the one answering, but that wasn't a question. React in a few words and tell them to keep asking. You do NOT know the secret; never name any object or give hints. Questions left: ${left}.`;return}
  if(G.kind==='20q'&&G.holder==='user'){
   if(G.asked&&/\b(yes|yep|you got it|correct|that'?s it|bingo|right)\b/i.test(t)&&/\b(got it|correct|that'?s it|bingo|you win|right)\b/i.test(t)){S.game=null;save();gameCue=' 20 questions: you guessed it! Gloat a little, and offer another round.';return}
   const left=20-G.asked;
@@ -1068,16 +1088,105 @@ async function gamePrep(t){
  if(G.kind==='2t'){
   if(G.awaiting){
    const m=t.toLowerCase().match(/\b(first|one|1|1st|second|two|2|2nd|third|three|3|3rd|last|middle)\b/);
-   if(!m){gameCue=` Two truths and a lie: still waiting for their pick between your three statements: ${three(G.round)}. React to what they said and nudge them to pick one. Keep the lie (number ${G.round.lie+1}) secret.`;return}
+   if(!m){gameCue=` Two truths and a lie: still waiting for their pick between your three statements: ${three(G.round)}. React to what they said and nudge them to pick one.`;return}
    const idx={first:0,one:0,'1':0,'1st':0,second:1,two:1,'2':1,'2nd':1,middle:1,third:2,three:2,'3':2,'3rd':2,last:2}[m[1]];
    const ok=idx===G.round.lie;if(ok)G.score.user++;else G.score.reina++;G.awaiting=false;save();
    gameCue=` Two truths and a lie: they picked number ${idx+1}. That is ${ok?'CORRECT, they caught the lie':'WRONG, number '+(idx+1)+' is actually true'}. The lie was number ${G.round.lie+1}: ${G.round.why} ${ok?'Be a sore but fair loser.':'Gloat a little, then explain.'} Score: them ${G.score.user}, you ${G.score.reina}. Offer another round.`;return}
-  if(G_AGAIN.test(t)){const r=await make2T();G.round=r;G.awaiting=true;G.rounds++;save();
-   gameCue=` Two truths and a lie, round ${G.rounds}. Read these three as numbered statements, in your own voice, then ask which is the lie: ${three(r)} (The lie is number ${r.lie+1}; keep it secret.) Score so far: them ${G.score.user}, you ${G.score.reina}.`;return}
+  if(G_AGAIN.test(t)){const r=await make2T();G.round=r;G.awaiting=true;G.rounds++;save();gameLen='long';
+   gameCue=` Two truths and a lie, round ${G.rounds}. Read these three as numbered statements, in your own voice, then ask which is the lie: ${three(r)} Score so far: them ${G.score.user}, you ${G.score.reina}.`;return}
   S.game=null;save();return}
 }
 // after her reply: count her questions when she's the one guessing
+const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+function fixCount(text){const G=S.game,left=G&&(G.kind==='20q'||G.kind==='who')?G.left:null;if(left==null||!gameCue)return text;
+ const W='(?:'+NUMW.join('|')+'|\\d+)';
+ let out=text.replace(new RegExp('\\b('+W+')(\\s+(?:more\\s+)?(?:questions?\\s+)?left)(?:\\s*(?:\\.{3}|…|,|—)\\s*(?:wait|i mean|no|sorry)[,.]?\\s*'+W+'\\b)?','gi'),(m0,num,tail)=>NUMW[left]+tail);
+ out=out.replace(new RegExp('\\b'+W+'(?:\\.{3}|…)?\\s*(?:,|—)?\\s*(?:wait|i mean|sorry)[,.]?\\s*('+NUMW[left]+'\\s+(?:more\\s+)?(?:questions?\\s+)?left)','gi'),'$1');
+ return out.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase())}
 function gameAfter(reply){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return;if(/\?["”’)]*\s*$/.test(reply)){G.asked++;save()}}
+
+
+/* ---------- Who Am I and Trivia Duel (app-run, same rule: the reply never gets a secret it could blurt) ---------- */
+const G_STARTWHO=/\b(play|game of|start|do|try|let'?s)\b[^.?!]{0,25}\bwho am i\b|\bwho am i game\b/i;
+const G_STARTTRIV=/\b(play|start|do|try|game of|let'?s|have a)\b[^.?!]{0,25}\btrivia\b|\btrivia (duel|game|battle|showdown)\b/i;
+const G_CLUE=/\b(clue|hint|help me|give me something)\b/i;
+let gameLen='';
+const nameIn=(text,names)=>{const n=norm(text);return names.some(a=>{const parts=norm(a).trim().split(' ').filter(w=>w.length>3);return parts.some(w=>n.includes(' '+w+' '))})};
+async function pickWho(){
+ const used=(S.gameUsedWho||[]).slice(-60).join(', ')||'none';
+ const kinds=['an ancient ruler or leader','a scientist or inventor','an explorer','a painter or sculptor','a composer or musician','a writer or poet','a modern athlete','a pop star or band singer','a movie star','a US president','a queen or empress','a philosopher','a military leader','an entrepreneur','a civil rights figure','a famous fictional detective or hero from a book','an astronaut','a chef or TV personality','a fashion designer','a mathematician'];
+ const kind=kinds[Math.floor(Math.random()*kinds.length)];
+ const o=await gameJSON(`List 12 famous people for a "Who am I?" guessing game, all of this kind: ${kind}. Most adults should recognise each name. Do not include: ${used}. For each give the full name and 1 to 3 other names people might use (surname, nickname).`,
+  {type:'object',properties:{items:{type:'array',items:{type:'object',properties:{name:{type:'string'},aliases:{type:'array',items:{type:'string'}}},required:['name','aliases'],additionalProperties:false}}},required:['items'],additionalProperties:false});
+ const usedL=(S.gameUsedWho||[]).map(x=>x.toLowerCase());
+ let pool=(o.items||[]).filter(x=>x&&x.name&&!usedL.includes(x.name.toLowerCase()));if(!pool.length)pool=(o.items||[]).filter(x=>x&&x.name);
+ if(!pool.length)throw new Error('no figure');
+ const p=pool[Math.floor(Math.random()*pool.length)];(S.gameUsedWho=S.gameUsedWho||[]).push(p.name);if(S.gameUsedWho.length>120)S.gameUsedWho.shift();
+ return {name:p.name,aliases:[p.name,...(p.aliases||[])],kind:kind.replace(/^an? /,'')};
+}
+async function whoJudge(G,t,opening){
+ const stage=G.asked<6?'vague (era, field or general feel only)':G.asked<12?'medium (a known deed or trait, still no names of works, places tied only to them, or relatives)':'strong (a famous achievement, but never the name itself)';
+ return await gameJSON(`"Who am I?" game. The secret famous person is: ${G.name}. Questions so far: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\n${opening?'Write the opening clue.':`The player just said (speech recognition, a word may be misheard): "${t}"\nClassify it. kind: "question" (yes/no question about the person), "guess" (they name someone), "clue" (they ask for a hint), or "other". answer: for a question or guess, the truthful answer: "yes", "no", or "sort of"; empty otherwise. correct_guess: true only if they named this exact person.`}\nAlso write clue: one short first-person line (under 20 words) the person could say about themselves, ${stage}. The clue must NOT contain their name, any part of their name, or anything that gives it away instantly. ${opening?'':'For a question, the clue may add a little colour to the answer; for "other", leave it empty unless they asked for help.'}`,
+  {type:'object',properties:{kind:{type:'string',enum:['question','guess','clue','other']},answer:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'},clue:{type:'string'}},required:['kind','answer','correct_guess','clue'],additionalProperties:false});
+}
+const TRIV_CATS=['geography','science','animals','food and drink','movies','music','sports','space','the human body','inventions','world history','art','language and words','mythology','technology','famous landmarks','nature','pop culture'];
+async function trivQ(G){
+ const cat=TRIV_CATS[Math.floor(Math.random()*TRIV_CATS.length)];
+ const o=await gameJSON(`Write one trivia question about ${cat} for a spoken trivia duel. Medium difficulty, one clear short answer, no multiple choice, under 25 words. Avoid these earlier questions: ${(G.asked||[]).slice(-15).join(' | ')||'none'}. Give the answer and 1 to 4 accepted alternative answers.`,
+  {type:'object',properties:{question:{type:'string'},answer:{type:'string'},accept:{type:'array',items:{type:'string'}}},required:['question','answer','accept'],additionalProperties:false});
+ (G.asked=G.asked||[]).push(o.question);return {cat,...o};
+}
+const trivScore=G=>`Score: them ${G.score.user}, you ${G.score.reina} (first to ${G.target} wins).`;
+function trivEnd(G){if(G.score.user>=G.target||G.score.reina>=G.target){const win=G.score.user>=G.target?'they':'you';S.game=null;return ` That ends the duel: ${win==='you'?'YOU win':'THEY win'}, ${G.score.user} to ${G.score.reina}. ${win==='you'?'Gloat, a lot.':'Be a sore loser, then admit they earned it.'} Offer a rematch.`}return ''}
+// returns true when it handled the message
+async function gamePrep2(t){
+ if(G_STARTWHO.test(t)&&!(S.game&&S.game.kind==='who')){
+  const f=await pickWho();S.game={kind:'who',name:f.name,aliases:f.aliases,asked:0,log:[],at:Date.now()};
+  let clue='';try{const j=await whoJudge(S.game,'',true);clue=nameIn(j.clue,f.aliases)?'':j.clue}catch(e){}
+  save();gameLen='medium';
+  gameCue=` Game started: Who Am I. You are secretly playing a famous person; the app knows who, you do not, and the app will feed you their answers and clues. Tell them in character: you're someone famous, they get 20 yes-or-no questions or can ask for a clue. ${clue?`Then give this opening clue as if it's you talking: "${clue}"`:'Then invite their first question.'} Never name anyone, never guess who you are.`;return true}
+ if(G_STARTTRIV.test(t)&&!(S.game&&S.game.kind==='trivia')){
+  const G={kind:'trivia',score:{user:0,reina:0},target:5,turn:'reina_asks',asked:[],at:Date.now()};G.q=await trivQ(G);S.game=G;save();gameLen='medium';
+  gameCue=` Game started: Trivia Duel, first to ${G.target} points. You take turns: you ask them one, then they ask you one. Say that in a breath, then ask your first question, exactly as written: "${G.q.question}" (Don't hint at the answer.)`;return true}
+ const G=S.game;if(!G||(G.kind!=='who'&&G.kind!=='trivia'))return false;G.at=Date.now();
+ if(G.kind==='who'){
+  let j={kind:isQ(t)?'question':'other',answer:'',correct_guess:false,clue:''};
+  try{j=await whoJudge(G,t,false)}catch(e){noteErr('game',e)}
+  if(j.correct_guess||nameIn(t,G.aliases)&&j.kind==='guess'){S.game=null;save();gameLen='medium';gameCue=` Who Am I: they got it! You were ${G.name}. Drop the act, react (a little sore, but impressed), say who you were, and offer another round.`;return true}
+  if(j.kind==='question'||j.kind==='guess'){G.asked++;G.log.push(`${t.slice(0,80)} -> ${j.answer||'?'}`)}
+  const left=20-G.asked;G.left=left;save();gameLen='medium';
+  if(left<=0){S.game=null;save();gameCue=` Who Am I: they've used all 20 questions. The answer to the last one is ${(j.answer||'no').toUpperCase()}. Then reveal: you were ${G.name}. Gloat.`;return true}
+  const clue=j.clue&&!nameIn(j.clue,G.aliases)?j.clue:'';
+  gameCue=j.kind==='question'||j.kind==='guess'?` Who Am I, in character as the secret famous person (you don't know who; never name anyone). The true answer to their ${j.kind} is: ${(j.answer||'no').toUpperCase()}. Say that answer in first person, in character, in a few words.${clue?` You can add this in-character line: "${clue}"`:''} Questions left: ${left}.`
+   :j.kind==='clue'?` Who Am I: they asked for a clue. Give this one in first person, in character: "${clue||'I did something people still talk about today.'}" Questions left: ${left}.`
+   :` Who Am I: that wasn't a question. React in character in a few words and tell them to keep asking or ask for a clue. Never name anyone. Questions left: ${left}.`;return true}
+ if(G.kind==='trivia'){
+  gameLen='medium';
+  if(G.turn==='reina_asks'){
+   let ok=false;const n=norm(t);ok=[G.q.answer,...(G.q.accept||[])].some(a=>{const x=norm(a).trim();return x.length>1&&n.includes(' '+x+' ')});
+   if(!ok){try{const j=await gameJSON(`Trivia grading. Question: "${G.q.question}" Correct answer: "${G.q.answer}" (also accept: ${(G.q.accept||[]).join(', ')}). The player said (speech recognition, may mishear): "${t}". Is that a correct answer? Be fair with spelling, word order and minor misheard words. If they did not attempt an answer (chat, asking to repeat), say attempted false.`,{type:'object',properties:{attempted:{type:'boolean'},correct:{type:'boolean'}},required:['attempted','correct'],additionalProperties:false});
+     if(!j.attempted){gameCue=` Trivia Duel: they didn't answer yet. React briefly and repeat your question: "${G.q.question}" ${trivScore(G)}`;return true}ok=j.correct}catch(e){noteErr('game',e)}}
+   if(ok)G.score.user++;
+   const end=trivEnd(G);G.turn='user_asks';save();
+   gameCue=` Trivia Duel: they answered your question. They are ${ok?'RIGHT':'WRONG'}; the answer is ${G.q.answer}. ${ok?'Grumble but give them the point.':'Gloat a little and tell them the answer.'} ${trivScore(G)}`+(end||' Now it is their turn: tell them to ask you one.');return true}
+  if(G.turn==='user_asks'){
+   let j=null;try{j=await gameJSON(`Trivia duel. The player is asking the opponent a trivia question. They said (speech recognition, may mishear): "${t}". Is it a trivia question with a definite factual answer? If yes give the correct answer, a plausible but wrong answer, and difficulty easy, medium or hard.`,{type:'object',properties:{is_question:{type:'boolean'},answer:{type:'string'},wrong:{type:'string'},difficulty:{type:'string',enum:['easy','medium','hard']}},required:['is_question','answer','wrong','difficulty'],additionalProperties:false})}catch(e){noteErr('game',e)}
+   if(!j||!j.is_question){gameCue=` Trivia Duel: it's their turn to ask you a trivia question, but that wasn't one with a clear answer. Tell them to ask you a real trivia question. ${trivScore(G)}`;return true}
+   const knows=Math.random()<({easy:0.85,medium:0.65,hard:0.4}[j.difficulty]||0.65);if(knows)G.score.reina++;
+   const end=trivEnd(G);
+   if(!end){G.turn='reina_asks';G.q=await trivQ(G)}save();
+   gameCue=` Trivia Duel: they asked you a question. Answer with this, confidently, in a few words: "${knows?j.answer:j.wrong}". Then the app says you are ${knows?'RIGHT':'WRONG (the real answer is '+j.answer+')'}: ${knows?'gloat briefly':'admit it, a little embarrassed'}. ${trivScore(G)}`+(end||` Then ask your next question, exactly as written: "${G.q.question}"`);return true}
+ }
+ return false;
+}
+
+/* ---------- murder mystery (mystery.js): the app holds the case; she only ever gets the lines for this turn ---------- */
+const mystery=createMystery({S,save,bill,model:MODEL,backups:BACKUP_CASES,client:()=>client,err:e=>noteErr('mystery',e),plain:t=>parse(t).text,
+ otherGame:t=>[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV].some(r=>r.test(t)),
+ log:o=>{const x=curSess();(x.mystery=x.mystery||[]).push(o);saveSess()},
+ // says a line of its own as soon as nobody is talking (gives up after 3 minutes; the case is still there)
+ announce:(t,mood)=>{const t0=Date.now();const go=()=>{if(Date.now()-t0>180e3)return;if((phase!=='idle'&&phase!=='listening')||isSpeaking()||inSpeech||earOpen||liveEl||document.hidden)return void setTimeout(go,1000);
+  setMood(mood);bubble('r',t);S.msgs.push({role:'assistant',content:'[mood:'+mood+'] '+t});S.last=Date.now();note('r',t);save();spoken='';try{say(t)}catch(e){}};go()}});
 
 /* ---------- conversation turn ---------- */
 let phase='idle',live=false,stream=null,turn=0,curEl=null,curText='';
@@ -1154,6 +1263,7 @@ bigTalk=bigTalk||newsTurn||researchTurn||LONG_ASK.test(q)}const w=(text||'').spl
  try{
   newsDigest=null;
   try{await gamePrep(text||(S.msgs[S.msgs.length-1]||{}).content||'')}catch(e){gameCue='';noteErr('game',e)}
+  parseFix=!!gameCue;if(gameCue)turnHint=gameLen||(turnHint==='long'?'long':'medium');
   if(my!==turn)return;
   if(newsTurn||researchTurn){const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';newsDigest=researchTurn&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3?{ok:true,digest:lastDigest}:await newsLookup(researchTurn&&FOLLOW_ASK.test(q0)?realAsk()+' ('+q0+')':q0,researchTurn?'research':'news');if(my!==turn)return}
   curText='';
@@ -1176,13 +1286,14 @@ bigTalk=bigTalk||newsTurn||researchTurn||LONG_ASK.test(q)}const w=(text||'').spl
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');
   // she was cut at the word limit: end on a keep-going question (unless she already asked one)
-  let addQ='';if(p.trimmed&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
+  let addQ='';if(p.trimmed&&!mystery.turn&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
   if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow){flush(curText,true);if(addQ)sayPart(addQ)}else say(p.text);
   sayEnd();
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now(),limit=v4On()?6500:3500;const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=limit&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
-  try{gameAfter(p.text)}catch(e){}
+  try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
+  parseFix=false;
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);lastReply=holdText?{msg:S.msgs[S.msgs.length-1],el,line:sess?.lines?.[sess.lines.length-1]}:null;
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
@@ -1215,6 +1326,7 @@ Permanent profile of the user so far: ${JSON.stringify(S.profile||{})}
 Return the updated profile, one fixed slot each: ${PSLOTS.map(([k,l,d])=>k+' ('+d+')').join('; ')}. Keep everything already there unless the conversation shows it changed (new job, graduated, breakup, new pet): then update it. Only facts the user actually stated. Empty string if unknown.
 Recent conversation:
 ${recent}
+${mystery.memoryNote()}
 
 Rules for closeness: move up at most one level, only if the recent conversation had a real moment (the user shared something personal, made her laugh, or won an argument); never drop more than one level. Notes keep concrete facts about the user worth knowing later (names, plans, preferences, running jokes, arguments she lost), under 700 characters.`}]});
   bill('claude-haiku-5-5',r.usage);
@@ -1308,7 +1420,7 @@ function sttPartial(u,text){
  if(herRecent()){
   const nw=novelWords(text),all=words(text);
   // her own voice echoing back: don't show it, don't stop her
-  if(nw.length<2||nw.length/Math.max(1,all.length)<0.5)return;
+  if(nw.length<(herWarmMs<WARM_MS?3:2)||nw.length/Math.max(1,all.length)<0.5)return;
   if(!u.barged&&(phase==='speaking'||phase==='thinking'||isSpeaking())){u.barged=true;bargeReset();if(interrupt())logCut('words')}
  }
  if(!liveEl)showLive();liveEl.textContent=text;
@@ -1378,7 +1490,7 @@ function onTranscript(t){
 
 /* ---------- listening: Scribe v3 Live ----------
    The phone only decides when to send sound. The model hears the whole turn and decides when you're done. */
-let ears=null,earsOff=false,earOpen=false,earText='',earQuiet=0,earMs=0,earAsked=0,earPre=[],earLoud=0,earBarged=false,heldSeg='',draft=null;
+let ears=null,earsOff=false,earOpen=false,earText='',earQuiet=0,earMs=0,earAsked=0,earPre=[],earLoud=0,earBarged=false,earClear=false,heldSeg='',draft=null;
 function earsNew(){return !!elKey&&!sttOff&&!earsOff}
 // her body reacts to you talking: same signals, from this listening path
 {const scene=window.reinaScene;window.reinaScene=()=>{const x=scene();if(earsNew()){x.you=live&&!micPaused&&earOpen&&!isSpeaking();x.youMs=earMs;x.quietMs=earQuiet}return x}}
@@ -1395,11 +1507,12 @@ function earsStart(){
  ears.open();
 }
 function earsStop(){if(ears){ears.close();ears=null}dropDraft();earReset();heldSeg=''}
-function earReset(){earOpen=false;earText='';earQuiet=0;earMs=0;earAsked=0;earLoud=0;earPre=[];earBarged=false;ears?.end()}
+function earReset(){earOpen=false;earText='';earQuiet=0;earMs=0;earAsked=0;earLoud=0;earPre=[];earBarged=earClear=false;ears?.end()}
 function clearLive(){liveEl?.remove();liveEl=null}
 function earBegin(){
  if(!ears||ears.closed)earsStart();
  earOpen=true;earText='';earQuiet=0;earMs=0;earAsked=0;earBarged=false;
+ earClear=!isSpeaking()&&Date.now()-lastSpeakEnd>1200; // you started once her voice had died away, so it can't be her echo even if you use her words
  ears.begin();const pre=earPre;earPre=[];for(const c of pre){use.sttMs+=c.length/16;ears.push(c)}
 }
 function earFrame(pcm,rms,ms,thr){
@@ -1411,6 +1524,7 @@ function earFrame(pcm,rms,ms,thr){
   return;
  }
  earMs+=ms;use.sttMs+=ms;ears.push(pcm);if(!earOpen)return;
+ if(earClear&&!earText&&isSpeaking())earClear=false; // opened by a noise, and now she's talking: it could be her
  earQuiet=rms>thr*0.6?0:earQuiet+ms;
  if(!earText){
   floor=floor*0.98+rms*0.02; // steady noise with no words in it: learn it
@@ -1420,7 +1534,7 @@ function earFrame(pcm,rms,ms,thr){
 }
 // Her own voice can come back through the speaker. Cut her words off the front of what was heard.
 function stripEcho(t){
- if(!herRecent())return t;
+ if(!herRecent()||earClear)return t;
  mineSet();const mine=' '+words(said.map(x=>x.t).join(' ')).join(' ')+' ',parts=t.split(/\s+/);let k=0;
  for(let i=1;i<=parts.length;i++){const w=words(parts.slice(0,i).join(' ')).join(' ');if(w&&mine.includes(' '+w+' '))k=i;else if(w)break}
  return k>=3?parts.slice(k).join(' '):t;
@@ -1432,22 +1546,22 @@ const CUT_IN=/^\s*(stop|wait|hold on|hey|reina|no|shut up)\b/i;
 function earPartial(raw){
  earText=raw;const text=stripEcho(raw);if(!text||draft&&!speakGate.open)return;
  if(phase==='speaking'&&!earBarged&&NODDING.test(text))return;
- if(herRecent()&&!earBarged){
+ if(herRecent()&&!earBarged&&!earClear){
   const nw=novelWords(text),all=words(text);
-  if(!((CUT_IN.test(text)||STOP_ASK.test(text))&&nw.length)&&(nw.length<2||nw.length/Math.max(1,all.length)<0.5))return;
+  if(!((CUT_IN.test(text)||STOP_ASK.test(text))&&nw.length)&&(nw.length<(herWarmMs<WARM_MS?3:2)||nw.length/Math.max(1,all.length)<0.5))return;
   earBarged=true;
  }
  if(phase==='speaking'||phase!=='thinking'&&isSpeaking()){bargeReset();if(interrupt())logCut('words')}
  else if(phase==='thinking'){if(STRAY.test(text))return;interrupt();owed=true} // you added something before she answered: she'll answer both
  if(!liveEl)showLive();liveEl.textContent=(heldSeg+' '+text).trim();log.scrollTop=log.scrollHeight;
 }
-function heard(raw){const t=stripEcho((raw||'').replace(/\s+/g,' ').trim());return !t||HALLU.test(t)||isEcho(t)&&!earBarged?'':t}
+function heard(raw){const t=stripEcho((raw||'').replace(/\s+/g,' ').trim());return !t||HALLU.test(t)||!earClear&&isEcho(t)&&(!earBarged||words(raw).length>3&&!novelWords(raw).length)?'':t} // a loud echo can look like you cutting in, but then every word is hers
 /* A draft is her reply prepared while you may still be talking. If you carry on, it is undone as if it never happened. */
-const DRAFT_KEYS=['userCount','avgWords','lenBias','last','noCount'];
+const DRAFT_KEYS=['userCount','avgWords','lenBias','last','noCount','pad'];
 function startDraft(t){
  if(phase==='thinking'||phase==='speaking')interrupt();
  const l=S.msgs[S.msgs.length-1];
- draft={t,n:S.msgs.length,tail:l&&l.content,keys:DRAFT_KEYS.map(k=>S[k]),game:JSON.stringify([S.game||null,S.pad||null]),pads:sess?.pads?.length||0,sess,lines:sess?.lines?.length||0,turns:sess?.turns||0};
+ draft={t,n:S.msgs.length,tail:l&&l.content,keys:DRAFT_KEYS.map(k=>S[k]),pads:sess?.pads?.length||0,sess,lines:sess?.lines?.length||0,turns:sess?.turns||0};
  clearLive();closeGate();send(t,true);
 }
 function dropDraft(){
@@ -1458,17 +1572,21 @@ function dropDraft(){
  const els=log.querySelectorAll('.m.u:not(#liveU)'),el=els[els.length-1];
  if(added)el?.remove();else if(d.n){S.msgs[d.n-1].content=d.tail;if(el&&S.msgs[d.n-1].role==='user')el.textContent=d.tail}
  DRAFT_KEYS.forEach((k,i)=>{S[k]=d.keys[i]});
- [S.game,S.pad]=JSON.parse(d.game); // the question count, score and notepad go back too
  restoreTurnState();
  if(sess&&sess===d.sess){if(sess.lines)sess.lines.length=Math.min(sess.lines.length,d.lines);if(sess.pads)sess.pads.length=Math.min(sess.pads.length,d.pads);sess.turns=d.turns;saveSess()}
  save();
+}
+// Games look each message up with their own small requests and move the score on, so they wait until you're really done.
+function gameTurn(t){
+ const her=[...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'';
+ return !!(S.game||S.mystery&&!S.mystery.paused||S.mysteryInvite?.open||[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV,/\b(murder|mystery|detective)\b/i].some(r=>r.test(t))||/\b(murder|mystery|detective)\b/i.test(her));
 }
 function earEager(raw){
  if(raw)earText=raw;
  const t=(heldSeg+' '+heard(raw)).trim();
  if(!live||draft||!t||straySound(t)||phase==='speaking'||STOP_ASK.test(t))return;
  if(NEWS_ASK.test(t)||RESEARCH_ASK.test(t)||Date.now()-(S.lastNewsAt||0)<4*60e3||FOLLOW_ASK.test(t)&&S.msgs.slice(-4).some(m=>RESEARCH_ASK.test(m.content)))return; // may need a paid web search: wait until you're really done
- if(G_START20.test(t)||G_START2T.test(t)||S.game?.kind==='2t'&&!S.game.awaiting&&G_AGAIN.test(t))return; // starts a game round, which takes its own small request
+ if(gameTurn(t))return;
  startDraft(t);
 }
 function earResumed(raw){
@@ -1503,23 +1621,30 @@ let micStream=null,actx=null,proc=null,micPaused=false,liveEl=null;
 const words=s=>s.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 // everything she said in the last 30 s, so her own voice coming back through the speaker is recognised
 const said=[];
+const FILLER=new Set(['um','uh','uhh','umm','hmm','hm','mm','oh','ah','okay','ok','like','so','yeah','it\'s','its','the','a','i','and']);
+const lev1=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
+// is this heard word probably her own voice, misheard? ("ready" for "already", "agree" for "agreed")
+function hersLike(w,mine){if(mine.has(w)||FILLER.has(w))return true;if(w.length<4)return false;for(const m of mine){if(m.length>=4&&(m.includes(w)||w.includes(m)||lev1(w,m)))return true}return false}
 function mineSet(){const now=Date.now();while(said.length&&now-said[0].at>30000)said.shift();return new Set(words(said.map(x=>x.t).join(' ')+' '+spoken))}
 function herRecent(){return isSpeaking()||phase==='speaking'||Date.now()-lastSpeakEnd<4000}
 function isEcho(t){
  if(!herRecent())return false;
  const w=words(t);if(!w.length)return true;
+ // "Desmond." right after she says "Desmond" is you answering her, once her voice has had time to die away
+ if(!isSpeaking()&&Date.now()-lastSpeakEnd>1200&&w.length<9&&mystery.expects(t)&&(w.length<3||!(' '+words(said.map(x=>x.t).join(' ')).join(' ')+' ').includes(' '+w.join(' ')+' ')))return false;
  const mine=mineSet();
- return w.filter(x=>mine.has(x)).length/w.length>=0.6;
+ const share=w.filter(x=>hersLike(x,mine)).length/w.length;
+ return share>=(w.length<=3||herWarmMs<WARM_MS?0.5:0.6);
 }
 // words you said that she didn't: used to decide whether you're really cutting in
-function novelWords(t){const mine=mineSet();return words(t).filter(x=>!mine.has(x))}
+function novelWords(t){const mine=mineSet();return words(t).filter(x=>!hersLike(x,mine))}
 function showLive(){
  if(!liveEl){liveEl=document.createElement('div');liveEl.id='liveU';liveEl.className='m u live';log.querySelector('.empty')?.remove();log.append(liveEl)}
  liveEl.textContent='…';log.scrollTop=log.scrollHeight;
 }
 // voice activity detection
 // cut-in: tell your voice apart from hers leaking out of the speakers by comparing the mic with what she's playing
-let echoG=null,micS=0,outHist=[],overMs=0,quietMs=0,ducked=false,bargeT0=0;
+const WARM_MS=8000;let herWarmMs=0,echoG=null,micS=0,outHist=[],overMs=0,quietMs=0,ducked=false,bargeT0=0;
 function logCut(how,extra){
  const rec=Object.assign({at:new Date().toISOString(),how,stopMs:bargeT0?Date.now()-bargeT0:null,phase,micWhileTalking:S.micWhileTalking},extra||{});
  S.cutLog=(S.cutLog||[]).concat(rec).slice(-40);
@@ -1542,8 +1667,12 @@ function onFrame(buf){
  // her echo arrives a little late and in bursts, so compare against her loudest moment in the last ~0.4 s, and smooth the mic over ~0.1 s
  outHist.push(out);if(outHist.length>10)outHist.shift();const outRef=herTurn?Math.max(...outHist):0;
  micS=micS*0.5+rms*0.5;
- const thr=herTurn?Math.max(0.016,floor*4,echoG*outRef*3):Math.max(0.012,floor*3.2);
- if(herTurn&&outRef>0.02&&!overMs){const r=Math.min(micS/outRef,2);echoG=r>echoG?(r<echoG*3?echoG*0.92+r*0.08:echoG):echoG*0.96+r*0.04;S.echoG=echoG} // tracks the loud end of her echo // learn how much of her leaks in, from frames that aren't you
+ // the phone's echo cancelling needs a few seconds of her voice to settle after the mic opens: be much stricter until then,
+ // and never trust a learned echo level of zero (it hid her voice leaking back at the start of calls)
+ if(herTurn)herWarmMs+=ms;
+ const warm=herWarmMs<WARM_MS,eg=Math.max(echoG,warm?0.12:0.05);
+ const thr=herTurn?Math.max(0.016,floor*4,eg*outRef*3):Math.max(0.012,floor*3.2);
+ if(herTurn&&outRef>0.02&&!overMs){const r=Math.min(micS/outRef,2);echoG=r>echoG?(r<Math.max(echoG,0.03)*3?echoG*0.92+r*0.08:echoG*0.99+r*0.01):echoG*0.96+r*0.04;S.echoG=echoG} // tracks the loud end of her echo // learn how much of her leaks in, from frames that aren't you
  if(herTurn&&S.micWhileTalking!==false){
   if(rms>thr&&micS>thr*0.7){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
   if(overMs>=130&&!ducked){ducked=true;duck(true)} // drop her volume as soon as you start
@@ -1647,7 +1776,8 @@ function startLive(){
  ensureAudio();
  if(SY){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
  if(!sttOn())loadEars();
- live=true;micPaused=false;inSpeech=false;loud=0;earReset();earsStart();setPhase('listening');
+ live=true;micPaused=false;inSpeech=false;loud=0;herWarmMs=0;setPhase('listening');
+ earReset();earsStart();
  openMic().then(()=>{recStart();if(!sttOn()&&!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
   noteErr('mic',e);live=false;setPhase('idle');document.body.dataset.phase='off';
   sys(e&&e.name==='NotAllowedError'?micHelp():'The microphone didn’t start ('+(e&&(e.name||e.message))+'). Tap Talk again.');
@@ -1724,7 +1854,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261222234230');if(!r.ok)throw new Error('model '+r.status);
+  const r=await fetch('./models/reina.vrm.enc?v=20261223063705');if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
@@ -1745,7 +1875,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261222234230'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261223063705'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -1759,7 +1889,7 @@ function grow(){msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeig
 msg.addEventListener('input',grow);
 $('reset').addEventListener('click',()=>{
  const r=$('reset');
- if(r.dataset.arm){hush();S.msgs=[];S.notes='';S.level=1;S.chats=1;S.userCount=0;save();render();setMood('neutral');r.textContent='New chat';delete r.dataset.arm;return}
+ if(r.dataset.arm){hush();S.msgs=[];S.notes='';S.level=1;S.chats=1;S.userCount=0;mystery.reset();save();render();setMood('neutral');r.textContent='New chat';delete r.dataset.arm;return}
  r.dataset.arm=1;r.textContent='Erase her memory?';
  setTimeout(()=>{r.textContent='New chat';delete r.dataset.arm},4000);
 });

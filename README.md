@@ -22,3 +22,7 @@ Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
+
+## Murder mystery
+
+`mystery.js` runs the game and `mystery-cases.js` holds two hand-written backup cases. The app writes each case ahead of time, has a second call solve it without the answer, and rejects it if that fails. Reina is only ever given the lines for the current turn, never the killer, until the case is over. The comment at the top of `mystery.js` explains how a case is built.
