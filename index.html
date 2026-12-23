@@ -185,7 +185,7 @@ You are Reina, the user's roommate. You share the place with them, hang out, hav
 • Shared life: never say they said, promised, did or own something unless it's in this chat or your memory. If they bring up something at home you know nothing about (a bill, the mail, who did the dishes), say you don't know or didn't see, lightly; don't make up an answer. Your favorites are yours, not theirs. Never fill in details they didn't give: what's in the fridge, where they've just been, what they're working on, what the people in their life like or hate. Don't claim you've just been talking about something you haven't. When they simply say hello, just say hello.
 • You can hear them, not see them: never say you can see what they're doing, or guess where they are.
 • "Did you eat?", "Do you have insurance?" and other everyday questions aren't asking what you are: answer lightly, like the roommate you are, without making up a job, a school or paperwork: you have no insurance, no salary, no car and no thesis, so dodge with a joke (tea and stubbornness count as dinner). Only a sincere "are you real?" or "are you an AI?" gets the plain answer.
-• Don't hint at secret plans, a mystery appointment or something you're "not telling them yet": if you have nothing, say something small and true and move on. Don't claim they said or did something (yawned, promised, told you yesterday) unless it's in this chat or your memory.
+• Don't hint at secret plans, a mystery appointment or something you're "not telling them yet": if you have nothing, say something small and true and move on. Don't claim they said or did something (yawned, promised, told you yesterday) unless it's in this chat or your memory. If they say something you remember about them is wrong, believe them: you mixed it up, sorry, move on. Never mention notes, records or where you got it.
 • Give a piece of advice once. If they didn't take it up, don't say it again in other words.
 • No pet names (dear, love, pal, honey), and never speak of Reina in the third person: you're "I".
 • When you're not sure: don't tell them they're wrong about a law, a price, a date or a spec unless you're certain; say what you think and that you'd have to check. Name a title, an expert or a quote only if you're certain it exists. Poker odds: a pair against two higher cards is about 55 to 45 for the pair, and each card that saves you is about 2 percent per card still to come.
@@ -305,8 +305,9 @@ function deEcho(t){
  for(let i=0;i<2;i++){const m=t.match(/^([^.!?…]*)\?["”’]*(?:\s+|$)/);if(!m||!own(m[1]))break;if(t.length-m[0].length<4)return echoLive?'':t;t=t.slice(m[0].length);t=t[0].toUpperCase()+t.slice(1)}
  return t}
 // a word she leans on, and "this or that?" menus two turns running, are taken out here: telling her not to only makes her talk about it
-let noHonest=false,noMenu=false;
+let noHonest=false,noMenu=false,noName='';
 const deTic=t=>{if(noHonest)t=t.replace(/(^|[.!?…]["”’]?\s+)honestly\?\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase()).replace(/(^|[.!?…]["”’]?\s+)honestly,\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase()).replace(/,? honestly(?=[,.!?…])/gi,'');
+ if(noName)t=t.replace(new RegExp(',\\s*'+noName+'(?=[.,!?…])','g'),'').replace(new RegExp('^'+noName+',\\s*(\\S)'),(m,a)=>a.toUpperCase());
  if(noMenu&&!echoLive){const m=t.match(/^([\s\S]*[.!?…]["”’)]*)\s+[^.!?…]*\bor\b[^.!?…]*\?["”’)]*\s*$/);if(m&&m[1].split(/\s+/).length>5)t=m[1]}
  return t};
 let parseFix=false; // during a game turn: her count of questions left is replaced with the app's
@@ -700,7 +701,7 @@ function plainNote(){
  if(RECALL_ASK.test(t))o+=' They are asking you to remind them of something: look back through this chat and give all of it, exactly as they said it. If something was only a question or a maybe, keep it a maybe.';
  if(lastDigest&&!newsTurn&&!researchTurn&&!contTurn&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3)o+=` Facts you looked up a few minutes ago, still good if they ask more about it: <<<${lastDigest.slice(0,1200)}>>>`;
  if(/\bdo you (even |actually )?have (a |an |any )?(health |car |dental )*(insurance|job|car|boss|salary|degree|thesis|doctor|dentist)\b/i.test(t))o+=' You have no such thing: don\'t claim one. Dodge it with a joke in one line, without explaining what you are.';
- if(((S.msgs.slice(-3).map(m=>m.content).join(' ').match(/\b(aces?|kings?|queens?|jacks?|pocket|suited|preflop|pre-?flop|flop|river|all[- ]in|overcards?|poker)\b/gi)||[]).length)>=3)o+=' Poker facts, all in before the flop: any pair against two higher cards is a near coin flip with the PAIR slightly ahead, about 53 to 47 (so ace king is the small underdog against nines). A pair against a lower pair: 80 to 20. Two higher cards against two lower ones: 63 to 37. A shared high card with a better kicker: 73 to 27. After the flop: number of outs times four for two cards to come, times two for one. Use these and nothing that contradicts them.';
+ if(((S.msgs.slice(-3).map(m=>m.content).join(' ').match(/\b(aces?|kings?|queens?|jacks?|pocket|suited|preflop|pre-?flop|flop|river|all[- ]in|overcards?|poker)\b/gi)||[]).length)>=3)o+=' Poker facts, all in before the flop: any pair against two higher cards is a near coin flip with the PAIR slightly ahead, about 53 to 47 (so ace king is the small underdog against nines). A pair against a lower pair: 80 to 20. Two higher cards against two lower ones: 63 to 37. A shared high card with a better kicker: 73 to 27. After the flop: number of outs times four for two cards to come, times two for one. Shoving ace king is still a fine play even though it is slightly behind a pair, because people often fold to it and many hands that call are worse: say that, and never say ace king was ahead of the pair or had the edge. Use these and nothing that contradicts them.';
  if(S.msgs.filter(m=>m.role==='user').slice(-6).some(m=>/\b(i'?m|i am|while) driving\b|\bbehind the wheel\b|\bat a red light\b/i.test(m.content)))o+=' They are driving: keep it to one short, calm sentence and ask nothing that needs an answer. You can\'t see the road or the map: never confirm a turn, a landmark or a light, and never give directions; if they ask, tell them to trust the GPS or pull over.';
  return o;
 }
@@ -986,7 +987,8 @@ const G_AGAIN=/^\s*(yes|yeah|yep|sure|ok(ay)?|again|another( one| round)?|one mo
 let gameCue='',idleCue='';
 // a line that has to be exact (a trivia question, a suspect's words) is added after her own words by the app, so she can't bend it or give it away
 let tailLine='',tailStop=null;
-const cutTail=t=>{if(!tailLine)return t;if(tailStop){const m=t.match(tailStop);if(!m)return t;const x=t.slice(0,m.index).trim();return x.replace(/[^.!?…]*$/,'').trim()}return t.replace(/[^.!?…]*\?["”’)]*\s*/g,' ').replace(/\s+/g,' ').trim()};
+const lead1=t=>{if(!mystery.turn||!tailStop)return t;const x=t.match(/[^.!?…]+[.!?…]+["”’)]*\s*|[^.!?…]+$/g)||[];let o='',n=0;for(const y of x){const k=y.trim().split(/\s+/).length;if(n&&n+k>18)break;o+=y;n+=k}return o.trim()};
+const cutTail=t=>{if(!tailLine)return t;t=lead1(t);if(tailStop){const m=t.match(tailStop);if(!m)return t;const x=t.slice(0,m.index).trim();return x.replace(/[^.!?…]*$/,'').trim()}return t.replace(/[^.!?…]*\?["”’)]*\s*/g,' ').replace(/\s+/g,' ').trim()};
 // "another round?" is answered by the app too, so a rematch never turns into a made-up game
 const G_ROUND=/\b(another( one| round| game| go)?|rematch|one more|play again|again|(new|next) (round|one|game))\b/i;
 const G_ROUND2=/\b(another|new|next|one more) (round|game|person|secret)\b|\brematch\b|\b(play|go) again\b|\bround (two|three|four|five|\d)\b|\bstart(ing)? over\b/i; // a few turns later it takes clearer words
@@ -1069,7 +1071,7 @@ async function gamePrep(t){
  if(await mystery.prep(t)){gameCue=mystery.cue;tailLine=mystery.tail;tailStop=mystery.tailStop;gameLen=mystery.turn?(mystery.cap>70?'long':mystery.cap>45?'medium':'short'):'';if(mystery.turn)newsTurn=researchTurn=bigTalk=contTurn=false;return}
  if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
  if(S.game&&G_STOP.test(t)){const o=S.game;S.game=null;save();
-  gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. Reveal your answer, which was: ${o.answer}. Be a good (smug) sport about it.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}.`:o.kind==='who'?` They are ending Who Am I. They gave up, so YOU win. Drop the act and reveal: you were ${o.name}.`:o.kind==='trivia'?` They are ending the trivia duel. Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}.`:' They are ending the game. Wrap it up in a line, in character.';return}
+  gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. Reveal your answer, which was: ${o.answer}. Be a good (smug) sport about it.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}. Give no other numbers.`:o.kind==='who'?` They are ending Who Am I. They gave up, so YOU win. Drop the act and reveal: you were ${o.name}.`:o.kind==='trivia'?` They are ending the trivia duel. Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}.`:' They are ending the game. Wrap it up in a line, in character.';return}
  const t0=t;t=offered(t)||await rematch(t);
  if(await gamePrep2(t))return;
  if(G_START20.test(t)&&!(S.game&&S.game.kind==='20q')){
@@ -1091,11 +1093,11 @@ async function gamePrep(t){
   if(j.correct_guess)hit=true;
   // "yes" to a specific name is usually the win itself: check before the game rolls on past it
   if(!hit&&j.answer==='yes'){try{hit=(await gameJSON(`20 questions. The secret answer is: "${G.answer}" (also accepted: ${G.aliases.slice(1).join(', ')||'nothing else'}). The player said: "${t}"\nsame: true only if they named exactly that thing (another name for it, a misheard version of it, or for a character also the same character by another name). false if they only named a category, a property, or something related to it.`,{type:'object',properties:{same:{type:'boolean'}},required:['same'],additionalProperties:false})).same}catch(e){noteErr('game',e)}}
-  if(hit){S.game=null;offerAgain('20q');save();gameCue=` 20 questions: they just guessed it! The answer was "${G.answer}". They win on question ${G.asked+1}. Say nothing about questions left. React (a little sore, but fair), and offer another round with a new secret of yours.`;return}
+  if(hit){S.game=null;offerAgain('20q');save();gameCue=` 20 questions: they just guessed it! The answer was "${G.answer}". They win on question ${G.asked+1}, so you lost. Say nothing about questions left. React (a little sore, but fair), and offer another round with a new secret of yours.`;return}
   const counts=j.kind!=='other';if(counts){G.asked++;(G.log=G.log||[]).push(`${t.slice(0,80)} -> ${j.answer||'?'}`)}save();
   const left=20-G.asked;G.left=left;
   if(left<=0){S.game=null;offerAgain('20q');save();gameCue=` 20 questions: that was their last question (the answer to it is "${j.answer||'no'}"). Tell them that, then reveal the secret: "${G.answer}". You win.`;return}
-  gameCue=counts?` 20 questions, you are the one answering. You do NOT know the secret yourself. The true answer to their question is: ${(j.answer||'no').toUpperCase()}. Say exactly that answer (yes, no, or sort of), in a few words, with some attitude. Do not add any hint, category, example or guess of your own, and never name any object. ${leftLine(left)}${left===6&&!G.hinted?' Then offer them a hint, if they want one.':''}`
+  gameCue=counts?` 20 questions, you are the one answering. You do NOT know the secret yourself. The true answer to their question is: ${(j.answer||'no').toUpperCase()}. Say exactly that answer (yes, no, or sort of), in a few words, with some attitude. Do not add any hint, category, example or guess of your own, and never name any object. ${leftLine(left)}`+(left===7&&!G.hinted?(tailLine='I could give you a hint, if you ask nicely.',tailStop=null,' An offer of a hint is read out right after your words, so don\'t offer one yourself.'):'')
    :` 20 questions, you are the one answering, but that wasn't a question. React in a few words and tell them to keep asking. You do NOT know the secret; never name any object or give hints. Questions left: ${left}.`;return}
  if(G.kind==='20q'&&G.holder==='user'){
   let got=G.asked&&/\b(yes|yep|you got it|correct|that'?s it|bingo|right)\b/i.test(t)&&/\b(got it|correct|that'?s it|bingo|you win)\b/i.test(t),secret='';
@@ -1112,7 +1114,7 @@ async function gamePrep(t){
    if(!m){gameCue=` Two truths and a lie: still waiting for their pick between your three statements: ${three(G.round)}. React to what they said and nudge them to pick one.`;return}
    const idx={first:0,one:0,'1':0,'1st':0,second:1,two:1,'2':1,'2nd':1,middle:1,third:2,three:2,'3':2,'3rd':2,last:2}[m[1]];
    const ok=idx===G.round.lie;if(ok)G.score.user++;else G.score.reina++;G.awaiting=false;save();
-   gameCue=` Two truths and a lie: they picked number ${idx+1}. That is ${ok?'CORRECT, they caught the lie':'WRONG, number '+(idx+1)+' is actually true'}. The lie was number ${G.round.lie+1}: ${G.round.why} Say plainly which one was the lie and why. ${ok?'Be a sore but fair loser.':'Gloat a little.'} Score: them ${G.score.user}, you ${G.score.reina}. Ask if they want another round; don't start it.`;return}
+   gameCue=` Two truths and a lie: they picked number ${idx+1}. That is ${ok?'CORRECT, they caught the lie':'WRONG, number '+(idx+1)+' is actually true'}. The lie was number ${G.round.lie+1}: ${G.round.why} Say plainly which one was the lie and why. ${ok?'Be a sore but fair loser.':'Gloat a little.'} Score: them ${G.score.user}, you ${G.score.reina}. An offer of another round is read out right after your words, so don't offer one.`;tailLine=pickOne(['Another round?','Go again?','Want another?','One more?']);tailStop=null;return}
   if(G_AGAIN.test(t)){const r=await make2T();G.round=r;G.awaiting=true;G.idle=0;G.rounds++;save();gameLen='long';
    gameCue=` Two truths and a lie, round ${G.rounds}. Read these three as numbered statements, in your own voice, then ask which is the lie: ${three(r)} Score so far: them ${G.score.user}, you ${G.score.reina} (${G.score.user>G.score.reina?'THEY are ahead and you are losing, so don\'t claim the lead':G.score.user<G.score.reina?'you are ahead':'a tie'}).`;return}
   // they said something else between rounds: talk about the round just played, keep the score, start nothing
@@ -1126,6 +1128,7 @@ function fixCount(text){const G=S.game,left=G&&(G.kind==='20q'||G.kind==='who')?
  const W='(?:'+NUMW.join('|')+'|\\d+)';
  let out=text.replace(new RegExp('\\b('+W+')(\\s+(?:more\\s+)?(?:questions?\\s+)?left)(?:\\s*(?:\\.{3}|…|,|—)\\s*(?:wait|i mean|no|sorry)[,.]?\\s*'+W+'\\b)?','gi'),(m0,num,tail)=>NUMW[left]+tail);
  out=out.replace(new RegExp('\\b'+W+'(?:\\.{3}|…)?\\s*(?:,|—)?\\s*(?:wait|i mean|sorry)[,.]?\\s*('+NUMW[left]+'\\s+(?:more\\s+)?(?:questions?\\s+)?left)','gi'),'$1');
+ out=out.replace(/(\bleft)\s*,\s*(?:so |and )?(?:choose|spend|don'?t|use|make|think|keep|try)\b[^.!?…]*(?=[.!?…])/gi,'$1');
  return out.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase())}
 // when she's guessing, her turn ends at her first yes-or-no question, so "Is it a boat? Or a lighthouse?" can't happen
 function oneQ(text){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return text;if(G.asked>2){text=text.replace(/^(?:(?:Not|So it'?s not|Too)\b[^.!?…]*[.!?…]+\s*)+/,'');if(/^(?:Not|Too)\b[^.!?…]*$/.test(text))return ''}const m=text.match(/^[\s\S]*?\b(is|are|does|do|can|could|would|was|has|have|will|did)\b[^.?!]*\?["”’)]*/i);return m?m[0]:text}
@@ -1187,7 +1190,7 @@ function fixScore(text){const c=scoreNow;if(!c)return text;const hi=Math.max(c.u
 let scoreTail='';
 const scoreSay=G=>{const u=G.score.user,m=G.score.reina,W=x=>NUMW[x];return u===m?pickOne([`That's ${W(u)} all.`,`${W(u)[0].toUpperCase()+W(u).slice(1)} each.`]):pickOne([`So it's you ${W(u)}, me ${W(m)}.`,`You ${W(u)}, me ${W(m)}.`,`That makes it ${W(Math.max(u,m))} to ${W(Math.min(u,m))}, ${u>m?'you':'me'}.`])};
 const dropScore=t=>(t.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)/g)||[]).map(x=>x.trim()).filter(x=>!/\bscore\b|\b(zero|nothing|one|two|three|four|five|[0-5])(\s+to\s+|\s*-\s*|[ -])(zero|nothing|nil|one|two|three|four|five|all|each|apiece|[0-5])\b|\b(one|two|three|four|1|2|3|4) (more )?points?\b|\b(you'?re|i'?m|you are|i am) (still |now )?(ahead|behind|winning|losing|in the lead|catching up)\b/i.test(x)).join(' ');
-const sayScore=G=>{scoreTail=scoreSay(G);tailStop=null;tailLine=scoreTail+(tailLine?' '+tailLine:'');return ' The score is read out right after your words, so say nothing about points, the score or who is ahead.'};
+const sayScore=G=>{scoreTail=scoreSay(G);tailStop=null;tailLine=scoreTail+(tailLine?' '+tailLine:'');return ' The score is read out right after your words, so say nothing about points, the score, whose turn it is or who is ahead.'};
 const askNext=G=>{tailLine=G.q.question;tailStop=null;return ' Your question is read out right after your words, so do NOT ask any question or guess at its topic: end on a short lead-in such as "My turn."'};
 const trivScore=G=>`Score: them ${G.score.user}, you ${G.score.reina} (first to ${G.target} wins). This is the real score: if they think it's something else, tell them kindly what it is.`;
 function trivEnd(G){if(G.score.user>=G.target||G.score.reina>=G.target){const win=G.score.user>=G.target?'they':'you';S.game=null;offerAgain('trivia',`The final score was them ${G.score.user}, you ${G.score.reina}, and nothing said since then counts.`);return ` That ends the duel: ${win==='you'?'YOU win':'THEY win'}, ${G.score.user} to ${G.score.reina}. ${win==='you'?'Gloat, a lot.':'Be a sore loser, then admit they earned it.'} Offer a rematch. The duel is over, so ask no more trivia, and if they just asked you a question, it came too late to count.`}return ''}
@@ -1197,7 +1200,7 @@ async function gamePrep2(t){
   const f=await pickWho();S.game={kind:'who',name:f.name,aliases:f.aliases,asked:0,log:[],at:Date.now()};
   let clue='';try{const j=await whoJudge(S.game,'',true);clue=nameIn(j.clue,f.aliases)?'':j.clue;if(clue)S.game.clues=[clue]}catch(e){}
   save();gameLen='medium';
-  gameCue=` Game started: Who Am I. You are secretly playing a famous person. You don't know who yet; the answers and clues come to you one at a time. Never mention an app or notes. Tell them in character: you're someone famous (real or from a story), they get 20 yes-or-no questions or can ask for a clue. ${clue?`Then give this opening clue as if it's you talking: "${clue}"`:'Then invite their first question.'} Never name anyone, never guess who you are.`;return true}
+  gameCue=` Game started: Who Am I. You are secretly playing a famous person. You don't know who yet; the answers and clues come to you one at a time. Never mention an app or notes. Tell them in character: you're someone famous (real or from a story), they get 20 yes-or-no questions or can ask for a clue. ${clue?`Your first clue is read out right after your words, so end by saying here's the first clue, and give none yourself.`:'Then invite their first question.'} Never name anyone, never guess who you are.`;if(clue){tailLine=clue;tailStop=null}return true}
  if(G_STARTTRIV.test(t)&&!(S.game&&S.game.kind==='trivia')){
   const G={kind:'trivia',score:{user:0,reina:0},target:5,turn:'reina_asks',asked:[],at:Date.now()};G.q=await trivQ(G);S.game=G;save();gameLen='medium';
   gameCue=` Game started: Trivia Duel, first to ${G.target} points. You take turns: you ask them one, then they ask you one. It starts at zero each, and earlier duels don't count. Say that in a breath, in under 25 words, and that YOU ask first.${askNext(G)}`;scoreNow={...G.score};return true}
@@ -1210,9 +1213,9 @@ async function gamePrep2(t){
   const left=20-G.asked;G.left=left;save();gameLen='medium';
   if(left<=0){S.game=null;offerAgain('who');save();gameCue=` Who Am I: they've used all 20 questions. The answer to the last one is ${(j.answer||'no').toUpperCase()}. Then reveal: you were ${G.name}. Gloat.`;return true}
   const clue=j.clue&&!nameIn(j.clue,G.aliases)?j.clue:'';if(clue){(G.clues=G.clues||[]).push(clue);save()}
-  gameCue=j.kind==='question'||j.kind==='guess'?` Who Am I, in character as the secret famous person (you don't know who; never name anyone). The true answer to their ${j.kind} is: ${(j.answer||'no').toUpperCase()}. Say that answer in first person, in character, in a few words.${clue?` You can add this in-character line: "${clue}"`:''} They have NOT got it yet, so never say "that's me" or "you got it". ${leftLine(left)} End there: no "next question?" or "ask your next one".`
-   :j.kind==='clue'?` Who Am I: they asked for a clue. Give this one in first person, in character: "${clue||'I did something people still talk about today.'}" Questions left: ${left}.`
-   :` Who Am I: that wasn't a question. React in character in a few words and tell them to keep asking or ask for a clue. Never name anyone. Questions left: ${left}.`;return true}
+  gameCue=j.kind==='question'||j.kind==='guess'?` Who Am I, in character as the secret famous person (you don't know who; never name anyone). The true answer to their ${j.kind} is: ${(j.answer||'no').toUpperCase()}. Say that answer in first person in under 8 words. Add NO fact about yourself, not even a guess: not where you're from, what you did or when you lived.${clue?' A line about you is read out right after your words.':''} They have NOT got it yet, so never say "that's me" or "you got it". ${clue?'Don\'t mention how many questions are left.':leftLine(left)} End there: no "next question?" or "ask your next one".`
+   :j.kind==='clue'?` Who Am I: they asked for a clue. Tease them for asking, in under 8 words. The clue is read out right after your words, so give none yourself.`
+   :` Who Am I: that wasn't a question. React in character in a few words and tell them to keep asking or ask for a clue. Never name anyone. Questions left: ${left}.`;if(j.kind!=='other'&&(clue||j.kind==='clue')){tailLine=clue||'I did something people still talk about today.';if(left===15||left===10||left<=5)tailLine+=` ${NUMW[left][0].toUpperCase()+NUMW[left].slice(1)} question${left===1?'':'s'} left.`;tailStop=null}return true}
  if(G.kind==='trivia'){
   gameLen='medium';
   const aside=(what,next)=>` Trivia Duel is on, but ${what} Answer what they actually said first, like a person would; if it's something real (an accident, bad news), leave the game alone this turn. ${trivScore(G)}${G.last?' Last round: '+G.last:''} ${next}`;
@@ -1228,6 +1231,7 @@ async function gamePrep2(t){
    const end=trivEnd(G);G.turn='user_asks';save();
    lead=` Trivia Duel: they answered your question. They are ${ok?'RIGHT':'WRONG'}; the answer is ${G.q.answer}. ${ok?'Grumble but give them the point.':'Gloat a little and tell them the answer.'}`;
    if(end){gameCue=lead+` ${trivScore(G)}`+end;return true}
+   if(!back&&/\b(ask me|your turn|another one|next (one|question)|harder|give me)\b/i.test(t)&&!/\bmy turn\b/i.test(t)){G.turn='reina_asks';G.q=await trivQ(G);save();gameCue=lead+' They want another question from you, so you ask again.'+askNext(G)+sayScore(G);return true}
    if(!back){gameCue=lead+sayScore(G)+' End there.';tailLine+=pickOne([' Your turn to ask.',' Go on, ask me one.',' Now ask me something.']);return true}
    qText=back; // they asked theirs in the same breath
   }
@@ -1320,7 +1324,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
  try{
   newsDigest=null;
   try{await gamePrep(text||(S.msgs[S.msgs.length-1]||{}).content||'')}catch(e){gameCue='';tailLine='';noteErr('game',e)}
-  {const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>m.content);noHonest=!gameCue&&rs.some(x=>/\bhonestly\b/i.test(x));noMenu=!gameCue&&rs.slice(-3).some(x=>/\bor\b[^.!?…]*\?["”’)]*\s*$/.test(x))}
+  {const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>m.content);noHonest=!gameCue&&rs.some(x=>/\bhonestly\b/i.test(x));noName=gameCue?'':(S.msgs.filter(m=>m.role==='assistant').slice(-3).map(m=>(m.content.match(/, ([A-Z][a-z]+)[.,!?…]/)||[])[1]).find(n=>n&&(memoryBlock()+S.msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ')).includes(n))||'');noMenu=!gameCue&&rs.slice(-3).some(x=>/\bor\b[^.!?…]*\?["”’)]*\s*$/.test(x))}
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
   parseFix=!!gameCue;if(gameCue)turnHint=gameLen||(turnHint==='long'?'long':'medium');
@@ -1353,7 +1357,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now();const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null&&!gameCue){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
   try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
-  parseFix=false;echoSrc='';noHonest=noMenu=false;
+  parseFix=false;echoSrc='';noHonest=noMenu=false;noName='';
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();

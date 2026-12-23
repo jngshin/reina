@@ -381,7 +381,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(k==='other'){
    say(g,` They asked ${s.name}: "${t.slice(0,160)}". ${first(s.name)} doesn't know. As the narrator, in one short sentence, say so (a shrug, a blank look). Don't speak as ${first(s.name)} and don't explain. If they're after someone or somewhere that isn't one of the suspects or places, say that leads nowhere. Then suggest, in a few words, ${hintPlace(g)}.`,[],35);return}
   const old=has(g,id(k));
-  if(old&&g.cur===s.id){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, and say ${first(s.name)} won't add anything to it.`,[id(k)],35);return}
+  if(old&&g.cur===s.id){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, as the narrator. Don't speak as ${first(s.name)} and add nothing new.`,[id(k)],35);tail=pick([`${first(s.name)} won't add anything to that.`,`That's all ${first(s.name)} will say about it.`,`Nothing new from ${first(s.name)} there.`]);tailStop=/["“]/;return}
   say(g,dodge+act(g,s,s.say[k]),[id(k)],60);
  }
  function doConfront(g,r){
@@ -483,6 +483,10 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    if(r.intent!=='accuse')g.acc=''}
   if(g.stage==='quit'){g.stage='play';if(r.intent==='yes'||r.intent==='give_up'){finish(g,false,'gave up');return true}
    if(r.intent==='no'){say(g,' They decided not to give up. Approve, briefly, and ask what\'s next.',[],25);return true}}
+  // "let's check her cabin": a place that can be searched wins over a question about its owner
+  if((r.intent==='ask'||r.intent==='think'||r.intent==='detail')&&/\b(check|search|look (in|at|around|inside|through)|go (to|in|into|inside|back)|get in|inside|open|see)\b/i.test(t)){
+   const n=norm(t),last=p=>norm(p.name).trim().split(' ').pop(),p=g.c.places.find(p=>n.includes(' '+norm(p.name.replace(/^the /i,'')).trim()+' ')||(g.c.places.filter(q=>last(q)===last(p)).length===1&&n.includes(' '+last(p)+' ')));
+   const who=r.suspect||g.cur;if(p&&p.finds.some(f=>!has(g,'find:'+f))&&(!who||has(g,'say:'+who+':notice'))){r.intent='search';r.place=p.id}}
   switch(r.intent){
    case'ask':doAsk(g,r,t);break;
    case'confront':doConfront(g,r);break;
