@@ -324,7 +324,8 @@ intent:
 - search: look around a place, look at the body, or look for clues
 - accuse: name the person they think is the killer as their answer. Wondering out loud ("could it be...", "I suspect...") is not accusing; that is think
 - think: they reason out loud, share a theory, or ask what the narrator thinks
-- detail: a question to the narrator, not to a suspect, about the scene, the body, a finding, the victim or how something fits ("is there any sign he drank the tea?", "what was he wearing?", "was the door locked?")
+- if they ask to look at a thing, or whether something is there ("look at the lamp", "is there paint in that room?", "check the door"), that is search, with the place it belongs to
+- detail: any other question to the narrator, not to a suspect, about the scene, the body, a finding, the victim or how something fits ("what was he wearing?", "how long was he dead?", "what does the paint mean?")
 - suspects (who are the suspects, who can I talk to), lost (confused: "wait, what's going on?", "what do I do?")
 - hint, recap (what do we know so far), places (where can I look), repeat (say that again), rules (how does this work, do you know who did it), give_up, pause (stop playing for now, do this later), yes, no
 - chat: not about the game at all, or about their real life
@@ -346,7 +347,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  // a suspect's words are read out by the app right after hers, so they are always exactly what the case says
  let tail='',tailStop=null;
  const act=(g,s,line)=>{tail=`${first(s.name)}: "${line.replace(/"/g,"'")}"`;tailStop=new RegExp('["“]|\\b'+first(s.name)+'(?: '+s.name.split(' ').slice(1).join(' ')+')?(?:,? speaking)?\\s*:');
-  return` Then ${first(s.name)} answers. Their words are read out right after yours: <<<${line}>>> So do NOT say, quote, sum up or hint at them, and don't speak as ${first(s.name)}. Your own part is one or two short sentences leading up to it (under 25 words, plus what you were told to describe). Use the mood tag [mood:${s.mood}].`};
+  return` Then ${first(s.name)} answers. Their words are read out right after yours: <<<${line}>>> So do NOT say, quote, sum up or hint at them, and don't speak as ${first(s.name)}. Apart from what you were told to describe, your own part is ONE short sentence, under 15 words, on how ${first(s.name)} takes the question: a look, a pause, a tone of voice. Nothing about where they are standing, what they are holding, what they saw, did or said. Use the mood tag [mood:${s.mood}].`};
  function say(g,cue,facts=[],words){facts.forEach(f=>add(g,f));g.last=facts;out={cue:frame(g,cue,words)}}
 
  function open(g){
@@ -368,7 +369,8 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    const known=g.got.filter(f=>f.startsWith('say:'+s.id)||f==='crack:'+s.id).map(f=>factText(g,f)).join(' ');
    say(g,` They asked ${s.name} something the case has no answer for ("${t.slice(0,160)}"). Answer briefly AS ${s.name} (${s.who}; ${s.voice}), first person, saying whose voice it is. What they've already told the player: "${known}" Stay consistent with it. They can brush it off, not remember, or answer with feeling, but must not state any new fact about the night, the victim, the other suspects, keys, codes, clothes or times, and must not explain away a clue or name an excuse: if they are pressed on something they can't account for, they dodge. Use the mood tag [mood:${s.mood}].`,[],40);return}
   const old=has(g,id(k));
-  say(g,(old?' They asked this before, so give it again, shorter.':'')+act(g,s,s.say[k]),[id(k)],60);
+  if(old&&g.cur===s.id){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, and say ${first(s.name)} won't add anything to it.`,[id(k)],35);return}
+  say(g,act(g,s,s.say[k]),[id(k)],60);
  }
  function doConfront(g,r){
   const s=sus(g,r.suspect||g.cur);

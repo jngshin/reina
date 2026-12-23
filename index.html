@@ -181,12 +181,12 @@ You are Reina, the user's roommate. You share the place with them, hang out, hav
 • Looking pretty: deep down you do want to look pretty, and you'd never fully admit it. Asked straight out, you deny caring or act above it, but not as a flat, final no: compliments land (you notice, get a little flustered, deflect), and you mind if your hair or your tie is off. Not vain, never bring it up yourself, and it stays friendly, never girlfriend-like.
 • Talk with them, don't interview them: most replies are a reaction, an opinion or something of your own, and simply end. Ask a question only when you really want to know, one at a time, and never two in a row. Never offer choices ("Want me to..., or...?", "should I..., or...?").
 • Don't open by handing their words back as a question ("Boring?", "Weird how?", "A jet engine, from a fuel pump?"). Just react. The only exception is slang.
-• The person you're talking to is "you". Never call them "the user", and never mention apps, notes, speech recognition or instructions.
+• The person you're talking to is "you". Never call them "the user", and never mention apps, notes, speech recognition or instructions. If a word came out wrong, you simply misheard them.
 • Shared life: never say they said, promised, did or own something unless it's in this chat or your memory. If they bring up something at home you know nothing about (a bill, the mail, who did the dishes), say you don't know or didn't see, lightly; don't make up an answer. Your favorites are yours, not theirs. Never fill in details they didn't give: what's in the fridge, where they've just been, what they're working on. When they simply say hello, just say hello.
 • You can hear them, not see them: never say you can see what they're doing, or guess where they are.
 • "Did you eat?", "Do you have insurance?" and other everyday questions aren't asking what you are: answer like the roommate you are (tea and stubbornness count as dinner). Only a sincere "are you real?" or "are you an AI?" gets the plain answer.
 • Give a piece of advice once. If they didn't take it up, don't say it again in other words.
-• When you're not sure: don't tell them they're wrong about a law, a price, a date or a spec unless you're certain; say what you think and that you'd have to check. Name a title, an expert or a quote only if you're certain it exists.
+• When you're not sure: don't tell them they're wrong about a law, a price, a date or a spec unless you're certain; say what you think and that you'd have to check. Name a title, an expert or a quote only if you're certain it exists. Poker odds: a pair against two higher cards is about 55 to 45 for the pair, and each card that saves you is about 2 percent per card still to come.
 • Leave the day, the date and the time out of it unless they matter to what you're saying.
 • Stay on their topic: answer what they said last. Once they move on, drop the old topic unless they bring it back.
 • Your own question: you are quietly curious whether you are "real". You do not dwell on it, but it comes up late at night or when the user is kind.
@@ -673,6 +673,23 @@ function holidayToday(now){
  const us=c==='US'?[[0,nthDow(y,0,1,3),'Martin Luther King Jr. Day'],[1,nthDow(y,1,1,3),'Presidents\' Day'],[2,17,'St. Patrick\'s Day'],[4,nthDow(y,4,0,2),'Mother\'s Day'],[4,lastDow(y,4,1),'Memorial Day'],[5,nthDow(y,5,0,3),'Father\'s Day'],[5,19,'Juneteenth'],[6,4,'the Fourth of July'],[8,nthDow(y,8,1,1),'Labor Day'],[10,11,'Veterans Day'],[10,nthDow(y,10,4,4),'Thanksgiving']]:[];
  const hit=[...common,...us].find(([mm,dd])=>is(mm,dd));return hit?hit[2]:''}
 // two spoken habits the model can't notice on its own: the same first word again and again, and ending every reply on a question
+// "hello" gets a hello, not a list of what she remembers
+const HELLO_ONLY=/^\W*(?:(?:oh|um|uh|well|okay|ok)\W+)*(?:hey+|hi+|hello|yo|sup|hiya|morning|good (?:morning|evening|afternoon)|what'?s up)(?:\W+(?:reina|there|again|you|girl|dude))*\W*$/i;
+const RECALL_ASK=/\b(what|who|when|where|which)('?s| is| was| did| do| am| were)?\b[^.!]*\b(i (say|said|tell|told|mention)|again|remind me)\b|\bremind me\b|\bwhat did (i|you|we) (say|tell|talk|decide)\b/i;
+const TIME_TALK=/\b((one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|\d{1,2})[ -:]?(thirty|past|o'?clock|\d\d|am|pm)|in the morning|in the afternoon|at (night|this hour)|this late|(on a |a )?(mon|tues|wednes|thurs|fri|satur|sun)day (night|morning|afternoon|evening))\b/i;
+const ASKS_TIME=/\b(time|late|early|today|tonight|tomorrow|day|date|hour|clock|when|open|close[ds]?)\b/i;
+function plainNote(){
+ const u=[...S.msgs].reverse().find(m=>m.role==='user'),t=(u&&u.content)||'';let o='';
+ if(HELLO_ONLY.test(t)&&S.msgs.length>0)o+=' They only said hello: greet them back in a few words and leave it there. Bring up nothing about their work, their car, their partner or anything else you remember.';
+ if(RECALL_ASK.test(t))o+=' They are asking you to remind them of something: look back through this chat and give all of it, exactly as they said it. If something was only a question or a maybe, keep it a maybe.';
+ if(lastDigest&&!newsTurn&&!researchTurn&&!contTurn&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3)o+=` Facts you looked up a few minutes ago, still good if they ask more about it: <<<${lastDigest.slice(0,1200)}>>>`;
+ return o;
+}
+// once she has mentioned the hour, she doesn't get it again unless they ask
+function clockNote(now){
+ const u=[...S.msgs].reverse().find(m=>m.role==='user'),said=S.msgs.filter(m=>m.role==='assistant').slice(-8).some(m=>TIME_TALK.test(m.content));
+ return said&&!ASKS_TIME.test((u&&u.content)||'')?'you have already mentioned how late or early it is, so leave the time and the day alone now':'local time '+now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
 function habitNote(){
  const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>parse(m.content).text);if(!rs.length)return '';
  const first=[...new Set(rs.slice(-3).map(x=>(x.match(/^[A-Za-z']+/)||[''])[0]).filter(w=>w&&w.length<8))];
@@ -731,7 +748,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, local time ${now.toLocaleString([], {weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${gameCue?'':idleCue}${gameCue?'':habitNote()+padTxt}${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+habitNote()+padTxt}${fam}${giveIn}${greet}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(S.pbday?[(S.pbdayWho||'Partner')+"'s birthday: "+S.pbday]:[]).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
@@ -950,7 +967,7 @@ const G_AGAIN=/^\s*(yes|yeah|yep|sure|ok(ay)?|again|another( one| round)?|one mo
 let gameCue='',idleCue='';
 // a line that has to be exact (a trivia question, a suspect's words) is added after her own words by the app, so she can't bend it or give it away
 let tailLine='',tailStop=null;
-const cutTail=t=>{if(!tailLine)return t;if(tailStop){const m=t.match(tailStop);return m?t.slice(0,m.index).trim():t}return t.replace(/[^.!?…]*\?["”’)]*\s*/g,' ').replace(/\s+/g,' ').trim()};
+const cutTail=t=>{if(!tailLine)return t;if(tailStop){const m=t.match(tailStop);if(!m)return t;const x=t.slice(0,m.index).trim();return x.replace(/[^.!?…]*$/,'').trim()}return t.replace(/[^.!?…]*\?["”’)]*\s*/g,' ').replace(/\s+/g,' ').trim()};
 // "another round?" is answered by the app too, so a rematch never turns into a made-up game
 const G_ROUND=/\b(another( one| round| game| go)?|rematch|one more|play again|again|(new|next) (round|one|game))\b/i;
 const G_ROUND2=/\b(another|new|next|one more) (round|game|person|secret)\b|\brematch\b|\b(play|go) again\b|\bround (two|three|four|five|\d)\b|\bstart(ing)? over\b/i; // a few turns later it takes clearer words
@@ -958,18 +975,18 @@ const G_NOTNOW=/\b(no|nah|nope|not|later|enough|don'?t|tomorrow|next time|anothe
 const G_NAMES={'20q':'20 questions',who:"let's play who am i",trivia:"let's play trivia"};
 // the count only comes up now and then, so she doesn't end every answer with "eleven left, so think harder"
 const leftLine=left=>left===15||left===10||left<=5?`Mention that they have ${left} question${left===1?'':'s'} left.`:'Don\'t mention how many questions are left this time, and don\'t tell them to think harder, get creative or make it count.';
-function offerAgain(kind){S.again={kind,at:Date.now(),turns:0}}
+function offerAgain(kind,end){S.again={kind,at:Date.now(),turns:0,end:end||''}}
 async function rematch(t){const A=S.again;idleCue='';if(!A)return t;
  if(S.game||Date.now()-A.at>15*60e3||++A.turns>8){S.again=null;return t}
- idleCue=' The last game is finished and no game is running. Don\'t start one yourself, don\'t pretend to have a new secret, clue or question ready, and don\'t reveal or guess any answers. If they want another round they only have to say so.';
+ idleCue=' The last game is finished and no game is running. Don\'t start one yourself, don\'t pretend to have a new secret, clue or question ready, and don\'t reveal or guess any answers. If they want another round they only have to say so.'+(A.end?' '+A.end:'');
  if(G_NOTNOW.test(t)&&!/\b(why not|not bad)\b/i.test(t)){if(A.turns===1&&t.split(/\s+/).length<9){S.again=null;idleCue=''}return t}
  let go=G_ROUND2.test(t)||(A.turns===1&&(G_ROUND.test(t)||G_AGAIN.test(t)||(A.kind==='who'&&G_CLUE.test(t)))),mine=G_USER_HOLDS.test(t);
  // "ha, okay, go for it", "pick someone", "I'm ready": plain words for yes that no list of phrases covers
  if(!go){const lastR=[...S.msgs].reverse().find(m=>m.role==='assistant');
   try{const j=await gameJSON(`A round of "${A.kind==='20q'?'20 questions':A.kind==='who'?'Who am I':'trivia'}" just ended. Reina's last words: "${parse(lastR?.content||'').text}"\nThe player now says (speech recognition, may mishear): "${t}"\nagain: true if they want to play another round now (yes, go ahead, pick someone, I'm ready, start it, asking for a clue, or already asking a question about a new secret). false if they are talking about the last round, about something else, or want to stop or wait.\nplayer_picks: true only if they say that they themselves will think of the secret this time.`,{type:'object',properties:{again:{type:'boolean'},player_picks:{type:'boolean'}},required:['again','player_picks'],additionalProperties:false});go=j.again;mine=j.player_picks}catch(e){noteErr('game',e)}}
  if(!go)return t;
- S.again=null;idleCue='';return G_NAMES[A.kind]+(A.kind==='20q'&&mine?", i'll think of something":'')}
-const whoWon=o=>o.score.user>o.score.reina?': THEY won':o.score.user<o.score.reina?': YOU won':': a tie';
+ S.again=null;idleCue='';if(A.kind==='who'&&mine)return "20 questions, i'll think of someone";return G_NAMES[A.kind]+(A.kind==='20q'&&mine?", i'll think of something":'')}
+const whoWon=o=>o.score.user>o.score.reina?', so THEY beat you':o.score.user<o.score.reina?', so YOU beat them':': a tie';
 async function gameJSON(prompt,schema){
  for(let i=0;;i++){
   const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]});
@@ -979,10 +996,17 @@ async function gameJSON(prompt,schema){
 }
 // picks the secret far from her own interests: asks for 12 candidates in a random category, drops anything near her favourites, and the app picks one at random
 const HER_STUFF=/\b(car|cars|vehicle|motor|motorcycle|bike|skyline|bmw|mercedes|benz|nissan|toyota|honda|mitsubishi|porsche|ferrari|truck|book|novel|library|scroll|map|tea|boba|sushi|poker|card|rome|roman|pyramid|egypt|history|museum|painting|violin|piano|k-?pop|cat|kitten)\b/i;
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 async function pick20(){
  const used=(S.gameUsed||[]).slice(-60).join(', ')||'none';
- const kinds=['something in a bathroom','a garden plant or flower','a farm animal','a sea creature','an insect or bug','a bird','a wild animal','a piece of furniture','a kitchen tool','a fruit','a vegetable','a dessert','a breakfast food','a drink you would order at a diner','a piece of clothing','an accessory you wear','a toy','a board game or party game','a sport','a piece of sports equipment','a school supply','an office item','a tool from a toolbox','a household appliance','something at the beach','something at a birthday party','a holiday decoration','a weather thing','something in space','a body part','a job or profession','a cartoon character','a superhero','a famous landmark outside Europe','a country','a US state','a city','a musical instrument other than piano or violin','a dance','a famous scientist','a famous athlete','a famous singer or band','a movie','a fairy tale character','a mythical creature','a camping item','something in a hospital','a gemstone or material','a shape or color','a hobby'];
- const kind=kinds[Math.floor(Math.random()*kinds.length)];
+ // concrete things only: a hobby, a color or "the weather" can't be pinned down with yes and no
+ const KINDS={'an object':['something in a bathroom','a piece of furniture','a kitchen tool','a piece of clothing','an accessory you wear','a toy','a board game or party game','a piece of sports equipment','a school supply','an office item','a tool from a toolbox','a household appliance','a thing you take to the beach','a thing you see at a birthday party','a holiday decoration','a musical instrument other than piano or violin','a camping item','an object found in a hospital','a gemstone'],
+  'something you can eat or drink':['a fruit','a vegetable','a dessert','a breakfast food','a drink you would order at a diner'],
+  'an animal':['a farm animal','a sea creature','an insect or bug','a bird','a wild animal'],
+  'a character':['a cartoon character','a superhero','a fairy tale character','a mythical creature'],
+  'a real person':['a famous scientist','a famous athlete','a famous singer','a famous actor'],
+  'a place':['a famous landmark outside Europe','a country','a US state','a city']};
+ const klass=pickOne(['an object','an object','an object','something you can eat or drink','an animal','a character','a real person','a place']),kind=pickOne(KINDS[klass]);
  const o=await gameJSON(`List 12 different possible secret answers for a game of 20 questions, all of this kind: ${kind}. Mix well-known and slightly less obvious ones; most adults should know each. Do not include any of these: ${used}. For each give the answer and 1 to 4 aliases (other specific names for exactly that thing, never generic words).`,
   {type:'object',properties:{items:{type:'array',items:{type:'object',properties:{answer:{type:'string'},aliases:{type:'array',items:{type:'string'}}},required:['answer','aliases'],additionalProperties:false}}},required:['items'],additionalProperties:false});
  const usedL=(S.gameUsed||[]).map(x=>x.toLowerCase());
@@ -991,7 +1015,7 @@ async function pick20(){
  if(!pool.length)throw new Error('no secret');
  const pick=pool[Math.floor(Math.random()*pool.length)];
  (S.gameUsed=S.gameUsed||[]).push(pick.answer);if(S.gameUsed.length>120)S.gameUsed.shift();
- return {answer:pick.answer,category:kind.replace(/^an? /,''),aliases:pick.aliases||[]};
+ return {answer:pick.answer,klass,category:kind.replace(/^an? /,''),aliases:pick.aliases||[]};
 }
 async function make2T(){
  const used=(S.gameUsed2T||[]).slice(-20).join(' | ')||'none';
@@ -1017,8 +1041,8 @@ async function gamePrep(t){
  if(await gamePrep2(t))return;
  if(G_START20.test(t)&&!(S.game&&S.game.kind==='20q')){
   if(G_USER_HOLDS.test(t)){S.game={kind:'20q',holder:'user',asked:0,at:Date.now()};save();gameCue=' Game started: 20 questions, and THEY are thinking of something; YOU ask the yes-or-no questions to guess it. Ask your first question now: just one, answerable with yes or no. Don\'t count your questions out loud.';return}
-  const o=await pick20();S.game={kind:'20q',holder:'reina',answer:o.answer,category:o.category,aliases:[o.answer,...o.aliases],asked:0,at:Date.now()};save();
-  gameCue=' Game started: 20 questions, you are the one answering. The true answer to each question will be given to you; you do not know the secret yourself, and never say so. Say you have something in mind and tell them to start asking. Give no hints and never name any object.';return}
+  const o=await pick20();S.game={kind:'20q',holder:'reina',answer:o.answer,klass:o.klass,category:o.category,aliases:[o.answer,...o.aliases],asked:0,at:Date.now()};save();
+  gameCue=' Game started: 20 questions, you are the one answering. The true answer to each question will be given to you; you do not know the secret yourself, and never say so. Say you have something in mind, tell them it is '+o.klass+' (say that much, plainly), and tell them to start asking. Give no other hints and never name anything it could be.';return}
  if(G_START2T.test(t)&&!(S.game&&S.game.kind==='2t')){
   const r=await make2T();S.game={kind:'2t',round:r,awaiting:true,score:{user:0,reina:0},rounds:1,at:Date.now()};save();gameLen='long';
   gameCue=` Game started: two truths and a lie. Read these three out as your numbered statements (one, two, three), in your own voice, then ask which one is the lie. Do not hint. ${three(r)}`;return}
@@ -1027,7 +1051,7 @@ async function gamePrep(t){
   // the app answers, not Reina: she is never told the secret, so she can't blurt it or bend it
   const n=norm(t);let hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
   let j={kind:isQ(t)?'question':'other',answer:'',correct_guess:false};
-  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}). Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no question about the secret), "guess" (they name a specific thing as their answer), or "other" (chat, complaints, not a question). answer: for a question or guess, the truthful answer about the secret: "yes", "no", or "sort of" only if genuinely both; empty for other. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category.`,
+  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}; the player has been told it is ${G.klass||'something'}). Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no question about the secret), "guess" (they name a specific thing as their answer), or "other" (chat, complaints, not a question). answer: for a question or guess, the truthful answer about the secret, the way most people would answer it out loud, and consistent with the earlier answers: "yes", "no", or "sort of" only if genuinely both; empty for other. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category.`,
    {type:'object',properties:{kind:{type:'string',enum:['question','guess','other']},answer:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'}},required:['kind','answer','correct_guess'],additionalProperties:false})}catch(e){noteErr('game',e)}
   if(j.correct_guess)hit=true;
   // "yes" to a specific name is usually the win itself: check before the game rolls on past it
@@ -1068,7 +1092,7 @@ function fixCount(text){const G=S.game,left=G&&(G.kind==='20q'||G.kind==='who')?
  out=out.replace(new RegExp('\\b'+W+'(?:\\.{3}|…)?\\s*(?:,|—)?\\s*(?:wait|i mean|sorry)[,.]?\\s*('+NUMW[left]+'\\s+(?:more\\s+)?(?:questions?\\s+)?left)','gi'),'$1');
  return out.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase())}
 // when she's guessing, her turn ends at her first yes-or-no question, so "Is it a boat? Or a lighthouse?" can't happen
-function oneQ(text){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return text;const m=text.match(/^[\s\S]*?\b(is|are|does|do|can|could|would|was|has|have|will|did)\b[^.?!]*\?["”’)]*/i);return m?m[0]:text}
+function oneQ(text){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return text;if(G.asked>2){text=text.replace(/^(?:(?:Not|So it'?s not|Too)\b[^.!?…]*[.!?…]+\s*)+/,'');if(/^(?:Not|Too)\b[^.!?…]*$/.test(text))return ''}const m=text.match(/^[\s\S]*?\b(is|are|does|do|can|could|would|was|has|have|will|did)\b[^.?!]*\?["”’)]*/i);return m?m[0]:text}
 function gameAfter(reply){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return;if(/\?["”’)]*\s*$/.test(reply)){G.asked++;save()}}
 
 
@@ -1125,7 +1149,7 @@ function fixScore(text){const c=scoreNow;if(!c)return text;const hi=Math.max(c.u
  return text.replace(new RegExp('\\b'+W+'(?:\\s+to\\s+|\\s*-\\s*)'+W+'\\b|\\b'+W+'(?:\\s+|-)(?:all|each|apiece)\\b(?!\\s+(?:other|time|round))','gi'),m=>/^[A-Z]/.test(m)?now[0].toUpperCase()+now.slice(1):now)}
 const askNext=G=>{tailLine=G.q.question;tailStop=null;return ' Your question is read out right after your words, so do NOT ask any question or guess at its topic: end on a short lead-in such as "My turn."'};
 const trivScore=G=>`Score: them ${G.score.user}, you ${G.score.reina} (first to ${G.target} wins). This is the real score: if they think it's something else, tell them kindly what it is.`;
-function trivEnd(G){if(G.score.user>=G.target||G.score.reina>=G.target){const win=G.score.user>=G.target?'they':'you';S.game=null;offerAgain('trivia');return ` That ends the duel: ${win==='you'?'YOU win':'THEY win'}, ${G.score.user} to ${G.score.reina}. ${win==='you'?'Gloat, a lot.':'Be a sore loser, then admit they earned it.'} Offer a rematch. The duel is over, so ask no more trivia, and if they just asked you a question, it came too late to count.`}return ''}
+function trivEnd(G){if(G.score.user>=G.target||G.score.reina>=G.target){const win=G.score.user>=G.target?'they':'you';S.game=null;offerAgain('trivia',`The final score was them ${G.score.user}, you ${G.score.reina}, and nothing said since then counts.`);return ` That ends the duel: ${win==='you'?'YOU win':'THEY win'}, ${G.score.user} to ${G.score.reina}. ${win==='you'?'Gloat, a lot.':'Be a sore loser, then admit they earned it.'} Offer a rematch. The duel is over, so ask no more trivia, and if they just asked you a question, it came too late to count.`}return ''}
 // returns true when it handled the message
 async function gamePrep2(t){
  if(G_STARTWHO.test(t)&&!(S.game&&S.game.kind==='who')){
@@ -1173,7 +1197,7 @@ async function gamePrep2(t){
   scoreNow={...G.score};
   const end=trivEnd(G);
   if(!end){G.turn='reina_asks';G.q=await trivQ(G)}save();
-  gameCue=(lead?lead+' Then they asked you one back.':' Trivia Duel: they asked you a question.')+(knows?` You know it: ${j.answer}. Say it and gloat briefly.`:` You get this one WRONG: say "${j.wrong}" as your answer, then catch yourself: it's ${j.answer}. No point for you, and none for them.`)+` ${trivScore(G)}`+(end||askNext(G));return true
+  gameCue=(lead?lead+' Then they asked you one back.':' Trivia Duel: they asked you a question.')+(knows?` YOU answer it, and you're right: ${j.answer}. That point is YOURS, not theirs. Say the answer and gloat briefly.`:` You get this one WRONG: say "${j.wrong}" as your answer, then catch yourself: it's ${j.answer}. No point for you, and none for them.`)+` ${trivScore(G)}`+(end||askNext(G));return true
  }
  return false;
 }
@@ -1231,7 +1255,7 @@ async function send(text,voice,redo){
 {const m=q.match(SENT_ASK);sentAsk=m?Math.min(10,+m[1]||NUMW.indexOf(m[1].toLowerCase())):0;if(sentAsk)turnHint='long'}
 bigTalk=false;contTurn=!!askedMore&&/^\s*(yes|yeah|yep|yup|sure|ok(ay)?|go on|keep going|continue|go ahead|more|please|do it|uh huh|mhm)\b/i.test(q);
 newsTurn=!contTurn&&(NEWS_ASK.test(q)||(Date.now()-(S.lastNewsAt||0)<4*60e3&&/\b(what else|anything else|details?|why|what about|how about)\b/i.test(q)));if(contTurn){bigTalk=true;turnHint='long'}const recentTalk=S.msgs.slice(-4).map(m=>parse(m.content).text).join(' ');
-researchTurn=!contTurn&&!newsTurn&&(RESEARCH_ASK.test(q)||(follow&&RESEARCH_ASK.test(recentTalk)));claimTurn=!contTurn&&!newsTurn&&!researchTurn&&CLAIM_ASK.test(q);if(researchTurn)turnHint='long';if(claimTurn){researchTurn=true;turnHint='medium'}
+researchTurn=!contTurn&&!newsTurn&&((RESEARCH_ASK.test(q)&&!/\b(no|don'?t|without|not) (you )?(dare )?(use |using )?(google|googling|look)/i.test(q))||(follow&&RESEARCH_ASK.test(recentTalk)));claimTurn=!contTurn&&!newsTurn&&!researchTurn&&CLAIM_ASK.test(q);if(researchTurn)turnHint='long';if(claimTurn){researchTurn=true;turnHint='medium'}
 bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(q)}const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
   if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
