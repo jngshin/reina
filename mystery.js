@@ -123,6 +123,9 @@ What to write:
 Style: natural spoken American English, plain words, contractions. Clock times in words ("ten past nine"). Each line under 40 words. No lists, no brackets, no asterisks, no stage directions, no dashes. Use full names the first time in each line and first names otherwise, and invent no other named people. Nothing gory, nothing sexual, no children hurt, no suicide, no real people. Don't write that anyone "is the killer" or "did it" anywhere except in solution.
 Before you finish, go through the timeline and the three tests for each suspect, and fix anything that doesn't hold.${p.fix?`\n\nAn earlier attempt was rejected for this reason, so avoid it: ${p.fix}`:''}`;
 }
+// the shape of the answer, written out as an example object
+export function shapeOf(x){return x.type==='object'?'{'+Object.entries(x.properties).map(([k,v])=>JSON.stringify(k)+':'+shapeOf(v)).join(',')+'}':x.type==='array'?'['+shapeOf(x.items)+', ...]':x.enum?'"one of: '+x.enum.join(' | ')+'"':x.type==='boolean'?'true or false':'"..."'}
+export function readJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no JSON in the answer');return JSON.parse(t.slice(a,b+1))}
 // words that break the game if they turn up outside the solution
 export function caseProblems(c){
  const bad=[],roles=SUSPECT_ROLES.filter(r=>c.suspects&&c.suspects[r]);
@@ -202,11 +205,16 @@ export function createMystery(D){
  let seq=0,snap=null,making=null,out=null; // out: this turn's cue and length
  const log=o=>{try{D.log({at:new Date().toISOString(),...o})}catch(e){}};
 
+ // The API refuses a schema that is too large ("compiled grammar is too large"), and a whole case is. For those (o.loose),
+ // and if any other schema is ever refused, the shape goes in the prompt instead and the answer is checked in code.
  async function ask(prompt,schema,o={}){
-  const r=await D.client().messages.create({model:D.model,max_tokens:o.max||400,...(o.think?{}:{thinking:{type:'disabled'}}),output_config:{effort:o.effort||'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]},o.timeout?{timeout:o.timeout}:undefined);
+  const loose=o.loose,text=loose?prompt+`\n\nReply with one JSON object and nothing else, in exactly this shape, with every key filled in:\n${shapeOf(schema)}`:prompt;
+  let r;
+  try{r=await D.client().messages.create({model:D.model,max_tokens:o.max||400,...(o.think?{}:{thinking:{type:'disabled'}}),output_config:{effort:o.effort||'low',...(loose?{}:{format:{type:'json_schema',schema}})},messages:[{role:'user',content:text}]},o.timeout?{timeout:o.timeout}:undefined)}
+  catch(e){if(!loose&&e?.status===400&&/grammar|schema/i.test(e.message||'')){log({what:'schema refused',why:String(e.message).slice(0,160)});return ask(prompt,schema,{...o,loose:true})}throw e}
   D.bill(D.model,r.usage);
   if(r.stop_reason==='refusal'||r.stop_reason==='max_tokens')throw new Error('stopped: '+r.stop_reason);
-  return JSON.parse(r.content.find(b=>b.type==='text').text);
+  return readJSON(r.content.filter(b=>b.type==='text').map(b=>b.text).join(''));
  }
 
  /* ----- making cases ahead of time ----- */
@@ -220,7 +228,7 @@ export function createMystery(D){
    const names=Object.fromEntries(drawNames(roles.length,life).map((n,j)=>[roles[j],n]));
    let why;
    try{
-    const c=await ask(writerPrompt({...p,names,fix}),writerSchema(four),{max:16000,think:true,effort:'high',timeout:240e3});
+    const c=await ask(writerPrompt({...p,names,fix}),writerSchema(four),{max:16000,think:true,effort:'high',timeout:240e3,loose:true});
     c.setting=p.setting;c.victim={name:names.victim,who:c.victim_who};
     for(const r of roles.slice(1))c.suspects[r].name=names[r];
     why=caseProblems(c);
@@ -238,8 +246,8 @@ export function createMystery(D){
   if(S().mysteryNext)return Promise.resolve(true);
   if(making)return making;
   if(!D.client())return Promise.resolve(false);
-  const day=new Date().toDateString(),f=S().mysteryFails;if(!force&&f&&f.day===day&&f.n>=2)return Promise.resolve(false);
-  making=writeCase().then(L=>{S().mysteryNext=L;D.save();return true},e=>{const n=f&&f.day===day?f.n+1:1;S().mysteryFails={day,n};D.save();D.err(e);return false}).finally(()=>{making=null});
+  const day=new Date().toDateString(),f=S().mysteryMisses;if(!force&&f&&f.day===day&&f.n>=2)return Promise.resolve(false);
+  making=writeCase().then(L=>{S().mysteryNext=L;D.save();return true},e=>{const n=f&&f.day===day?f.n+1:1;S().mysteryMisses={day,n};D.save();log({what:'case writing failed',why:String(e?.message||e).slice(0,200)});return false}).finally(()=>{making=null});
   return making;
  }
  function backup(){
@@ -329,7 +337,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  const listOf=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
  const people=g=>listOf(g.c.sus.map(s=>`${s.name}, ${s.who}`));
  const where=g=>listOf(g.c.places.map(p=>p.name));
- const RULE=' You do NOT know who did it: the answer is in a sealed envelope and you haven\'t opened it (say so if they ask). Use only what this note gives you: never add a clue, time, object, name or alibi, and never say or hint who is guilty. Keep every detail in <<< >>> (names, places, times, objects), in natural spoken words.';
+ const RULE=' You do NOT know who did it: the answer is in a sealed envelope and you haven\'t opened it (say so if they ask). Use only what this note gives you: never add a clue, time, object, name or alibi, and never say or hint who is guilty. Any other murder story earlier in this chat was made up on the spot and isn\'t this case: ignore it. Keep every detail in <<< >>> (names, places, times, objects), in natural spoken words.';
  const frame=(g,body,words)=>` Murder mystery game "${g.c.title}" (make-believe; the app runs the case). You tell the story and act out the suspects, enjoying it.${RULE}${body} Say it in under ${words||60} words, spoken words only, no stage directions.`;
  const act=(g,s,line)=>` Say in a few words that it's ${first(s.name)} talking, then speak AS ${s.name} (${s.who}; ${s.voice}) in the first person: <<<${line}>>> Use the mood tag [mood:${s.mood}].`;
  function say(g,cue,facts=[],words){facts.forEach(f=>add(g,f));g.last=facts;out={cue:frame(g,cue,words)}}
@@ -416,8 +424,11 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    if(YES.test(t)&&!/\b(but|no)\b/i.test(t))return await start(tk);
    if(NO.test(t)){inv.next=Date.now()+14*DAY;out={cue:' They turned down the murder mystery. Drop it right away, lightly, and don\'t bring it up again. Carry on with whatever they said.',plain:1};return true}
    inv.next=Date.now()+10*DAY}
+  // she was talking about a mystery with no case open, and they went along with it: open a real one
+  if(!g||g.stage==='done'){const lastR=[...s.msgs].reverse().find(m=>m.role==='assistant'),l=D.plain(lastR?.content||'');
+   if(!g&&/\b(murder mystery|detective|suspects?|the body|the case|the victim)\b/i.test(l)&&!NOT_PLAY.test(t)&&((YES.test(t)&&/\?/.test(l)&&wordsOf(t)<8)||/\b(set (up )?the scene|describe the scene|the (scene|body|case|victim|suspects?)|let'?s (start|begin|play))\b/i.test(t)))return await start(tk)}
   if(!g){return invite(t)}
-  if(g.stage==='writing')return false;
+  if(g.stage==='writing'){out={cue:' The murder mystery you promised is still being put together, and you know nothing about it yet. Answer them normally. Don\'t start it, set a scene, or describe any case, body, clue or suspect. If they ask, it needs a little longer and you\'ll say when it\'s ready.',plain:1};return true}
   if(g.stage==='ready'){
    if(YES.test(t)){begin(g.c);open(G());return true}
    if(NO.test(t)){s.mysteryNext=g.c;s.mystery=null;out={cue:' They don\'t want to start the murder mystery now. Fine: say it\'ll keep, and move on.',plain:1};return true}
