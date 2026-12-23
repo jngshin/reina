@@ -21,6 +21,12 @@ Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a 
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
+## Tour guide
+
+`tour.js` lets her see through a camera. The Tour button opens the phone's back camera and position, puts the view behind her and moves her to the corner. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look.
+
+The photo and position come from a "source", described at the top of `tour.js`. `phoneSource` is the phone's; Ray-Ban glasses would be a second one with the same four functions. Street names come from OpenStreetMap's Nominatim, which is meant for light use, so a public release needs its own address service.
+
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
