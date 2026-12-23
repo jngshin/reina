@@ -20,10 +20,10 @@ export function createFollowups({S,save,ask,plain,err=()=>{}}){
  const list=()=>S.plans=(S.plans||[]).filter(p=>p.state==='open'?Date.now()<p.end+4*DAY:Date.now()<(p.doneAt||0)+2*DAY);
  const open=()=>list().filter(p=>p.state==='open');
  const sitting=()=>{const u=S.msgs.filter(m=>m.role==='user'),i=u.findLastIndex(m=>m.gap);return u.slice(Math.max(0,i))}; // what they've said since they came back
- const isDue=p=>p.state==='open'&&Date.now()>=p.end;
+ const isDue=p=>p.state==='open'&&Date.now()>=p.end&&!(p.at>(S.planArr||0)); // only once they've been away since they told her
 
  // called when they speak, with the hours since the last thing either of them said
- function arrive(gapH){if(gapH>=1/6)S.planFresh=S.userCount||0}
+ function arrive(gapH){if(gapH>=1/6){S.planFresh=S.userCount||0;S.planArr=Date.now()}}
 
  // the part of the turn note about the list
  function note(){
@@ -53,7 +53,7 @@ export function createFollowups({S,save,ask,plain,err=()=>{}}){
 
  async function track(talk,now,used,mine){
   const L=list();
-  const j=await ask(`You keep a short list of things a person told their friend Reina they are about to do, so that Reina can ask how it went afterwards. The time now is ${stamp(now)}.
+  const j=await ask(`You keep a short list of things a person told their friend Reina they are about to do, so that Reina can ask how it went afterwards. The time now is ${stamp(now)}. The coming days: ${[1,2,3,4,5,6,7].map(n=>stamp(now+n*DAY).slice(0,14)).join(', ')}.
 
 The list so far: ${L.length?L.map(p=>`\n${p.id}. ${p.what} (starts ${stamp(p.start)}, over by ${stamp(p.end)}; ${p.state==='asked'?'Reina has asked':p.state==='told'?'done, they already said how it went':p.state==='off'?'dropped':'not asked yet'})`).join(''):'empty'}
 
@@ -74,7 +74,7 @@ update: one entry for each thing on the list whose state changed or whose time m
   if(used&&!mine.void&&used.state==='open'&&used.asks>=2){used.state='asked';used.doneAt=Date.now()}
   for(const x of (j.add||[]).slice(0,4)){const what=String(x.what||'').trim().slice(0,120),q=String(x.ask||'').trim().slice(0,140);if(!what||!q)continue;
    let s=when(x.start),e=when(x.end);if(!s)s=now;if(!e||e<=s)e=s+2*HOUR;if(e<=now||s>now+60*DAY)continue;
-   S.planId=(S.planId||0)+1;S.plans.push({id:S.planId,what,start:s,end:e,ask:/\?$/.test(q)?q:q+'?',gentle:!!x.gentle,state:'open'})}
+   S.planId=(S.planId||0)+1;S.plans.push({id:S.planId,what,start:s,end:e,ask:/\?$/.test(q)?q:q+'?',gentle:!!x.gentle,state:'open',at:now})}
   if(S.plans.length>14)S.plans=S.plans.slice(-14);
   save()}
 

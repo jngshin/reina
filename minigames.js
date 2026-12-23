@@ -44,6 +44,7 @@ const HANG_LIVES=6,NTH=['first','second','third','fourth','fifth','sixth','seven
 const RPS_BAN=/\b(rock|paper|scissors?|shoot|scores?|lead|ahead|draw|tie[ds]?|zero|one|two|three|won|win|mine|yours|round|threw|had)\b/i;
 const chainBan=said=>new RegExp('\\b('+ANIMALS.filter(x=>x!==said).join('|')+')s?\\b|\\b(starts?|ends?) (with|in|on)\\b|\\bletter\\b|\\byour turn\\b|\\b(gives you|you (need|owe|want)|your next)\\b|\\b(an?|on|with) ["“]?[B-Z]["”]?(?![a-z\'])','i');
 const str={type:'string'},bool={type:'boolean'},obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
+const NAMES={riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie',trivia:'trivia duel'};
 const START={
  riddle:/\b(give|tell|hit|ask|got|have|know|do|try|another|want)\b[^.?!]{0,20}\briddles?\b|\briddle me\b|^\W*(a )?riddle\W*$/i,
  rps:/\brock,? ?paper,? ?(and |or )?scissors?\b/i,
@@ -64,6 +65,8 @@ export function createMini({S,save,ask,err=()=>{}}){
  const OPEN=' Your part is one short lead-in, under 12 words.';
  const line=(cue,tail,len='short',ban=null)=>({cue,tail,len,ban});
  let after=''; // what she has to know in the few messages after a game ended
+ // they got talking about something else: the game waits with its score, and she doesn't play it on her own
+ function paused(g){if(g.idle>9)S.game=null;else after=` The ${NAMES[g.kind]} is on hold while you talk, and it goes on as soon as they make a move. Don't play it yourself: no throw, riddle, letter, animal, score or winner of your own.`;save();return null}
  // hangman: the app holds the word, checks the letters, counts the misses and reads out how the word looks
  const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1],cap=x=>x[0].toUpperCase()+x.slice(1);
  const shown=g=>[...g.word].map(c=>g.hit.includes(c)?c.toUpperCase():'blank').join(', ')+'.',lives=g=>`${cap(N[g.miss])} wrong, ${N[HANG_LIVES-g.miss]} left.`;
@@ -85,7 +88,7 @@ export function createMini({S,save,ask,err=()=>{}}){
   if(j.kind==='hint')return line(' Hangman: they want a hint. Sigh about it in under 6 words. The hint is read out right after your words, so give none yourself.',g.hint+'.','short',HANG_BAN);
   if(j.kind==='give_up'){over('hang');return line(' Hangman: they give up, so you win. Gloat in under 8 words. The word is read out right after your words, so don\'t say it.',`It was ${g.word}. Another round?`,'short',HANG_BAN)}
   if(j.kind==='repeat')return line(' Hangman: they want to know where things stand. That is read out right after your words. Your part is under 6 words.',`${shown(g)} ${lives(g)}${g.bad.length?` You tried ${list(g.bad.map(x=>x.toUpperCase()))}.`:''}`,'short',HANG_BAN);
-  if(++g.idle>2){S.game=null;save();return null}save();
+  if(++g.idle>2)return paused(g);save();
   return line(' Hangman is on, and they said something that isn\'t a guess. Answer it in a sentence. You don\'t know the word, so say nothing about its letters or how many tries are left.','')}
  function newRiddle(first){
   const used=S.riddles||[];let pool=RIDDLES.filter(r=>!used.includes(r[1]));if(!pool.length){S.riddles=[];pool=RIDDLES}
@@ -94,20 +97,23 @@ export function createMini({S,save,ask,err=()=>{}}){
  async function riddle(g,t){
   const n=norm(t);let hit=g.ok.some(a=>n.includes(' '+norm(a).trim()+' ')),j={kind:hit?'guess':'other',correct:hit};
   if(!hit||/\b(not|no)\b/i.test(t))try{j=await ask(`A riddle: "${g.q}" The answer: ${g.a}. The player said (speech recognition, may mishear): "${t}"\nkind: "guess" if they offer an answer, "hint" if they ask for help or a hint, "give_up" if they want to be told, "repeat" if they want to hear it again, "other" for anything else.\ncorrect: true if their final guess means the same as the answer, or is an answer that fits every part of the riddle just as well.`,obj({kind:{type:'string',enum:['guess','hint','give_up','repeat','other']},correct:bool}))}catch(e){err(e)}
-  if(j.kind==='guess'&&j.correct){over('riddle');return line(` They solved your riddle: "${g.q}" The answer is ${g.a}. Say they got it, a little annoyed about it, in one or two short sentences. Then offer another.`,'')}
+  if(j.kind==='guess'&&j.correct){over('riddle');return line(` They solved your riddle: "${g.q}" The answer is ${g.a}. Say they got it, a little annoyed about it, in one or two short sentences. Asking if they want another is read out right after your words, so give no riddle of your own.`,pick(['Another one?','Want another?','One more?']))}
   if(j.kind==='give_up'){over('riddle');return line(' They give up on your riddle. Gloat in a few words. The answer is read out right after your words, so don\'t say it.',`It's ${g.a}. Another one?`)}
   if(j.kind==='hint'||j.kind==='guess'&&g.tries===1){g.tries++;save();return line(j.kind==='hint'?' They want a hint for your riddle. Sigh about it in a few words. The hint is read out right after your words, so give none yourself.':' Their guess at your riddle is WRONG. Say so in a few words, and never say how close it is. A hint is read out right after your words, so give none yourself.',g.hint+'.')}
   if(j.kind==='repeat')return line(' They want to hear the riddle again. It is read out right after your words.'+OPEN,g.q);
   if(j.kind==='guess'){g.tries++;save();if(g.tries>=5){over('riddle');return line(' Wrong again, and that was their fifth guess. Say so in a few words. The answer is read out right after your words, so don\'t say it.',`It's ${g.a}. Another one?`)}
    return line(` Their guess at your riddle ("${g.q}") is WRONG. Say no in a few words with some attitude and let them try again. Don't explain, don't hint, don't say how close it is, and never say what the answer is.`,'')}
-  if(++g.idle>2){S.game=null;save();return null}save();
+  if(++g.idle>2)return paused(g);save();
   return line(` You gave them a riddle ("${g.q}") and they haven't guessed yet. Answer what they just said in a sentence. If they're still thinking, leave them time. Don't hint and don't give the answer away.`,'')}
  const score=g=>g.you===g.me?`${N[g.you][0].toUpperCase()+N[g.you].slice(1)} all.`:`${g.you>g.me?'You':'I'} lead ${N[Math.max(g.you,g.me)]} to ${N[Math.min(g.you,g.me)]}.`;
  function rps(g,t,fresh){
   // "I threw scissors and you threw paper, so that's two zero" goes over the last round: it isn't a throw
   const rest=t.replace(new RegExp(START.rps.source,'gi'),'. ').split(/[.!?,;]+|\band\b|\bso\b/i).filter(x=>!/\b(threw|thrown|had|did|said|you|your|covers?|cuts?|beats?|breaks?|breaking|wins?|loses?|was|were|last)\b/i.test(x)).join(' . '),m=[...rest.matchAll(/\b(rock|paper|scissors?)\b/gi)].pop();
   if(!m){if(fresh)return line(` Game started: rock paper scissors, best of ${N[g.best]}. You make your throw at the same moment they say theirs, and it is read out for you, so never say what you throw. Tell them to go ahead and say theirs, in under 15 words.`,'');
-   if(++g.idle>2){S.game=null;save();return null}save();return line(` Rock paper scissors is on: them ${N[g.you]}, you ${N[g.me]}, best of ${N[g.best]}. They haven't thrown yet. ${g.last?'The last round and the score are':'A prompt to throw is'} read out right after your words, so mention no throw, no score and no winner. React to what they said in under 8 words. You never got the score wrong.`,`${g.last?g.last+' '+score(g)+' ':''}${pick(['Rock, paper or scissors?','Say yours.','Your throw.'])}`,'short',RPS_BAN)}
+   // "you only said it after me" and "what did you throw?": her throw is fixed before they speak, so say that instead of arguing
+   const fair=/\b(cheat\w*|fair|rigged|after (i|me)|(didn'?t|did not|never) (even )?(throw|say|show)|redo|do (it|that) (again|over)|doesn'?t count|same time|what did you (throw|have|pick)|what'?d you (throw|have|pick))\b/i.test(t);
+   if(fair&&(g.fair=(g.fair||0)+1)<4){g.idle=0;save();return line(' Rock paper scissors: they want to know about your throw or say it wasn\'t fair. How it works is read out right after your words. React in under 8 words, with no throw, no score and no giving in.',`${g.last?`I pick mine before you speak, I just say it second. ${g.last} ${score(g)}`:'I\'ve got mine ready. You say yours, then I tell you what I had.'} Rock, paper or scissors?`,'short',RPS_BAN)}
+   if(++g.idle>2)return paused(g);save();return line(` Rock paper scissors is on: them ${N[g.you]}, you ${N[g.me]}, best of ${N[g.best]}. They haven't thrown yet. ${g.last?'The last round and the score are':'A prompt to throw is'} read out right after your words, so mention no throw, no score and no winner. React to what they said in under 8 words. You never got the score wrong.`,`${g.last?g.last+' '+score(g)+' ':''}${pick(['Rock, paper or scissors?','Say yours.','Your throw.'])}`,'short',RPS_BAN)}
   g.idle=0;const y=m[1].toLowerCase().replace(/^scissor$/,'scissors'),r=pick(['rock','paper','scissors']);let o=`I had ${r}. `;
   if(r===y)o+='A draw, so that one doesn\'t count. ';else if(WINS[y]===r){g.you++;o+=`${DOES[y]}, so that's yours. `}else{g.me++;o+=`${DOES[r]}, so that's mine. `}
   g.last=`You had ${y}, I had ${r}.`;
@@ -122,7 +128,7 @@ export function createMini({S,save,ask,err=()=>{}}){
   const a=(j.animal||'').toLowerCase().trim();
   if(j.quit&&!a){const n=g.used.length;over('chain');return line(` The animal game: they're stuck and give up, so you win, after ${n} animals. Gloat briefly. Name no animals.`,'')}
   if(!a){if(fresh)return line(' Game started: the animal game, where each animal starts with the last letter of the one before. Tell them to name the first animal, in under 15 words. Name none yourself.','');
-   if(++g.idle>2){S.game=null;save();return null}save();return line(` The animal game is on, and they need one starting with ${need?need.toUpperCase():'any letter'}. They didn't name one. Answer what they said in a sentence, and name no animals.`,'')}
+   if(++g.idle>2)return paused(g);save();return line(` The animal game is on, and they need one starting with ${need?need.toUpperCase():'any letter'}. They didn't name one. Answer what they said in a sentence, and name no animals.`,'')}
   g.idle=0;
   if(!j.ok||need&&first(a)!==need||g.used.includes(a))return line(` The animal game: they said "${a}", which doesn't count, because ${!j.ok?'it isn\'t an animal':g.used.includes(a)?'it was already used':`it has to start with ${need.toUpperCase()}`}. Tell them that in one short sentence with some relish and let them try again. Name no other animal.`,'');
   g.used.push(a);const l=last(a),mine=pick(ANIMALS.filter(x=>x[0]===l&&!g.used.includes(x))||[]);
@@ -133,7 +139,7 @@ export function createMini({S,save,ask,err=()=>{}}){
   if(g.stage==='wait'){let j={three:false,list:[]};const said=(g.said=[...(g.said||[]),t].slice(-4)).join(' / ');
    try{j=await ask(`The player is giving three statements about themselves for "two truths and a lie". What they have said so far (speech recognition): "${said}"\nthree: true once three separate statements about themselves are there. list: those statements, short.`,obj({three:bool,list:{type:'array',items:str}}))}catch(e){err(e)}
    if(j.three&&j.list.length>=3){g.stage='guess';g.list=j.list.slice(0,3);save();return line(` Two truths and a lie, and it's THEIR round. Their statements: ${g.list.map((x,i)=>`${i+1}) ${x}`).join(' ')}. Pick the one you think is the lie, say which and give one quick reason, then ask if you're right. No statements of your own.`,'')}
-   if(++g.idle>3){S.game=null;save();return null}save();
+   if(++g.idle>3)return paused(g);save();
    return line(' Two truths and a lie: THEY tell you three things about themselves and YOU guess the lie. They haven\'t given all three yet. In under 12 words, tell them to go on. Give no statements of your own.','')}
   over('mine');return line(` Two truths and a lie, their round. The statements: ${g.list.map((x,i)=>`${i+1}) ${x}`).join(' ')}. You just guessed, and this is their answer. If you were right, gloat a little; if you were wrong, be annoyed and curious about the one that turned out true. Start no new round.`,'')}
 
@@ -150,7 +156,7 @@ export function createMini({S,save,ask,err=()=>{}}){
    else if(m.fin&&n<4&&(/\b(scores?|points?|who won|(did|do) (i|we|you) (actually |really )?win|i won|i win|you won|not (right|fair)|miscounted|supposed to be)\b/i.test(t)||m.kind==='rps'&&n===1&&/\b(wait|wrong|what\?|don'?t (even )?know|should be)/i.test(t)||m.kind==='rps'&&about)){save();
     return m.kind==='trivia'?line(' The trivia duel was stopped early and it stays that way: nobody won it. Where it stopped is read out right after your words. React in under 10 words, with no score, and don\'t say anyone won.',m.fin,'short',/\b(won|win|winner|zero|one|two|three|four|five|scores?)\b/i)
      :line(' The match is over and the result stands, whatever they say: never say it isn\'t over or that it went another way. You never miscounted. The result is read out right after your words. React in under 10 words, with no throws and no score.',m.fin+' Rematch?','short',RPS_BAN)}
-   else{save();after=` The ${({riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie',trivia:'trivia duel'})[m.kind]} is over${m.fin?' and the result stands':''}. No game is running: don't start one, and give no new riddle, throw, word, question or score of your own. If they want another they only have to say so.`}}
+   else{save();after=` The ${NAMES[m.kind]} is over${m.fin?' and the result stands':''}. No game is running: don't start one, and give no new riddle, throw, word, question or score of your own. If they want another they only have to say so.`}}
   if(START.riddle.test(t)&&g?.kind!=='riddle'&&!/\b(i have|i'?ve got|i got|here'?s|my)\b[^.?!]*\briddle/i.test(t))return newRiddle(true);
   if(START.rps.test(t)&&g?.kind!=='rps'){const b=norm(t).match(/ (?:best|first) (?:of|out of|to) (three|five|seven|3|5|7) /),n=b?({three:3,five:5,seven:7})[b[1]]||+b[1]:3;put({kind:'rps',best:n,you:0,me:0,idle:0});return rps(S.game,t,true)}
   if(START.hang.test(t)&&g?.kind!=='hang'&&/\b(play|let'?s|do|try|start|want|game|up for|how about)\b|^\W*hang ?man\W*$/i.test(t)&&!MINE.test(t)&&!/\b(played|yesterday|last (night|time|week)|don'?t|not)\b/i.test(t))return newHang();
