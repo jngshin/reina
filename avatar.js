@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223211809';
-import { makeHabits, makeArms } from './habits.js?v=20261223211809';
-import { makeHair } from './hair.js?v=20261223211809';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261223211809';
-import { PLAIN_LIGHT } from './rooms.js?v=20261223211809';
+import { SHAPES } from './lipsync.js?v=20261223212007';
+import { makeHabits, makeArms } from './habits.js?v=20261223212007';
+import { makeHair } from './hair.js?v=20261223212007';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261223212007';
+import { PLAIN_LIGHT } from './rooms.js?v=20261223212007';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -49,8 +49,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let intensity = 1;
   let vrm = null, hair = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
-  // drag up or down to tilt the view about 10 degrees (see the top of her head, or under her chin); it springs back after you let go
-  const TILT = THREE.MathUtils.degToRad(10);
+  // drag up or down to tilt the view about 15 degrees (see the top of her head, or under her chin); it springs back after you let go
+  const TILT = THREE.MathUtils.degToRad(15);
   let camTilt = 0, tiltVel = 0, tiltHeld = 0, dragY = 0, tiltFrom = 0, tiltY = 0;
   let yaw = 0, yawVel = 0, dragging = false, dragX = 0, moved = 0, lastMove = 0, gestTurn = 0, spun = false, justDragged = false, lastT = 0;
   // two fingers pinch to zoom (about 20% in or out) and never spin her, until every finger is up
@@ -72,7 +72,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const dx = e.clientX - dragX, dy = e.clientY - dragY; dragX = e.clientX; dragY = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
     if (moved < 8) return;
     e.preventDefault();
-    // finger up = look down on her from above; past 10 degrees it resists instead of stopping dead
+    // finger up = look down on her from above; past 15 degrees it resists instead of stopping dead
     const raw = tiltFrom + (e.clientY - tiltY) * -0.0035, lim = TILT;
     camTilt = Math.abs(raw) <= lim ? raw : Math.sign(raw) * (lim + (1 - Math.exp(-(Math.abs(raw) - lim) / lim)) * lim * 0.25);
     place();
