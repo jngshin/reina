@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223173001';
-import { makeHabits, makeArms } from './habits.js?v=20261223173001';
-import { makeHair } from './hair.js?v=20261223173001';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261223173001';
-import { PLAIN_LIGHT } from './rooms.js?v=20261223173001';
+import { SHAPES } from './lipsync.js?v=20261223173231';
+import { makeHabits, makeArms } from './habits.js?v=20261223173231';
+import { makeHair } from './hair.js?v=20261223173231';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261223173231';
+import { PLAIN_LIGHT } from './rooms.js?v=20261223173231';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -477,5 +477,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-    mood = prevMood; vrm.scene.rotation.y = prevYaw; specs.show(hadSpecs); shine(lit, 1); fit();
+  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
 }
