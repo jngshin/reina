@@ -1331,7 +1331,7 @@ async function whoJudge(G,t,opening){
 }
 // "trivia about cars", "trivia, but only about cars", "car trivia": the whole duel stays on it
 function trivTheme(t){
- const m=t.match(/\btrivia\b[^.?!]{0,25}?\b(?:about|on)\s+([a-z0-9' ]{3,30}?)(?=\s+(?:this time|please|only|now|with me)\b|[,.!?]|$)/i)||t.match(/\b(?!(?:play|playing|some|more|do|of|the|your|my|our|a|an|and|for|fun|little|bit|start|another|good|hard|easy|quick|new|real|again|want|like|love|try|hey|okay|yes|yeah|just|about|this|that|have)\b)([a-z]{3,15})[- ]trivia\b/i),w=m&&m[1].trim();
+ const m=t.match(/\btrivia\b[^.?!]{0,25}?\b(?:about|on)\s+([a-z0-9' ]{3,30}?)(?=\s+(?:this time|please|only|now|with me)\b|[,.!?]|$)/i)||t.match(/\b(?!(?:play|playing|some|more|do|of|the|your|my|our|a|an|and|for|fun|little|bit|start|another|good|hard|easy|quick|new|real|again|want|like|love|try|hey|okay|yes|yeah|just|about|this|that|have|with|me|us|to|actual|actually|proper|now|then|not|was|were|instead|into|switch|how|what)\b)([a-z]{3,15})[- ]trivia\b/i),w=m&&m[1].trim();
  return w&&!/^(anything|whatever|everything|it|that|this|my|the way|the phone|me|you)\b/i.test(w)?w:''}
 const TRIV_CATS=['geography','science','animals','food and drink','movies','music','sports','space','the human body','inventions','world history','art','language and words','mythology','technology','famous landmarks','nature','pop culture'];
 // each question is answered again by a second call that doesn't see the answer; if the two disagree the question is thrown away
