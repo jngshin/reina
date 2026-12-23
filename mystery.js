@@ -117,7 +117,7 @@ What to write:
   - access, at the scene: say what is there, then say plainly what the killer must have had. Name no suspect.
   - lie, in place b: the physical fact, with its time, that makes the killer's story impossible. Do not say whose story it breaks.
   - suspicion, in place c: the fact that shows the herring wasn't there.
-  - proof, in place d: a record or object that puts ${N.herring} there for the whole time of the murder.
+  - proof, in place d: a record or object that puts ${N.herring} there for the whole time of the murder. Say plainly whose it is: a signature, a coat or a voice has their name with it.
   - motive, in place d: something of the victim's that points to the reason for the murder, without naming the killer.
 - solution: under 70 words, spoken. Who did it, why, and how the three things point to them.
 
@@ -381,7 +381,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(k==='other'){
    say(g,` They asked ${s.name}: "${t.slice(0,160)}". ${first(s.name)} doesn't know. As the narrator, in one short sentence, say so (a shrug, a blank look). Don't speak as ${first(s.name)} and don't explain. If they're after someone or somewhere that isn't one of the suspects or places, say that leads nowhere. Then suggest, in a few words, ${hintPlace(g)}.`,[],35);return}
   const old=has(g,id(k)),rep=g.rep=g.rep||{};
-  if(old&&!rep[id(k)]){rep[id(k)]=1;say(g,` ${s.name} was asked that before and gives the same answer.`+exact(`${first(s.name)}: "${s.say[k].replace(/"/g,"'")}"`,`one short sentence as the narrator, saying it's the same story as before`),[id(k)],25);return}
+  if(old&&!rep[id(k)]){rep[id(k)]=1;say(g,` ${s.name} was asked that before and gives the same answer.`+exact(`${first(s.name)}: "${s.say[k].replace(/"/g,"'")}"`,`one short sentence as the narrator, saying it's the same story as before`),[id(k)],25);tailStop=new RegExp('["“]|\\b'+first(s.name)+'\\s*:');return}
   if(old){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, as the narrator. Don't speak as ${first(s.name)} and add nothing new.`,[id(k)],35);tail=pick([`${first(s.name)} won't add anything to that.`,`That's all ${first(s.name)} will say about it.`,`Nothing new from ${first(s.name)} there.`]);tailStop=/["“]/;return}
   say(g,dodge+act(g,s,s.say[k]),[id(k)],60);
  }
