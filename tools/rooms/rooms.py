@@ -177,43 +177,39 @@ def study():
 
 def apartment():
     global LAYER, exposure, stop, far_stop
-    exposure = -.12; stop = 1.7; far_stop = 2.2
-    world('#7fb2ea', '#e6f0fa', 1.0, .8); wl = mat('#e9dfd0', .85); white = mat('#f6f2ea', .5); oak = mat('#b98a5c', .5, noise=.25, nscale=3, stretch=(9, 1, 1)); fl = mat('#b48a62', .4, noise=.25, nscale=2, stretch=(1, 8, 1))
+    exposure = .35; stop = 1.7; far_stop = 2.2
+    world('#151c44', '#3a3560', .5); wl = mat('#9c8472', .9); white = mat('#8a705c', .6); oak = mat('#b98a5c', .5, noise=.25, nscale=3, stretch=(9, 1, 1)); fl = mat('#b48a62', .4, noise=.25, nscale=2, stretch=(1, 8, 1))
     box(-4, 4, -1, 4.2, -.05, 0, fl); wall(-3.4, 3.4, 0, 3.6, 4.2, wl, (.28, 1.85, .82, 2.42)); window(.28, 1.85, .82, 2.42, 4.24, white, 3, 1, .07); box(.18, 1.95, 4.05, 4.25, .75, .8, white, .01)
-    rodm = mat('#40342c', .4, .6); rod((.0, 4.08, 2.56), (2.2, 4.08, 2.56), .013, rodm); sheer = mat('#fbf5ea', .9, alpha=.75, trans=.2)
+    rodm = mat('#40342c', .4, .6); rod((.0, 4.08, 2.56), (2.2, 4.08, 2.56), .013, rodm); sheer = mat('#a08c7c', .95)
     curtain(-.02, .42, 4.08, .1, 2.55, sheer, 5); curtain(1.62, 2.2, 4.08, .1, 2.55, sheer, 6)
     # sofa
-    so = mat('#6f86a6', .95, noise=.12, nscale=60); so2 = mat('#7c93b2', .95, noise=.12, nscale=60)
+    so = mat('#4f6486', .95, noise=.12, nscale=60); so2 = mat('#5a7092', .95, noise=.12, nscale=60)
     box(-2.1, .35, 3.05, 4.0, .12, .42, so, .06); box(-2.1, .35, 3.72, 4.05, .3, .95, so, .09); box(.2, .45, 3.0, 4.0, .12, .68, so, .08)
     for x in (-1.75, -.98, -.21): box(x-.37, x+.37, 3.0, 3.75, .4, .57, so2, .07); box(x-.36, x+.36, 3.55, 3.8, .5, 1.02, so2, .1)
-    for x, c, r in ((-1.12, '#d9a441', .3), (-.72, '#efe6d6', -.25), (.0, '#b3563f', .2)): o = box(x-.19, x+.19, 3.42, 3.56, .58, .96, mat(c, .95), .06); o.rotation_euler = (-.25, r*.4, r)
+    for x, c, r in ((-1.12, '#d9a441', .3), (-.72, '#c9b498', -.25), (.0, '#b3563f', .2)): o = box(x-.19, x+.19, 3.42, 3.56, .58, .96, mat(c, .95), .06); o.rotation_euler = (-.25, r*.4, r)
     # pictures: her taste runs to old European painting, so quiet landscapes in frames
     def land(a, b, c):
         m = mat(b); t = m.node_tree; tc = t.nodes.new('ShaderNodeTexCoord'); sp = t.nodes.new('ShaderNodeSeparateXYZ'); r = t.nodes.new('ShaderNodeValToRGB'); n = t.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 7
         ad = t.nodes.new('ShaderNodeMath'); ad.operation = 'MULTIPLY_ADD'; ad.inputs[1].default_value = .35; t.links.new(tc.outputs['Generated'], sp.inputs[0]); t.links.new(tc.outputs['Generated'], n.inputs['Vector']); t.links.new(n.outputs[0], ad.inputs[0]); t.links.new(sp.outputs[2], ad.inputs[2])
         e = r.color_ramp.elements; e[0].position = .35; e[0].color = (*lin(c), 1); e[1].position = .95; e[1].color = (*lin(a), 1); k = e.new(.6); k.color = (*lin(b), 1); t.links.new(ad.outputs[0], r.inputs[0]); t.links.new(r.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color']); return m
-    gf = mat('#a77b3c', .4, .6); frame(-1.62, -.86, 1.42, 1.98, 4.19, gf, land('#e9c98f', '#8aa0a8', '#3d4a34')); frame(-.74, -.34, 1.5, 2.04, 4.19, mat('#4a3424', .5), land('#c4d2e2', '#a58a72', '#5c3a34')); frame(-.74, -.34, 1.16, 1.42, 4.19, mat('#4a3424', .5), land('#f0d8b0', '#c08068', '#42405c'))
+    gf = mat('#a77b3c', .4, .6); frame(-2.3, -1.5, 1.42, 1.98, 4.19, gf, land('#e9c98f', '#8aa0a8', '#3d4a34')); frame(-.56, -.16, 1.6, 2.14, 4.19, mat('#4a3424', .5), land('#c4d2e2', '#a58a72', '#5c3a34')); frame(-.56, -.16, 1.26, 1.52, 4.19, mat('#4a3424', .5), land('#f0d8b0', '#c08068', '#42405c'))
     # floor lamp, plant, side table
-    cyl(-1.98, 3.6, 0, 1.55, .012, rodm); lathe(-1.98, 3.6, [(.2, 1.5), (.14, 1.8)], mat('#ffe3b8', .9, emit=1.6)); light('POINT', (-1.98, 3.6, 1.65), 12, '#ffbf80', .1)
+    fx = -.82 if TALL else -1.08; cyl(fx, 3.98, 0, 1.55, .012, rodm); lathe(fx, 3.9, [(.2, 1.42), (.13, 1.74)], mat('#ffca78', .9, emit=2.2)); light('POINT', (fx, 3.84, 1.58), 30, '#ffc07a', .12); light('POINT', (fx, 3.5, 1.9), 14, '#ffbe7c', .15)
     plant(1.12, 3.45, .5, mat('#d8cfc0', .7), mat('#3f7a48', .45), 20, .85, .13, .45); box(.86, 1.38, 3.2, 3.7, .46, .5, oak, .01)
     for a in (.89, 1.35):
         for b in (3.23, 3.67): rod((a, b, 0), (a, b, .46), .014, oak)
-    light('AREA', (1.1, 4.7, 2.0), 170, '#fff1d8', 1.5, (-.3, 2, .8)); light('SUN', (3, 8, 6), 3.2, '#ffe6bd', .03, (-.6, 2.6, .2)); light('AREA', (0, .2, 2.8), 26, '#fff0e2', 2.5, (0, 4, 1))
-    LAYER = far
-    for y, c, h in ((40, '#c9b9a8', 6), (55, '#b9c2cc', 11), (70, '#c6cfda', 15)): city([y], -20, h, c, 0, 0, .7, (1.7, 2), 5, 11)
-    gm = mat('#6f9f5a', .8, noise=.3)
-    for x in range(-3, 26, 4): leaves(np.array([x + R.uniform(-1, 1), 24, -.6 + R.uniform(-.6, .8)]) + N.normal(size=(1500, 3))*[1.5, 1.2, 1.1], .22, gm)
-    light('SUN', (-20, -10, 30), 2.2, '#fff0d8', .02, (5, 40, 0))
+    light('AREA', (1.1, 4.0, 1.8), 4, '#6a86ff', 1, (0, 1, .9)); light('AREA', (0, .3, 2.8), 9, '#ffc9a0', 2.5, (0, 4, 1)); light('POINT', (1.5, 3.2, .9), 3, '#ffb070', .1)
+    LAYER = far; box(-900, 900, 900, 901, -1, 1, white)
 
 def kitchen():
     global LAYER, exposure, stop, far_stop
-    exposure = -.12; stop = 1.8; far_stop = 2.2
-    world('#8cc0f0', '#eef6fb', 1.0, .7); wl = mat('#f0e8da', .8); cab = mat('#5f7f78', .5); cab2 = mat('#6b8b84', .5); top = mat('#e8dfd2', .25, noise=.08, nscale=12); oak = mat('#b5834f', .5, noise=.3, nscale=3, stretch=(9, 1, 1)); steel = mat('#c9ccd0', .25, 1); brass = mat('#c69a52', .3, .9)
+    exposure = .3; stop = 1.8; far_stop = 2.2
+    world('#151c44', '#3a3560', .5); wl = mat('#a08a76', .85); cab = mat('#3f5a56', .5); cab2 = mat('#48655f', .5); top = mat('#a89480', .3, noise=.08, nscale=12); oak = mat('#b5834f', .5, noise=.3, nscale=3, stretch=(9, 1, 1)); steel = mat('#c9ccd0', .25, 1); brass = mat('#c69a52', .3, .9)
     hx0, hx1, hz0, hz1 = .42, 1.6, 1.12, 2.25; Y = 4.0
-    wall(-3.2, 3.2, 0, 3.6, Y, wl, (hx0, hx1, hz0, hz1)); window(hx0, hx1, hz0, hz1, Y+.03, mat('#fbf8f1', .5), 2, 2, .06); box(hx0-.08, hx1+.08, Y-.14, Y+.02, hz0-.05, hz0-.01, oak, .008)
+    wall(-3.2, 3.2, 0, 3.6, Y, wl, (hx0, hx1, hz0, hz1)); window(hx0, hx1, hz0, hz1, Y+.03, mat('#7a6250', .6), 2, 2, .06); box(hx0-.08, hx1+.08, Y-.14, Y+.02, hz0-.05, hz0-.01, oak, .008)
     box(-4, 4, -1, 4.1, -.05, 0, mat('#c9a57c', .4, noise=.2, nscale=2, stretch=(1, 8, 1)))
     # tiles
-    ti = [mat(c, .18) for c in ('#f3efe6', '#e9e6dc', '#f6f3ec', '#e2e4dd')]
+    ti = [mat(c, .18) for c in ('#b8a892', '#ab9c88', '#bfae98', '#a59a88')]
     x = -2.4
     for r in range(7):
         z = .955 + r*.078; x = -2.4 - (r % 2)*.08
@@ -246,27 +242,26 @@ def kitchen():
     # tap
     rod((1.02, 3.86, .945), (1.02, 3.86, 1.22), .012, brass); rod((1.02, 3.86, 1.22), (1.02, 3.68, 1.24), .012, brass); rod((1.02, 3.68, 1.24), (1.02, 3.68, 1.18), .012, brass)
     # pendant lamps
-    for x in (-1.0, 1.28): rod((x, 3.0, 2.3), (x, 3.0, 3), .005, mat('#333333')); lathe(x, 3.0, [(.15, 2.06), (.12, 2.17), (.03, 2.24), (.02, 2.3)], mat('#e9e2d2', .4)); ball(x, 3.0, 2.08, .045, mat('#ffd9a0', emit=9)); light('POINT', (x, 3.0, 2.02), 9, '#ffc890', .05)
-    light('AREA', (1.0, 4.5, 1.9), 120, '#fff2da', 1.2, (-.2, 2, .9)); light('SUN', (4, 8, 6), 3.2, '#ffe2b0', .03, (-.7, 3.2, .9)); light('AREA', (0, .2, 2.8), 30, '#fff0e0', 2.5, (0, 4, 1.2))
-    LAYER = far; gm = mat('#7bb062', .8, noise=.35); gm2 = mat('#9cc777', .8, noise=.3)
-    for x in np.arange(-3, 9, 1.3): leaves(np.array([x, 13, .4 + R.uniform(-.5, 1.3)]) + N.normal(size=(2200, 3))*[.9, .8, .8], .13, gm if R.random() < .6 else gm2)
-    light('SUN', (-20, -10, 30), 3, '#fff0d0', .02, (5, 20, 0))
+    for x in ((-.72, 1.5) if TALL else (-.88, 1.5)): rod((x, 3.0, 2.3), (x, 3.0, 3), .005, mat('#333333')); lathe(x, 3.0, [(.16, 1.88), (.13, 2.0), (.03, 2.06)], mat('#ffc878', .8, emit=1.8)); light('POINT', (x, 3.0, 1.86), 20, '#ffc07a', .1)
+    light('AREA', (1.0, 3.9, 1.7), 3, '#6a86ff', .8, (0, 1, .9)); light('AREA', (0, .2, 2.8), 22, '#ffc9a0', 2.5, (0, 4, .8))
+    for x in (-1.5, -.9, -.3): light('AREA', (x, 3.84, 1.58), 2.2, '#ffbe78', .3, (x, 3.8, .9))
+    LAYER = far; box(-900, 900, 900, 901, -1, 1, wl)
 
 def beach():
     global LAYER, exposure, cam_z, stop
-    exposure = -.05; stop = 2.0
-    world('#3f8fdc', '#cfeaf7', 1.05, .95, .5, 2.0); LAYER = far
-    sand = mat('#ecd3a4', .95, noise=.12, nscale=14); n = 90
+    exposure = .3; stop = 2.0
+    world('#26316f', '#e88a72', .75, .5, .5, 2.0, '#a86a92'); LAYER = far
+    sand = mat('#a88468', .95, noise=.12, nscale=14); n = 90
     v = [(-14 + 28*i/n, 1.2 + 11*j/n, .035*math.sin(i*.55+j*.3)*math.cos(j*.45) + .02*R.random() - max(0, (j/n-.72))*1.1) for j in range(n+1) for i in range(n+1)]
     mesh(v, [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(n) for i in range(n)], sand, True)
     sea = mat('#2aa6bd', .12); t = sea.node_tree; b = t.nodes['Principled BSDF']; g = t.nodes.new('ShaderNodeNewGeometry'); sp = t.nodes.new('ShaderNodeSeparateXYZ'); mr = t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = 8.5; mr.inputs[2].default_value = 60; r = t.nodes.new('ShaderNodeValToRGB')
-    t.links.new(g.outputs[0], sp.inputs[0]); t.links.new(sp.outputs[1], mr.inputs[0]); t.links.new(mr.outputs[0], r.inputs[0]); e = r.color_ramp.elements; e[0].color = (*lin('#8fe3d6'), 1); e[1].color = (*lin('#1766a8'), 1); k = e.new(.18); k.color = (*lin('#2fb4c4'), 1); t.links.new(r.outputs[0], b.inputs['Base Color'])
+    t.links.new(g.outputs[0], sp.inputs[0]); t.links.new(sp.outputs[1], mr.inputs[0]); t.links.new(mr.outputs[0], r.inputs[0]); e = r.color_ramp.elements; e[0].color = (*lin('#8a88a8'), 1); e[1].color = (*lin('#27376e'), 1); k = e.new(.18); k.color = (*lin('#4d5f94'), 1); t.links.new(r.outputs[0], b.inputs['Base Color'])
     no = t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 1.1; no.inputs['Detail'].default_value = 5; mp = t.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (.6, 2.2, 1); bu = t.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .5; t.links.new(g.outputs[0], mp.inputs[0]); t.links.new(mp.outputs[0], no.inputs['Vector']); t.links.new(no.outputs[0], bu.inputs['Height']); t.links.new(bu.outputs[0], b.inputs['Normal'])
     mesh([(-600, 8, -.06), (600, 8, -.06), (600, 1500, -.06), (-600, 1500, -.06)], [(0, 1, 2, 3)], sea)
-    foam = mat('#ffffff', .9, emit=.15)
+    foam = mat('#d8c0c8', .9)
     for y0, w in ((9.5, .22), (10.9, .13), (14, .16), (19, .2)):
         p = R.random()*6; mesh([q for i in range(121) for q in ((-16+i*.27, y0 + .3*math.sin(i*.16+p) + .1*math.sin(i*.5+p), -.03), (-16+i*.27, y0 + w*(1+.6*math.sin(i*.33+p)) + .3*math.sin(i*.16+p) + .1*math.sin(i*.5+p), -.03))], [(2*i, 2*i+2, 2*i+3, 2*i+1) for i in range(120)], foam)
-    hill = mat('#5d8f86', .9, noise=.3); mesh([(20 + i*4, 300, -.1) for i in range(41)] + [(20 + i*4, 300, 13*math.sin(i/40*math.pi)**.7*(1+.25*math.sin(i*.6)) - .1) for i in range(41)], [(i, i+1, 42+i, 41+i) for i in range(40)], hill)
+    hill = mat('#3f3f6a', .9, noise=.3); mesh([(20 + i*4, 300, -.1) for i in range(41)] + [(20 + i*4, 300, 13*math.sin(i/40*math.pi)**.7*(1+.25*math.sin(i*.6)) - .1) for i in range(41)], [(i, i+1, 42+i, 41+i) for i in range(40)], hill)
     # parasol, chair and towel
     LAYER = near; wd = mat('#b98a5c', .6); px, py = 1.32, 4.4
     rod((px, py, -.1), (px+.1, py, 2.1), .022, mat('#f3ead8', .5)); K = 16; A = [mat('#f7f1e4', .9), mat('#e8705a', .9)]
@@ -286,18 +281,23 @@ def beach():
             s = j/25; c = hx + Vector((math.cos(a)*L*s, math.sin(a)*L*s, up*s*1.6 - 1.25*s*s)); w = .3*math.sin((s*.93+.07)*math.pi)**.6
             for sd in (-1, 1): k = len(v); si = Vector((-math.sin(a), math.cos(a), 0))*sd; di = Vector((math.cos(a), math.sin(a), 0)); v += [tuple(c), tuple(c + di*.045), tuple(c + si*w + di*.12 + Vector((0, 0, -w*.55)))]; f.append((k, k+1, k+2))
         mesh(v, f, pg)
-    light('SUN', (6, -5, 9), 4.2, '#fff0d2', .01, (0, 4, 0))
+    light('SUN', (-3, 9, 2.2), .8, '#ff9a60', .1, (0, 4, 0)); light('AREA', (0, .3, 3), 12, '#e8b0b8', 3, (0, 5, 0))
+    glow = mat('#ffc878', emit=7)
+    for x, y, h in ((-.98 if not TALL else -.8, 4.0, .34), (-1.3, 4.5, .26), (1.0, 5.4, .3), (-.6, 6.6, .26), (.5, 7.0, .24)): cyl(x, y, .03, h, .085, glow); light('POINT', (x, y-.12, h+.1), 9, '#ffb060', .08)
+    P = [(-1.55 + 2.85*s/12, 5.4 - .9*s/12, 2.2 - .1*s/12 - .8*(s/12)*(1-s/12)) for s in range(13)]
+    for a, b_ in zip(P, P[1:]): rod(a, b_, .005, wd, 5)
+    for p in P[1:-1]: ball(p[0], p[1], p[2]-.05, .03, glow); light('POINT', (p[0], p[1]-.05, p[2]-.08), 1, '#ffb060', .03)
 
 def cityscape():
     global LAYER, exposure, stop, far_stop
     exposure = .35; stop = 1.8; far_stop = 2.4; world('#33459a', '#ff9d6e', 1, .6, .5, 2.4, '#ffb39a')
-    LAYER = far; city([60, 85, 120, 170], -60, 21, '#3a3f74', .36, 5, .75, (1.25, 1.6), 5, 11); tower(-21, 112, 8, 8, -60, 36, '#3a4078', .42, 5, (1.25, 1.6)); rod((-21, 115, 36), (-21, 115, 46), .25, mat('#555b8a')); ball(-21, 115, 46, .5, mat('#ff4a4a', emit=20)); tower(27, 125, 9, 8, -60, 31, '#444a80', .42, 5, (1.25, 1.6))
+    LAYER = far; box(-900, 900, 900, 901, -1, 1, mat('#222222'))
     LAYER = near; deck = mat('#7a5a44', .6, noise=.3, nscale=3, stretch=(8, 1, 1)); iron = mat('#2a2830', .4, .7); 
     for i in range(14): box(-4, 4, 2+i*.2, 2.19+i*.2, -.04, 0, deck, .004)
     box(-4, 4, 4.55, 4.62, 1.0, 1.05, iron, .01); box(-4, 4, 4.57, 4.6, .1, .13, iron)
     for i in range(54): x = -4 + i*.15; rod((x, 4.585, .1), (x, 4.585, 1.0), .008, iron)
     # string lights across the terrace
-    bulb = mat('#ffc27a', emit=16); wire = mat('#1c1a20')
+    bulb = mat('#ffc27a', emit=9); wire = mat('#1c1a20')
     for (ax, ay, az), (bx, by, bz), sag in (((-2.6, 3.4, 2.62), (.4, 4.6, 2.5), .32), ((.4, 4.6, 2.5), (2.8, 3.4, 2.66), .28)):
         P = [(ax+(bx-ax)*s/13, ay+(by-ay)*s/13, az+(bz-az)*s/13 - sag*4*(s/13)*(1-s/13)) for s in range(14)]
         for a, b in zip(P, P[1:]): rod(a, b, .004, wire, 5)
@@ -311,11 +311,11 @@ def cityscape():
 
 def park():
     global LAYER, exposure, stop
-    exposure = -.05; stop = 1.9; world('#6fb0ea', '#e6f3f4', 1.05, .85, .5, 2.2); LAYER = far
-    gr = mat('#7fae52', .95, noise=.3, nscale=3); mesh([(-60, 1, 0), (60, 1, 0), (60, 90, 0), (-60, 90, 0)], [(0, 1, 2, 3)], gr)
-    P = [(2.6*math.sin(y*.17)*.55 - .1, y) for y in np.arange(1, 34, .8)]; mesh([q for x, y in P for q in ((x-.85, y, .012), (x+.85, y, .012))], [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(len(P)-1)], mat('#d9c7a4', .95, noise=.12, nscale=9))
-    q = N.uniform([-9, 2.5, 0], [9, 16, .09], (42000, 3)); q = q[np.abs(q[:, 0] - (2.6*np.sin(q[:, 1]*.17)*.55-.1)) > .85]; leaves(q, .05, mat('#8dbd58', .8, noise=.3), 3)
-    bark = mat('#6f5440', .9, noise=.3, nscale=14); gs = [mat(c, .7, noise=.35, nscale=2) for c in ('#5f9a45', '#7db455', '#4c8542', '#93c263')]; pk = mat('#f3b6c6', .8, noise=.15, nscale=2)
+    exposure = .45; stop = 1.9; world('#2a3a7c', '#d98a8a', .55, .5, .5, 2.2, '#b88aa8'); LAYER = far
+    gr = mat('#4f7448', .95, noise=.3, nscale=3); mesh([(-60, 1, 0), (60, 1, 0), (60, 90, 0), (-60, 90, 0)], [(0, 1, 2, 3)], gr)
+    P = [(2.6*math.sin(y*.17)*.55 - .1, y) for y in np.arange(1, 34, .8)]; mesh([q for x, y in P for q in ((x-.85, y, .012), (x+.85, y, .012))], [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(len(P)-1)], mat('#a08c78', .95, noise=.12, nscale=9))
+    q = N.uniform([-9, 2.5, 0], [9, 16, .09], (42000, 3)); q = q[np.abs(q[:, 0] - (2.6*np.sin(q[:, 1]*.17)*.55-.1)) > .85]; leaves(q, .05, mat('#5a8250', .8, noise=.3), 3)
+    bark = mat('#6f5440', .9, noise=.3, nscale=14); gs = [mat(c, .7, noise=.35, nscale=2) for c in ('#3f6b48', '#4f7a4e', '#345c46', '#5f8854')]; pk = mat('#f3b6c6', .8, noise=.15, nscale=2)
     for x, y, h, r in ((-6.5, 15, 5.5, 2.4), (-3.6, 19, 6, 2.6), (3.2, 20, 5.6, 2.3), (7, 15, 5.8, 2.5), (-9.5, 22, 7, 3), (10, 24, 7, 3), (.4, 29, 7, 3.1), (-5.6, 31, 8, 3.4), (6.2, 32, 8, 3.4)): tree(x, y, h, r, bark, gs[R.randrange(4)], 7000, .16)
     for x in np.arange(-20, 21, 2.6): leaves(np.array([x, 42, 2.4]) + N.normal(size=(1600, 3))*[1.6, 1, 1.9], .32, gs[R.randrange(4)])
     LAYER = near; tree(-2.5, 6.3, 4.4, 1.9, bark, pk, 15000, .075, .17, 13)
@@ -325,8 +325,14 @@ def park():
     for i in range(4): box(.72, 2.1, 4.5+i*.11, 4.59+i*.11, .44, .47, wd, .008)
     for i in range(4): box(.72, 2.1, 4.97+i*.025, 5.0+i*.025, .56+i*.11, .65+i*.11, wd, .008)
     for x in (.84, 1.98): rod((x, 4.52, 0), (x, 4.52, .44), .02, iron); rod((x, 4.95, 0), (x, 5.06, 1.0), .02, iron); rod((x, 4.5, .44), (x, 4.95, .44), .018, iron); rod((x, 4.5, .66), (x, 5.0, .68), .018, iron); rod((x, 4.52, .44), (x, 4.52, .66), .016, iron)
-    lathe(1.75, 6.2, [(0, 0), (.1, 0), (.1, .1), (.05, .2), (.035, .3), (.03, 2.35), (.06, 2.4), (.09, 2.44)], iron); lathe(1.75, 6.2, [(.075, 2.44), (.13, 2.72), (0, 2.72)], mat('#fff3d8', .3, emit=.5)); lathe(1.75, 6.2, [(.16, 2.72), (.05, 2.84), (0, 2.9)], iron)
-    light('SUN', (6, -2, 9), 4.2, '#fff0d0', .012, (0, 6, 0))
+    lathe(1.75, 6.2, [(0, 0), (.1, 0), (.1, .1), (.05, .2), (.035, .3), (.03, 2.35), (.06, 2.4), (.09, 2.44)], iron); lathe(1.75, 6.2, [(.075, 2.44), (.13, 2.72), (0, 2.72)], mat('#ffd08a', .3, emit=6)); lathe(1.75, 6.2, [(.16, 2.72), (.05, 2.84), (0, 2.9)], iron)
+    light('SUN', (-3, -6, 8), .55, '#9fb0ff', .1, (0, 6, 0)); light('POINT', (1.75, 6.0, 2.5), 70, '#ffbe78', .1); light('AREA', (0, .3, 3), 10, '#ffc098', 3, (0, 5, 0))
+    glow = mat('#ffc878', emit=9)
+    for k in range(26):
+        a = R.uniform(0, 6.28); p = (-2.3 + R.uniform(0, 1.75), 4.9 + R.uniform(-.4, .6), R.uniform(1.75, 3.5)); ball(*p, .026, glow)
+    for p in ((-1.7, 4.7, 2.2), (-1.4, 5.0, 2.9)): light('POINT', p, 14, '#ffb468', .2)
+    LAYER = far
+    for x, y in ((-1.6, 13), (2.4, 17), (-4.2, 21), (4.6, 26), (.6, 25)): cyl(x, y, 0, 2.3, .04, iron); ball(x, y, 2.5, .17, glow); light('POINT', (x, y-.3, 2.5), 160, '#ffb468', .15)
 
 globals()[room]()
 

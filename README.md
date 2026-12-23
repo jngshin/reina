@@ -19,7 +19,7 @@ Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a 
 
 `rooms.js` puts a background behind her and sets the light she stands in. Each one is two WebP pictures in `rooms/`: `far` (the view) and `near` (the room, see-through where the view shows), which slide slightly against each other when she is spun. There is a wide pair and a `-tall` pair for upright windows, plus a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default.
 
-The pictures are rendered with Blender by `tools/rooms/rooms.py` and packed by `tools/rooms/pack.py` (`pip install bpy pillow`). When a picture changes, raise `V` in `rooms.js`.
+All of them share one look, the soft evening painting of the night study. `tools/rooms/study.py` paints the study. The others are rendered with Blender by `tools/rooms/rooms.py`, then softened to match by `soft.py`; `pack.py` writes the WebP files (`pip install bpy pillow numpy`). When a picture changes, raise `V` in `rooms.js`.
 
 ## Updating
 
