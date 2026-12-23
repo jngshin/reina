@@ -76,6 +76,10 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 .prefs label{display:grid;gap:4px}.prefs .chk{display:flex;gap:10px;align-items:flex-start}.prefs .chk input{width:22px;height:22px;flex:none;margin-top:1px}
 .prefs select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--deep);padding:0 10px;font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
+#outfits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fit{display:grid;gap:6px;padding:4px 4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--deep);color:var(--ink);font:inherit;font-size:12px;line-height:1.25;text-align:center;align-content:start;cursor:pointer}
+.fit[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
+.fitPic{display:block;aspect-ratio:3/4;border-radius:9px;background:var(--panel) var(--fits,none) 0 0/400% auto no-repeat}
 .prefsTop{display:none;align-items:center;justify-content:space-between;color:var(--ink)}
 .prefs{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:70dvh;flex:none}
 .setup{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
@@ -130,6 +134,7 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
    <p id="lookInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0"></p><p id="aboutInfo" style="color:var(--mute);font-size:12px;margin:4px 0 0;white-space:pre-line"></p>
    <p id="diagFull" style="color:var(--mute);font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0"></p>
    <label style="display:block;margin:8px 0">Emotion: <b id="emoV"></b>/10<br><input type="range" id="emo" min="1" max="10" step="1" style="width:100%"></label>
+   <details id="wardrobe" style="margin:6px 0"><summary>Wardrobe</summary><p style="font-size:12px;color:var(--mute)">Tap an outfit and the page reloads with her wearing it.</p><div id="outfits"></div></details>
    <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
     <p style="font-size:12px;color:var(--mute)">Every conversation's text transcript (no audio) and its numbers are saved on this phone. With a log key (GitHub), they're also sent to your private reina-logs repo.</p>
     <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p><div class="row"><button class="ib" id="trDl" type="button">Download all transcripts</button></div></details>
@@ -269,11 +274,11 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261223170220';
-import {lips,timedReader} from './lipsync.js?v=20261223170220';
-import {createMystery} from './mystery.js?v=20261223170220';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261223170220';
-const APP_VERSION='20261223170220';
+import Anthropic from './anthropic-sdk.js?v=20261223170442';
+import {lips,timedReader} from './lipsync.js?v=20261223170442';
+import {createMystery} from './mystery.js?v=20261223170442';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261223170442';
+const APP_VERSION='20261223170442';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -285,6 +290,21 @@ const $=i=>document.getElementById(i);
 const face=$('face'),log=$('log'),msg=$('msg'),status=$('status'),moodTag=$('moodTag'),call=$('call'),callL=$('callL');
 const PERSONA=$('persona').textContent.trim();
 const MOODS={neutral:'composed',smug:'smug',annoyed:'unimpressed',flustered:'flustered',happy:'pleased',thinking:'pondering'};
+// her wardrobe: the first is her usual outfit; pictures are in models/wardrobe.jpg.enc in this same order, four to a row
+const OUTFITS=[
+ {id:'navy',name:'Navy uniform'},
+ {id:'tan',name:'Tan uniform',file:'outfit-tan.vrm.enc'},
+ {id:'sweater',name:'Sweater and shorts',file:'outfit-sweater.vrm.enc'},
+ {id:'pajamas',name:'Pajamas',file:'outfit-pajamas.vrm.enc'},
+ {id:'longdress',name:'Long dress',file:'outfit-longdress.vrm.enc'},
+ {id:'shortdress',name:'Short dress',file:'outfit-shortdress.vrm.enc'},
+ {id:'tshirt',name:'T-shirt and shorts',file:'outfit-tshirt.vrm.enc'},
+ {id:'business',name:'Business',file:'outfit-business.vrm.enc'},
+ {id:'victorian',name:'Victorian',file:'outfit-victorian.vrm.enc'},
+ {id:'explorer',name:'Explorer',file:'outfit-explorer.vrm.enc'},
+ {id:'cowboy',name:'Cowboy',file:'outfit-cowboy.vrm.enc'},
+ {id:'beach',name:'Beach day',file:'outfit-beach.vrm.enc'}
+];
 const KEY='reina.v1',KKEY='reina.apikey';
 let S={msgs:[],notes:'',level:1,chats:0,last:0,userCount:0,voice:true,voiceName:'',micWhileTalking:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
@@ -334,6 +354,8 @@ let lookBusy=false;
 async function learnLook(hash){
  if(!hash||lookBusy)return;
  if(S.lookHash===hash&&S.look)return;
+ S.looks=S.looks||{};if(S.look&&S.lookHash)S.looks[S.lookHash]=S.look; // each outfit is only described once
+ if(S.lookHash!==hash){S.look=S.looks[hash]||'';S.lookHash=S.look?hash:'';save();const f=document.getElementById('lookInfo');if(f)f.textContent=S.look?'Her look: '+S.look:'';if(S.look)return}
  if(!client){setTimeout(()=>learnLook(hash),30000);return} // wait until the Claude key is set
  const shot=avatar?.snapshot?.();if(!shot)return;
  lookBusy=true;
@@ -343,7 +365,7 @@ async function learnLook(hash){
    messages:[{role:'user',content:[img(shot.bust),img(shot.full),{type:'text',text:'These two renders show the 3D avatar body of Reina, a companion character. Describe what she looks like in two or three plain, factual sentences, written as "You have..." / "You are wearing...": hair (color, length, style), eyes, face, outfit item by item with colors, shoes and accessories. No opinions, no guesses about anything not visible. Hints from the file, which may help with names of items: model name "'+shot.hints.name+'", materials: '+shot.hints.materials.join(', ')}]}]});
   bill('claude-haiku-5-5',r.usage);
   const d=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(' ').trim();
-  if(d){S.look=d;S.lookHash=hash;save();const f=document.getElementById('lookInfo');if(f)f.textContent='Her look: '+d}
+  if(d){S.look=d;S.lookHash=hash;(S.looks=S.looks||{})[hash]=d;save();const f=document.getElementById('lookInfo');if(f)f.textContent='Her look: '+d}
  }catch(e){noteErr('look',e);setTimeout(()=>{lookBusy=false;learnLook(hash)},120000);return}
  lookBusy=false;
 }
@@ -1829,14 +1851,39 @@ window.reinaTalking=()=>face.classList.contains('talk');
  const vMsg=t=>{vl.hidden=false;vl.classList.add('stop');vl.textContent=t};
  if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
- async function loadModel(){
-  const r=await fetch('./models/reina.vrm.enc?v=20261223170220');if(!r.ok)throw new Error('model '+r.status);
-  const total=+r.headers.get('content-length')||11709772,rd=r.body.getReader(),parts=[];let got=0;
-  for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;vl.hidden=false;vl.textContent='Loading Reina… '+Math.min(99,Math.round(got/total*100))+'%'}
+ // models and wardrobe pictures are all locked with the same key
+ async function unlock(url,onPct){
+  const r=await fetch(url);if(!r.ok)throw new Error('model '+r.status);
+  const total=+r.headers.get('content-length')||12500000,rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;onPct?.(Math.min(99,Math.round(got/total*100)))}
   const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
   const raw=Uint8Array.from(atob(mk.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-mk.length%4)%4)),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
   return crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},key,all.slice(12));
+ }
+ async function loadModel(){
+  const pct=n=>{vl.hidden=false;vl.textContent='Loading Reina… '+n+'%'};
+  const fit=OUTFITS.find(o=>o.id===S.outfit);
+  // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
+  if(fit?.file)try{return await unlock('./models/'+fit.file,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
+  return unlock('./models/reina.vrm.enc?v=20261223170442',pct);
+ }
+ /* ---------- wardrobe ---------- */
+ {
+  const box=$('wardrobe'),grid=$('outfits');let drawn=false;
+  box.hidden=!mk||!window.crypto?.subtle;
+  box.addEventListener('toggle',async()=>{
+   if(!box.open||drawn)return;drawn=true;
+   const now=OUTFITS.some(o=>o.id===S.outfit)?S.outfit:OUTFITS[0].id;
+   OUTFITS.forEach((o,i)=>{
+    const b=document.createElement('button');b.type='button';b.className='fit';b.setAttribute('aria-pressed',o.id===now);
+    const p=document.createElement('span');p.className='fitPic';p.style.backgroundPosition=(i%4)/3*100+'% '+Math.floor(i/4)/(Math.ceil(OUTFITS.length/4)-1)*100+'%';
+    const t=document.createElement('span');t.textContent=o.name;b.append(p,t);
+    b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();location.reload()});
+    grid.append(b);
+   });
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261223170442')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+  });
  }
  if(mk&&window.crypto?.subtle){
   // she reacts when you spin her (once per spin, only when nobody is talking)
@@ -1851,7 +1898,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261223170220'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
+  Promise.all([import('./avatar.js?v=20261223170442'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,
    onReady:()=>{vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
