@@ -45,5 +45,5 @@ export function jokeNote(t,S){
  let pool=JOKES.map((x,i)=>[i,...x]).filter(x=>!used.includes(x[0]));if(!pool.length){S.jokesTold=[];pool=JOKES.map((x,i)=>[i,...x])}
  const fit=pool.filter(x=>x[1].split(' ').some(y=>w.includes(y)&&!['time','home','night'].includes(y)));
  if(about&&!fit.length&&!/^(anything|whatever|something|normal|new|else)$/i.test(about[1]))return ` They want a joke about ${about[1]}. Tell one short one with a real punchline, a play on words, that makes sense the first time you hear it.`;
- const p=fit.length?fit:pool,j=p[Math.floor(Math.random()*p.length)];S.jokesTold=[...(S.jokesTold||[]),j[0]].slice(-30);S.joke={at:Date.now(),n:0};
+ const p=fit.length?fit:pool,j=p[Math.floor(Math.random()*p.length)];S.jokesTold=[...(S.jokesTold||[]),j[0]].slice(-30);S.joke={at:Date.now(),n:0};S.again=S.mini=null;
  return ` They want a joke. Tell this one, with these words, and make up none of your own: "${j[2]}" At most a few words before it, and nothing after the punchline: don't explain it.`}
