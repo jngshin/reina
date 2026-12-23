@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223194522';
-import { makeHabits, makeArms } from './habits.js?v=20261223194522';
-import { makeHair } from './hair.js?v=20261223194522';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261223194522';
-import { PLAIN_LIGHT } from './rooms.js?v=20261223194522';
+import { SHAPES } from './lipsync.js?v=20261223201637';
+import { makeHabits, makeArms } from './habits.js?v=20261223201637';
+import { makeHair } from './hair.js?v=20261223201637';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261223201637';
+import { PLAIN_LIGHT } from './rooms.js?v=20261223201637';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
