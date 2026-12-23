@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261223164726';
-import { makeHabits, makeArms } from './habits.js?v=20261223164726';
-import { makeHair } from './hair.js?v=20261223164726';
+import { SHAPES } from './lipsync.js?v=20261223170114';
+import { makeHabits, makeArms } from './habits.js?v=20261223170114';
+import { makeHair } from './hair.js?v=20261223170114';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261223170114';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -40,7 +41,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   scene.add(light, rimLight, new THREE.HemisphereLight(0xfff6ee, 0x9a9cb8, 0.3));
 
   let intensity = 1;
-  let vrm = null, hair = null, mood = 'neutral', head = null, frameY = 1.35;
+  let vrm = null, hair = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
   let yaw = 0, yawVel = 0, dragging = false, dragX = 0, moved = 0, lastMove = 0, gestTurn = 0, spun = false, justDragged = false, lastT = 0;
   // two fingers pinch to zoom (about 20% in or out) and never spin her, until every finger is up
@@ -106,6 +107,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     addFaceParts();
     padChest();
     hair = makeHair(vrm);
+    specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     restPose();
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
@@ -426,6 +428,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (!spun && !pinch && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
     vrm.scene.rotation.y = yaw;
 
+    if ((specsT += dt) > 5) { specsT = 0; specs.show(glassesOn()); }
     pickMood(dt); moveIdle(dt); moveBody(dt); moveFace(dt); moveMouth(dt);
     vrm.humanoid.update();
     vrm.scene.updateMatrixWorld(true);
@@ -452,18 +455,18 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const cam = new THREE.PerspectiveCamera(24, 0.75, 0.1, 20);
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const views = { bust: [0.7, frameY - 0.1], full: [frameY + 0.35, (frameY + 0.3) / 2] };
-    const prevMood = mood; mood = 'neutral'; const prevYaw = vrm.scene.rotation.y; vrm.scene.rotation.y = 0;
+    const prevMood = mood; mood = 'neutral'; const prevYaw = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; const hadSpecs = specs.on; specs.show(false);
     for (const [k, [hgt, cy]] of Object.entries(views)) {
       renderer.setSize(384, 512, false);
       cam.position.set(0, cy, hgt / (2 * half)); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix();
       renderer.render(scene, cam);
       shots[k] = canvas.toDataURL('image/jpeg', 0.82);
     }
-    mood = prevMood; vrm.scene.rotation.y = prevYaw; fit();
+    mood = prevMood; vrm.scene.rotation.y = prevYaw; specs.show(hadSpecs); fit();
     const mats = new Set();
     vrm.scene.traverse((o) => { const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => x.name && mats.add(x.name)); });
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, snapshot, height, stats };
+  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, snapshot, height, stats, glasses: () => !!specs?.on };
 }
