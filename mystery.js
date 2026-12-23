@@ -274,6 +274,8 @@ export function createMystery(D){
  function needed(g){const K=g.c.key,h=sus(g,K.herring);
   return['find:mark','find:access',...g.c.sus.map(s=>'say:'+s.id+':notice'),...g.c.sus.map(s=>'say:'+s.id+':alibi'),'say:'+K.nomark+':saw',...(K.noaccess?['say:'+K.herring+':saw']:[]),'find:lie','find:suspicion',...(h.crack?['crack:'+K.herring]:[]),'find:proof']}
  const missing=g=>needed(g).filter(f=>!has(g,f));
+ // somewhere they haven't finished with, or someone they haven't met
+ function hintPlace(g){const p=g.c.places.find(x=>x.finds.some(f=>!has(g,'find:'+f))),s=g.c.sus.find(x=>!has(g,'say:'+x.id+':notice'));return s?`talking to ${s.name}`:p?`trying ${p.name}`:'putting what they have together'}
  function hintFor(g){const m=missing(g)[0];
   if(!m)return'They have heard everything they need. Tell them to line the suspects up against three questions: who fits what the killer left behind, who had what the murder needed, and whose story about where they were falls apart.';
   const [k,a,b]=m.split(':');
@@ -309,6 +311,7 @@ Suspects: ${c.sus.map(s=>`${s.id} = ${s.name} (${s.who})`).join('; ')}
 Places to search: ${c.places.map(p=>`${p.id} = ${p.name}`).join('; ')}
 Victim: ${c.victim.name}, found in ${c.places[0].name}
 Person they are talking to right now: ${cur?cur.id+' '+cur.name:'nobody'}
+Place they are looking around right now: ${g.spot?g.spot+' '+place(g,g.spot).name:'none'}
 What they have found so far: ${fs.length?fs.map((f,i)=>`c${i+1} = ${/^find/.test(f)?c.finds[f.slice(5)].label:factLine(g,f).slice(0,130)}`).join('; '):'nothing'}
 ${stage}
 The narrator's last words: "${D.plain(lastR?.content||'').slice(-300)}"
@@ -325,7 +328,7 @@ intent:
 - hint, recap (what do we know so far), places (where can I look), repeat (say that again), rules (how does this work, do you know who did it), give_up, pause (stop playing for now, do this later), yes, no
 - chat: not about the game at all, or about their real life
 suspect: the id of who the action is about (for "you", the person they are talking to), or empty.
-place: the id for a search, or empty if they named none or it isn't on the list.
+place: the id for a search. If they name a thing in a room (a shelf, a desk, a window, the floor), use the place they are looking around right now. Empty if they named none or it isn't on the list.
 topic, for ask: notice (just meeting them, how they look), alibi (where they were, what they were doing), victim (how they got on with the victim, motive), saw (what they saw or heard, what they think of anyone else), next (anything else, go on, general "tell me"), other (anything else).
 clues: ids of the findings they mention, for confront, accuse, yes and think. Empty otherwise.`;
   const r=await ask(prompt,obj({intent:{type:'string',enum:['ask','confront','search','accuse','think','detail','suspects','lost','hint','recap','places','repeat','rules','give_up','pause','yes','no','chat']},suspect:{type:'string',enum:['',...c.sus.map(s=>s.id)]},place:{type:'string',enum:['',...c.places.map(p=>p.id)]},topic:{type:'string',enum:['notice','alibi','victim','saw','next','other']},clues:{type:'array',items:str}}),{timeout:9e3});
@@ -337,8 +340,8 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  const listOf=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
  const people=g=>listOf(g.c.sus.map(s=>`${s.name}, ${s.who}`));
  const where=g=>listOf(g.c.places.map(p=>p.name));
- const RULE=' You do NOT know who did it: the answer is in a sealed envelope and you haven\'t opened it (say so if they ask). Use only what this note gives you: never add a clue, time, object, name or alibi, and never say or hint who is guilty. Any other murder story earlier in this chat was made up on the spot and isn\'t this case: ignore it. Keep every detail in <<< >>> (names, places, times, objects), in natural spoken words, and never say "note" or "notes", or write < or >.';
- const frame=(g,body,words)=>` Murder mystery game "${g.c.title}" (make-believe; the app runs the case). You tell the story and act out the suspects, enjoying it.${RULE}${body} Say it in under ${words||60} words, spoken words only, no stage directions.`;
+ const RULE=' You do NOT know who did it: the answer is in a sealed envelope and you haven\'t opened it (say so if they ask). Use only what this note gives you: never add a clue, time, object, piece of furniture, room, direction, stain, name or alibi, even as decoration, and never say or hint who is guilty. If you suggest something to look at or someone to talk to, it must be named in this note. No pet names for the player. Any other murder story earlier in this chat was made up on the spot and isn\'t this case: ignore it. Keep every detail in <<< >>> (names, places, times, objects), in natural spoken words, and never say "note" or "notes", or write < or >.';
+ const frame=(g,body,words)=>` Murder mystery game "${g.c.title}" (make-believe). You tell the story and act out the suspects, enjoying it.${RULE}${body} Say it in under ${words||60} words, spoken words only, no stage directions.`;
  const act=(g,s,line)=>` Say in a few words that it's ${first(s.name)} talking, then speak AS ${s.name} (${s.who}; ${s.voice}) in the first person: <<<${line}>>> Use the mood tag [mood:${s.mood}].`;
  function say(g,cue,facts=[],words){facts.forEach(f=>add(g,f));g.last=facts;out={cue:frame(g,cue,words)}}
 
@@ -349,7 +352,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  function doAsk(g,r,t){
   const s=sus(g,r.suspect||g.cur);
   if(!s){say(g,` They want to question someone but it isn't clear who. Ask who, naming them: ${listOf(g.c.sus.map(x=>x.name))}.`,[],30);return}
-  g.cur=s.id;const id=k=>'say:'+s.id+':'+k;
+  g.cur=s.id;g.spot='';const id=k=>'say:'+s.id+':'+k;
   if(!has(g,id('notice'))){ // first meeting: what you see, plus what they asked (or where they were)
    const k=['alibi','victim','saw'].includes(r.topic)?r.topic:'alibi';
    say(g,` First time they meet ${s.name}. As yourself, tell them what they see: <<<${s.say.notice}>>>`+act(g,s,s.say[k]),[id('notice'),id(k)],75);return}
@@ -359,7 +362,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(k==='notice'){say(g,` They take another look at ${s.name}: <<<${s.say.notice}>>>`,[id('notice')],40);return}
   if(k==='other'){
    const known=g.got.filter(f=>f.startsWith('say:'+s.id)||f==='crack:'+s.id).map(f=>factText(g,f)).join(' ');
-   say(g,` They asked ${s.name} something the case has no answer for ("${t.slice(0,160)}"). Answer briefly AS ${s.name} (${s.who}; ${s.voice}), first person, saying whose voice it is. What they've already told the player: "${known}" Stay consistent with it. They can brush it off, not remember, or answer with feeling, but must not state any new fact about the night, the victim, the other suspects, keys, codes, clothes or times. Use the mood tag [mood:${s.mood}].`,[],40);return}
+   say(g,` They asked ${s.name} something the case has no answer for ("${t.slice(0,160)}"). Answer briefly AS ${s.name} (${s.who}; ${s.voice}), first person, saying whose voice it is. What they've already told the player: "${known}" Stay consistent with it. They can brush it off, not remember, or answer with feeling, but must not state any new fact about the night, the victim, the other suspects, keys, codes, clothes or times, and must not explain away a clue or name an excuse: if they are pressed on something they can't account for, they dodge. Use the mood tag [mood:${s.mood}].`,[],40);return}
   const old=has(g,id(k));
   say(g,(old?' They asked this before, so give it again, shorter.':'')+act(g,s,s.say[k]),[id(k)],60);
  }
@@ -379,8 +382,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   let p=place(g,r.place);
   if(!p&&(/\b(body|victim|corpse|scene)\b/i.test(t)||!g.c.places[0].finds.some(f=>has(g,'find:'+f))&&(/\b(clues?|around)\b/i.test(t)||wordsOf(t)<4)))p=g.c.places[0];
   if(!p){say(g,` They want to search, but ${r.place?'':'that isn\'t a place worth searching, or they didn\'t say where'}. Tell them where they can look: <<<${where(g)}>>>`,[],40);g.told=1;return}
+  g.spot=p.id;g.cur='';
   const f=p.finds.find(x=>!has(g,'find:'+x));
-  if(!f){say(g,` They've already found everything in ${p.name}. Tell them there's nothing new. If they want a reminder, what was there: ${p.finds.map(x=>g.c.finds[x].text).join(' ')}`,[],45);return}
+  if(!f){say(g,` They've already found everything in ${p.name}. Tell them there's nothing more in here, plainly and in one sentence, then suggest ${hintPlace(g)}. If they asked about something that was found, it is one of these: ${p.finds.map(x=>g.c.finds[x].text).join(' ')}`,[],45);return}
   const more=p.finds.some(x=>x!==f&&!has(g,'find:'+x));
   say(g,` They search ${p.name}. Tell them what's there: <<<${g.c.finds[f].text}>>> ${more?'Then mention there\'s more to look at in here.':'That\'s all there is in here.'}`,['find:'+f],70);
  }
@@ -504,12 +508,12 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
  async function afterwards(g,t,tk){
   g.after++;
   const about=/\b(case|mystery|killer|murder\w*|clues?|alibi|how|why|what about|solution|envelope|suspects?)\b/i.test(t)||g.c.sus.some(x=>norm(t).includes(' '+first(x.name).toLowerCase()+' '));
-  if(Date.now()-g.at>15*MIN||g.after>6){S().mystery=null;return false}
+  if(Date.now()-g.at>15*MIN||g.after>12){S().mystery=null;return false}
   if(g.after===1&&YES.test(t)||/\b(another|new|next) (one|case)\b|\bplay again\b/i.test(t)){S().mystery=null;return await start(tk)}
   if(g.after===1&&NO.test(t)){S().mystery=null;return false}
-  if(!about)return false;
+  if(!about&&!/\b(he|she|him|her|they|them)\b/i.test(t))return false;
   const c=g.c;
-  out={cue:` The murder mystery "${c.title}" is over, and they're still talking about it. You've read the envelope now, so you can answer anything about it. The answer: ${c.solution} The facts: ${c.places.map(p=>p.finds.map(f=>c.finds[f].text).join(' ')).join(' ')} ${c.sus.map(x=>`${x.name}: ${x.say.notice} "${x.say.alibi}" "${x.say.saw}"${x.crack?` Later: "${x.crack}"`:''}${x.clear?' '+x.clear:''}`).join(' ')} Stick to these facts. Under 70 words.`};
+  out={cue:` The murder mystery "${c.title}" is over, and they're still talking about it. You've read the envelope now, so you can answer anything about it. The answer: ${c.solution} The facts: ${c.places.map(p=>p.finds.map(f=>c.finds[f].text).join(' ')).join(' ')} ${c.sus.map(x=>`${x.name}: ${x.say.notice} "${x.say.alibi}" "${x.say.saw}"${x.crack?` Later: "${x.crack}"`:''}${x.clear?' '+x.clear:''}`).join(' ')} Stick to these facts; if the answer isn't in them, say the case never told us. The investigation is closed: nobody can be questioned and nothing can be searched any more, so if they want to, say it's too late for that and offer a new case. If they ask who the suspects were, name all of them: ${people(g)}. If their message isn't about the case at all, just answer it normally. Under 60 words.`};
   return true;
  }
 
