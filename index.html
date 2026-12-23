@@ -697,6 +697,7 @@ const TIME_TALK=/\b((one|two|three|four|five|six|seven|eight|nine|ten|eleven|twe
 const ASKS_TIME=/\b(time|late|early|today|tonight|tomorrow|day|date|hour|clock|when|open|close[ds]?)\b/i;
 function plainNote(){
  const u=[...S.msgs].reverse().find(m=>m.role==='user'),t=(u&&u.content)||'';let o='';
+ if(/\bi (never|didn'?t) sa(y|id)\b|\bthat'?s not what i said\b|\bno,? i said\b/i.test(t))o+=' You misheard them: own it in three or four words, no blame and no joke at their expense, then deal with what they really said.';
  if(HELLO_ONLY.test(t)&&S.msgs.length>0)o+=' They only said hello: greet them back in a few words and leave it there. Bring up nothing about their work, their car, their partner or anything else you remember.';
  if(RECALL_ASK.test(t))o+=' They are asking you to remind them of something: look back through this chat and give all of it, exactly as they said it. If something was only a question or a maybe, keep it a maybe.';
  if(lastDigest&&!newsTurn&&!researchTurn&&!contTurn&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3)o+=` Facts you looked up a few minutes ago, still good if they ask more about it: <<<${lastDigest.slice(0,1200)}>>>`;
@@ -1032,10 +1033,10 @@ async function pick20(){
  const KINDS={'an object':['something in a bathroom','a piece of furniture','a kitchen tool','a piece of clothing','an accessory you wear','a toy','a board game or party game','a piece of sports equipment','a school supply','an office item','a tool from a toolbox','a household appliance','a thing you take to the beach','a thing you see at a birthday party','a holiday decoration','a musical instrument other than piano or violin','a camping item','an object found in a hospital','a gemstone'],
   'something you can eat or drink':['a fruit','a vegetable','a dessert','a breakfast food','a drink you would order at a diner'],
   'an animal':['a farm animal','a sea creature','an insect or bug','a bird','a wild animal'],
-  'a character':['a cartoon character','a superhero','a fairy tale character','a mythical creature'],
+  'a made-up character':['a cartoon character','a superhero','a fairy tale character','a mythical creature'],
   'a real person':['a famous scientist','a famous athlete','a famous singer','a famous actor'],
   'a place on the map':['a famous landmark outside Europe','a country','a US state','a city']};
- const klass=pickOne(['an object','an object','an object','something you can eat or drink','an animal','a character','a real person','a place on the map']),kind=pickOne(KINDS[klass]);
+ const klass=pickOne(['an object','an object','an object','something you can eat or drink','an animal','a made-up character','a real person','a place on the map']),kind=pickOne(KINDS[klass]);
  const o=await gameJSON(`List 12 different possible secret answers for a game of 20 questions, all of this kind: ${kind}. Mix well-known and slightly less obvious ones; most adults should know each. Do not include any of these: ${used}. For each give the answer and 1 to 4 aliases (other specific names for exactly that thing, never generic words).`,
   {type:'object',properties:{items:{type:'array',items:{type:'object',properties:{answer:{type:'string'},aliases:{type:'array',items:{type:'string'}}},required:['answer','aliases'],additionalProperties:false}}},required:['items'],additionalProperties:false});
  const usedL=(S.gameUsed||[]).map(x=>x.toLowerCase());
@@ -1084,7 +1085,7 @@ async function gamePrep(t){
  const G=S.game;if(!G)return;G.at=Date.now();
  if(G.kind==='20q'&&G.holder==='reina'){
   // the app answers, not Reina: she is never told the secret, so she can't blurt it or bend it
-  if(!/\bis it\b/i.test(t)&&(G_CLUE.test(t)||G_AGAIN.test(t)&&/\bhint\b[^?]*\?\W*$/i.test(([...S.msgs].reverse().find(m=>m.role==='assistant')||{}).content||''))){let h='';try{h=(await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}). Questions and answers so far: ${(G.log||[]).join(' | ')||'none'}. Hints already given: ${(G.hints||[]).join(' | ')||'none'}.\nWrite one new helpful hint under 14 words: where you would find it, what it is for or what it does. Don't name it, any part of its name, or a word that rhymes with it.`,{type:'object',properties:{hint:{type:'string'}},required:['hint'],additionalProperties:false})).hint}catch(e){noteErr('game',e)}
+  if((/\b(hint|clue)\b/i.test(t)||!/\bis it\b/i.test(t)&&(G_CLUE.test(t)||G_AGAIN.test(t)&&/\bhint\b[^?]*\?\W*$/i.test(([...S.msgs].reverse().find(m=>m.role==='assistant')||{}).content||'')))){let h='';try{h=(await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}). Questions and answers so far: ${(G.log||[]).join(' | ')||'none'}. Hints already given: ${(G.hints||[]).join(' | ')||'none'}.\nWrite one new helpful hint under 14 words: where you would find it, what it is for or what it does. Don't name it, any part of its name, or a word that rhymes with it.`,{type:'object',properties:{hint:{type:'string'}},required:['hint'],additionalProperties:false})).hint}catch(e){noteErr('game',e)}
    if(h&&!nameIn(h,G.aliases)){(G.hints=G.hints||[]).push(h);G.hinted=1;save();gameCue=` 20 questions: they asked for a hint. Sigh about it in a few words. The hint is read out right after your words, so don't give one yourself.`;tailLine=h.replace(/([^.!?])$/,'$1.');tailStop=null;return}}
   const n=norm(t);let hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
   let j={kind:isQ(t)?'question':'other',answer:'',correct_guess:false};
@@ -1131,7 +1132,7 @@ function fixCount(text){const G=S.game,left=G&&(G.kind==='20q'||G.kind==='who')?
  out=out.replace(/(\bleft)\s*,\s*(?:so |and )?(?:choose|spend|don'?t|use|make|think|keep|try)\b[^.!?…]*(?=[.!?…])/gi,'$1');
  return out.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase())}
 // when she's guessing, her turn ends at her first yes-or-no question, so "Is it a boat? Or a lighthouse?" can't happen
-function oneQ(text){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return text;if(G.asked>2){text=text.replace(/^(?:(?:Not|So it'?s not|Too)\b[^.!?…]*[.!?…]+\s*)+/,'');if(/^(?:Not|Too)\b[^.!?…]*$/.test(text))return ''}const m=text.match(/^[\s\S]*?\b(is|are|does|do|can|could|would|was|has|have|will|did)\b[^.?!]*\?["”’)]*/i);return m?m[0]:text}
+function oneQ(text){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return text;if(G.asked>2){text=text.replace(/^(?:(?:Not|So it'?s not|Too)\b[^.!?…]*[.!?…]+\s*)+/,'');if(/^(?:Not|Too)\b[^.!?…]*$/.test(text))return ''}const m=text.match(/^[\s\S]*?\b(is|are|does|do|can|could|would|was|has|have|will|did)\b[^.?!]*\?["”’)]*/i);return m?m[0].replace(/,? or (?:is|was|does|out|more|something|somewhere|just|a|an|the)\b[^?.!]*\?/i,'?'):text}
 function gameAfter(reply){const G=S.game;if(!G||G.kind!=='20q'||G.holder!=='user'||!gameCue)return;if(/\?["”’)]*\s*$/.test(reply)){G.asked++;save()}}
 
 
@@ -1154,15 +1155,15 @@ async function pickWho(){
  return {name:p.name,aliases:[p.name,...(p.aliases||[])],kind:kind.replace(/^an? /,'')};
 }
 async function whoJudge(G,t,opening){
- const stage=G.asked<6?'very vague: it must fit at least a hundred famous people. No famous work, invention, discovery, title, country or catchphrase. For example "I slept badly and worked too much" or "People argued about me at dinner."':G.asked<12?'medium (a known deed or trait, still no names of works, places tied only to them, or relatives)':'strong (a famous achievement, but never the name itself)';
- return await gameJSON(`"Who am I?" game. The secret famous person is: ${G.name}. Questions so far: ${(G.log||[]).slice(-19).join(' | ')||'none'}. Clues already given (never repeat or reword these): ${(G.clues||[]).join(' | ')||'none'}.\n${opening?'Write the opening clue.':`The player just said (speech recognition, a word may be misheard): "${t}"\nClassify it. kind: "question" (yes/no question about the person), "guess" (they name someone), "clue" (they ask for a hint), or "other". answer: for a question or guess, the truthful answer: "yes", "no", or "sort of"; empty otherwise. correct_guess: true only if they named this exact person. If they name someone who isn't the secret person, it is a "guess" and the answer is "no", even if the rest of what they asked would be a yes.`}\nAlso write clue: one short first-person line (under 20 words) the person could say about themselves, ${stage}. The clue must NOT contain their name, any part of their name, or anything that gives it away instantly. ${opening?'':'For a question, the clue may add a little colour to the answer; for "other", leave it empty unless they asked for help.'}`,
+ const asked=(G.clues||[]).length-1,stage=opening||asked<0?'very vague: it must fit at least a hundred famous people. No famous work, invention, discovery, title, country or catchphrase. For example "I slept badly and worked too much" or "People argued about me at dinner."':asked<1?'really helpful: it narrows down who I am (a known deed or trait, still no names of works, places tied only to them, or relatives)':'strong (a famous achievement, but never the name itself)';
+ return await gameJSON(`"Who am I?" game. The secret famous person is: ${G.name}. Questions so far: ${(G.log||[]).slice(-19).join(' | ')||'none'}. Clues already given (never repeat or reword these): ${(G.clues||[]).join(' | ')||'none'}.\n${opening?'Write the opening clue.':`The player just said (speech recognition, a word may be misheard): "${t}"\nClassify it. kind: "question" (yes/no question about the person), "guess" (they name someone), "clue" (they ask for a hint), or "other". answer: for a question or guess, the truthful answer: "yes", "no", or "sort of"; empty otherwise. correct_guess: true only if they named this exact person. If they name someone who isn't the secret person, it is a "guess" and the answer is "no", even if the rest of what they asked would be a yes.`}\nAlso write clue: one short first-person line (under 20 words) the person could say about themselves, ${stage}. The clue must NOT contain their name, any part of their name, or anything that gives it away instantly. ${opening?'':'Leave the clue empty unless they asked for one.'}`,
   {type:'object',properties:{kind:{type:'string',enum:['question','guess','clue','other']},answer:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'},clue:{type:'string'}},required:['kind','answer','correct_guess','clue'],additionalProperties:false});
 }
 const TRIV_CATS=['geography','science','animals','food and drink','movies','music','sports','space','the human body','inventions','world history','art','language and words','mythology','technology','famous landmarks','nature','pop culture'];
 // each question is answered again by a second call that doesn't see the answer; if the two disagree the question is thrown away
-async function trivMake(asked){
+async function trivMake(asked,topic){
  for(let i=0;;i++){
-  const cat=TRIV_CATS[Math.floor(Math.random()*TRIV_CATS.length)];
+  const cat=topic||TRIV_CATS[Math.floor(Math.random()*TRIV_CATS.length)];
   const o=await gameJSON(`Write one trivia question about ${cat} for a spoken trivia duel. Medium difficulty, one clear short answer, no multiple choice, under 25 words. The question must not contain its own answer or give it away. Avoid these earlier questions: ${asked.slice(-25).join(' | ')||'none'}. Give the answer and 1 to 4 accepted alternative answers.`,
    {type:'object',properties:{question:{type:'string'},answer:{type:'string'},accept:{type:'array',items:{type:'string'}}},required:['question','answer','accept'],additionalProperties:false});
   if(i>=2)return {cat,...o};
@@ -1174,8 +1175,8 @@ async function trivMake(asked){
 // the next question is written while they are still answering this one, so nobody waits for it
 let trivNext=null;
 async function trivQ(G){
- const asked=S.trivAsked||[];let o=null;
- if(trivNext){const p=trivNext;trivNext=null;o=await p.catch(()=>null)}
+ const asked=S.trivAsked||[];let o=null;const topic=G.topic;G.topic='';
+ if(topic)o=await trivMake(asked,topic).catch(()=>null);else if(trivNext){const p=trivNext;trivNext=null;o=await p.catch(()=>null)}
  if(!o||asked.includes(o.question))o=await trivMake(asked);
  S.trivAsked=[...asked,o.question].slice(-60);
  trivNext=trivMake(S.trivAsked);trivNext.catch(()=>{});
@@ -1212,12 +1213,13 @@ async function gamePrep2(t){
   if(j.kind==='question'||j.kind==='guess'){G.asked++;G.log.push(`${t.slice(0,80)} -> ${j.answer||'?'}`)}
   const left=20-G.asked;G.left=left;save();gameLen='medium';
   if(left<=0){S.game=null;offerAgain('who');save();gameCue=` Who Am I: they've used all 20 questions. The answer to the last one is ${(j.answer||'no').toUpperCase()}. Then reveal: you were ${G.name}. Gloat.`;return true}
-  const clue=j.clue&&!nameIn(j.clue,G.aliases)?j.clue:'';if(clue){(G.clues=G.clues||[]).push(clue);save()}
+  const clue=(j.kind==='clue'||/\b(clue|hint)\b/i.test(t))&&j.clue&&!nameIn(j.clue,G.aliases)?j.clue:'';if(clue){(G.clues=G.clues||[]).push(clue);save()}
   gameCue=j.kind==='question'||j.kind==='guess'?` Who Am I, in character as the secret famous person (you don't know who; never name anyone). The true answer to their ${j.kind} is: ${(j.answer||'no').toUpperCase()}. Say that answer in first person in under 8 words. Add NO fact about yourself, not even a guess: not where you're from, what you did or when you lived.${clue?' A line about you is read out right after your words.':''} They have NOT got it yet, so never say "that's me" or "you got it". ${clue?'Don\'t mention how many questions are left.':leftLine(left)} End there: no "next question?" or "ask your next one".`
    :j.kind==='clue'?` Who Am I: they asked for a clue. Tease them for asking, in under 8 words. The clue is read out right after your words, so give none yourself.`
    :` Who Am I: that wasn't a question. React in character in a few words and tell them to keep asking or ask for a clue. Never name anyone. Questions left: ${left}.`;if(j.kind!=='other'&&(clue||j.kind==='clue')){tailLine=clue||'I did something people still talk about today.';if(left===15||left===10||left<=5)tailLine+=` ${NUMW[left][0].toUpperCase()+NUMW[left].slice(1)} question${left===1?'':'s'} left.`;tailStop=null}return true}
  if(G.kind==='trivia'){
   gameLen='medium';
+  {const m=t.match(/\b(?:question|one|something|it) (?:about|on) ([a-z' ]{3,30}?)(?= this time|[,.!?]|$)|\ban? ([a-z]{3,15}) (?:one|question)\b/i),w=m&&(m[1]||m[2]);if(w&&!/^(harder|hard|easy|easier|good|better|real|new|different|next|tough|trick|weird|quick|last|that|this|it|you|me)$/i.test(w.trim()))G.topic=w.trim()}
   const aside=(what,next)=>` Trivia Duel is on, but ${what} Answer what they actually said first, like a person would; if it's something real (an accident, bad news), leave the game alone this turn. ${trivScore(G)}${G.last?' Last round: '+G.last:''} ${next}`;
   let lead='',qText=t;
   if(G.turn==='reina_asks'){
