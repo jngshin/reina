@@ -314,17 +314,17 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224070849';
-import {lips,timedReader} from './lipsync.js?v=20261224070849';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224070849';
-import {createMystery,wantsMystery} from './mystery.js?v=20261224070849';
-import {createTour,phoneSource} from './tour.js?v=20261224070849';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224070849';
-const APP_VERSION='20261224070849';
-import {createFollowups,HEAVY} from './followups.js?v=20261224070849';
-import {createMini,wantsMore} from './minigames.js?v=20261224070849';
-import {jokeNote} from './jokes.js?v=20261224070849';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224070849';
+import Anthropic from './anthropic-sdk.js?v=20261224072158';
+import {lips,timedReader} from './lipsync.js?v=20261224072158';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224072158';
+import {createMystery,wantsMystery} from './mystery.js?v=20261224072158';
+import {createTour,phoneSource} from './tour.js?v=20261224072158';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261224072158';
+const APP_VERSION='20261224072158';
+import {createFollowups,HEAVY} from './followups.js?v=20261224072158';
+import {createMini,wantsMore} from './minigames.js?v=20261224072158';
+import {jokeNote} from './jokes.js?v=20261224072158';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261224072158';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -419,7 +419,7 @@ async function learnLook(hash){
 }
 /* ---------- usage and cost, per session ---------- */
 // $ per million tokens: [input, output]; cache writes cost 1.25x input, cache reads 0.1x
-const PRICE={'web-search':[10000,0],'claude-haiku-5-5':[0.10,0.50],'claude-opus-5-5':[4,20],'claude-opus-5-6':[4,20]};
+const PRICE={'web-search':[10000,0],'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-opus-5-5':[4,20],'claude-opus-5-6':[4,20]};
 const SESSION_GAP=30*60*1000;
 let sess=null;
 try{sess=JSON.parse(localStorage.getItem('reina.sess')||'null')}catch(e){}
@@ -1125,11 +1125,11 @@ const words4=t=>(t.toLowerCase().match(/[a-z']{4,}/g)||[]);
 const noTwice=t=>{const w=new Set(words4(tailLine));const flat=x=>x.toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(),all=flat(tailLine);return sents(t).filter(x=>{const k=words4(x),f=flat(x);if(f.split(' ').length>2&&all.includes(f))return false;return k.length<4||k.filter(y=>w.has(y)).length/k.length<.6}).join(' ')};
 const sents=t=>(t.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)/g)||[]).map(x=>x.trim()).filter(Boolean);
 const COUNTY=/\b(left|used|count\w*|\d+|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/i;
-let only20='',tail20=false;
+let only20='',tail20=false,remark20=false;
 // the app's spoken answer to a 20 questions question: the either-or option when there is one, else yes / no / sort of
-const say20=j=>{const t=(j.say||'').trim().replace(/\s+/g,' ');const ok=t&&t.split(' ').length<=4&&!/\b(it'?s an?|the answer)\b/i.test(t)&&!(S.game&&S.game.aliases&&nameIn(t,S.game.aliases));const a=ok?t.replace(/^(\w)/,c=>c.toUpperCase()).replace(/([^.!?])$/,'$1.'):(j.answer||'no').replace(/^(\w)/,c=>c.toUpperCase())+'.';return a+(j.second&&j.second!==j.answer?` And the other one, ${j.second}.`:'')};
-const BAN20=/\b(yes|yeah|yep|yup|no|nope|nah|sort of|kind of|correct|wrong|right|true|false|alive|dead|bigger|smaller|left|used|questions?|hint|clue|answer|secret|rules?|\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|it'?s an?|made[- ]up|character|object|animal|person|place|food|thing|backwards|you'?re the one|my turn|guess\w*|answering|asking|pick\w*|swap\w*)\b/i;const NOPICK=/\b(haven'?t|didn'?t|don'?t|never) (actually |really |even )?(pick(ed)?|cho(se|osen?)|have (a|one|anything)|know (what|the|it))\b|\bplaying blind\b|\bmade (it|that) up\b/i;
-const cutTail=t=>{if(tail20&&tailLine){const said=new Set(words4(((S.msgs.filter(m=>m.role==='user').pop())||{}).content||''));const x=sents(t).filter(y=>!BAN20.test(y)&&!/\?/.test(y)&&!words4(y).some(w=>said.has(w)))[0]||'';return x.split(/\s+/).length<=9?x:''}if(only20&&sents(t).some(x=>NOPICK.test(x)))t=only20;t=sents(t).filter(x=>!/\bread (it |them |this )?out\b|\b(right )?after (me|my words)\b/i.test(x)).join(' ');if(mystery.brief)t=sents(t).slice(0,2).join(' ');if(mystery.one)t=sents(t).filter(x=>!(mystery.ban&&mystery.ban.test(x))).slice(0,1).join(' ');if(!tailLine)return t;t=noTwice(t);if(tailBan)return sents(t).filter(x=>!tailBan.test(x)).slice(0,2).join(' ');if(tailBrief)return brief1(t);t=lead1(t);
+const say20=j=>{const t=(j.say||'').trim().replace(/\s+/g,' ');const ok=t&&t.split(' ').length<=6&&!/\b(it'?s an?|the answer)\b/i.test(t)&&!(S.game&&S.game.aliases&&nameIn(t,S.game.aliases));const a=ok?t.replace(/^(\w)/,c=>c.toUpperCase()).replace(/([^.!?])$/,'$1.'):(j.answer||'no').replace(/^(\w)/,c=>c.toUpperCase())+'.';return a+(j.second&&j.second!==j.answer?` And the other one, ${j.second}.`:'')};
+const BAN20=/\b(yes|yeah|yep|yup|no|nope|nah|sort of|kind of|correct|wrong|right|true|false|alive|dead|bigger|smaller|left|used|questions?|hint|clue|answer|secret|rules?|\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|it'?s an?|made[- ]up|character|object|animal|person|place|food|thing|backwards|you'?re the one|my turn|guess\w*|answering|asking|pick\w*|swap\w*|warm\w*|cold\w*|hot|close\w*|near\w*|there|track|narrow\w*|corner\w*|getting|going|keep|tell\w*|clever|almost|far|off|count\w*|not)\b/i;const NOPICK=/\b(haven'?t|didn'?t|don'?t|never) (actually |really |even )?(pick(ed)?|cho(se|osen?)|have (a|one|anything)|know (what|the|it))\b|\bplaying blind\b|\bmade (it|that) up\b/i;
+const cutTail=t=>{if(tail20&&tailLine){if(!remark20)return '';const said=new Set(words4(((S.msgs.filter(m=>m.role==='user').pop())||{}).content||''));const x=sents(t).filter(y=>!BAN20.test(y)&&!/\?/.test(y)&&!words4(y).some(w=>said.has(w)))[0]||'';return x.split(/\s+/).length<=9?x:''}if(only20&&sents(t).some(x=>NOPICK.test(x)))t=only20;t=sents(t).filter(x=>!/\bread (it |them |this )?out\b|\b(right )?after (me|my words)\b/i.test(x)).join(' ');if(mystery.brief)t=sents(t).slice(0,2).join(' ');if(mystery.one)t=sents(t).filter(x=>!(mystery.ban&&mystery.ban.test(x))).slice(0,1).join(' ');if(!tailLine)return t;t=noTwice(t);if(tailBan)return sents(t).filter(x=>!tailBan.test(x)).slice(0,2).join(' ');if(tailBrief)return brief1(t);t=lead1(t);
  if(tailCount)t=sents(t).filter(x=>!COUNTY.test(x)).join(' ');if(tailMine)t=sents(t).filter(x=>!/\b(my turn|next (question|one)('s| is) mine|my question|i'?m asking|i ask)\b/i.test(x)).join(' ');
  if(!tailStop){const q=t.match(/^([\s\S]*?[.!…]["”’)]*\s+)[^.!?…]{45,}\?/);if(q)t=q[1].trim()}
  if(tailMax){let o='';for(const x of sents(t)){if(o&&(o+' '+x).split(/\s+/).length>tailMax)break;o+=(o?' ':'')+x}t=o}if(tailStop){const m=t.match(tailStop);if(!m)return t;const x=t.slice(0,m.index).trim();return x.replace(/[^.!?…]*$/,'').trim()}return t.replace(/[^.!?…]*\?["”’)]*\s*/g,' ').replace(/\s+/g,' ').trim()};
@@ -1166,16 +1166,25 @@ function offered(t){
 // she likes to say "Rizz, huh" when nobody said it
 const deRizz=x=>/\brizz/i.test(S.msgs.slice(-6).filter(m=>m.role==='user').map(m=>m.content).join(' '))?x:x.replace(/(^|[.!?…]\s+)rizz(?:,? huh)?[,.…!?]+\s*(\w?)/gi,(m,a,b)=>a+b.toUpperCase());
 const whoWon=o=>o.score.user>o.score.reina?', so THEY beat you':o.score.user<o.score.reina?', so YOU beat them':': a tie';
-async function gameJSON(prompt,schema){
+// game thinking (picking, fact sheets, judging, rounds) runs one model up, on Sonnet (user, 2026-12-24); if it's slow or fails, Haiku steps in
+const GAME_MODEL='claude-sonnet-5-5';
+async function jsonCall(model,prompt,schema,o={}){
  for(let i=0;;i++){
-  const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]});
-  bill('claude-haiku-5-5',r.usage);
+  const r=await client.messages.create({model,max_tokens:2000,...(model===GAME_MODEL?{thinking:{type:'between_tools'}}:{}),output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]},o.timeout?{timeout:o.timeout,maxRetries:0}:undefined);
+  bill(model,r.usage);
   try{return JSON.parse(r.content.find(b=>b.type==='text').text)}catch(e){if(i)throw e} // cut off or malformed: ask once more
  }
 }
+async function gameJSON(prompt,schema){
+ if(!S.gameHaikuUntil||Date.now()>S.gameHaikuUntil)try{return await jsonCall(GAME_MODEL,prompt,schema,{timeout:12000})}catch(e){noteErr('game model',e);if(e&&(e.status===400||e.status===404))S.gameHaikuUntil=Date.now()+6*3600e3}
+ return jsonCall('claude-haiku-5-5',prompt,schema)}
+// everyday helpers (follow-ups, sums) stay on Haiku
+const quickJSON=(prompt,schema)=>jsonCall('claude-haiku-5-5',prompt,schema);
 // picks the secret far from her own interests: asks for 12 candidates in a random category, drops anything near her favourites, and the app picks one at random
 const HER_STUFF=/\b(car|cars|vehicle|motor|motorcycle|bike|skyline|bmw|mercedes|benz|nissan|toyota|honda|mitsubishi|porsche|ferrari|truck|book|novel|library|scroll|map|tea|boba|sushi|poker|card|rome|roman|pyramid|egypt|history|museum|painting|anime|manga|violin|piano|k-?pop|cat|kitten)\b/i;
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+// after a round she still knows what it was and what she answered, so she can own up to a bad answer
+function keep20(G){S.last20={answer:G.answer,sheet:G.sheet||'',log:(G.log||[]).slice(-20),at:Date.now(),u:S.userCount}}
 // one secret is kept ready in the background (one small call), so a new round starts at once
 let next20P=null;
 function refill20(){if(S.next20||next20P||!client)return;next20P=pick20fresh().then(o=>{S.next20={...o,at:Date.now()};save()},e=>noteErr('game',e)).finally(()=>{next20P=null})}
@@ -1207,8 +1216,8 @@ async function pick20fresh(){
 }
 // a new secret of hers: picks it, starts the round and has what kind of thing it is read out
 async function start20(){
- const o=await pick20();S.game={kind:'20q',holder:'reina',answer:o.answer,klass:o.klass,category:o.category,aliases:[o.answer,...o.aliases],asked:0,at:Date.now()};save();{const g0=S.game;sheet(o.answer,o.category).then(f=>{if(f){g0.sheet=f;save()}})}
- gameCue=' Game started: 20 questions, you are the one answering. The true answer to each question will be given to you; you do not know the secret yourself, and never say so. Say in under 10 words, in your own voice, that you have one. How the game works is read out right after your words, so don\'t explain it or say what kind of thing it is. If they already asked something, don\'t answer it. Give no hints and never name anything it could be.';tailLine=pickOne(["I've picked something, and you guess it. Yes-or-no questions, twenty of them. Go.","I've got one. You ask yes-or-no questions, twenty tries. First question.","Picked. You guess, I answer yes or no, and you get twenty questions. Ask away."]);tailStop=null;tail20=true;
+ const o=await pick20();S.last20=null;S.game={kind:'20q',holder:'reina',answer:o.answer,klass:o.klass,category:o.category,aliases:[o.answer,...o.aliases],asked:0,at:Date.now()};save();{const g0=S.game;sheet(o.answer,o.category).then(f=>{if(f){g0.sheet=f;save()}})}
+ gameCue=' Game started: 20 questions, you are the one answering. The true answer to each question will be given to you; you do not know the secret yourself, and never say so. Say in under 10 words, in your own voice, that you have one. How the game works is read out right after your words, so don\'t explain it or say what kind of thing it is. If they already asked something, don\'t answer it. Give no hints and never name anything it could be.';remark20=true;tailLine=pickOne(["I've picked something, and you guess it. Yes-or-no questions, twenty of them. Go.","I've got one. You ask yes-or-no questions, twenty tries. First question.","Picked. You guess, I answer yes or no, and you get twenty questions. Ask away."]);tailStop=null;tail20=true;
 }
 async function make2T(){
  const used=(S.gameUsed2T||[]).slice(-20).join(' | ')||'none';
@@ -1254,19 +1263,19 @@ function gameStarting(t){t=t||'';
  try{if(wantsMystery(t)&&!mystery.turn)return 'mystery'}catch(e){}
  return ''}
 async function gamePrep(t){
- gameCue='';idleCue='';tailLine='';tail20=false;tailStop=null;tailBrief=tailCount=tailMine=false;tailMax=0;tailBan=null;only20='';scoreTail='';gameLen='';scoreNow=null;t=t||'';
+ gameCue='';idleCue='';tailLine='';tail20=false;remark20=false;tailStop=null;tailBrief=tailCount=tailMine=false;tailMax=0;tailBan=null;only20='';scoreTail='';gameLen='';scoreNow=null;t=t||'';
  if(await mystery.prep(t)){gameCue=mystery.cue;tailLine=mystery.tail;tailStop=mystery.tailStop;gameLen=mystery.turn?(mystery.cap>70?'long':mystery.cap>45?'medium':'short'):'';if(mystery.turn)newsTurn=researchTurn=bigTalk=contTurn=false;return}
  if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
  // "I'm bored of riddles, hit me with trivia": the new game wins over one more of the old
  if((G_STARTTRIV.test(t)&&!G_NOTRIV.test(t)||G_STARTWHO.test(t)||/\b(play|let'?s|do|switch to|give me)\b[^.?!]{0,20}\b(20|twenty|21|twenty[- ]one) questions\b/i.test(t))&&(S.mini||S.game&&['riddle','rps','chain','mine','hang'].includes(S.game.kind))&&S.mini?.kind!=='trivia'){S.mini=null;S.game=null;S.again=null}
- if(S.game&&(G_STOP.test(t)||G_QUIT.test(t))){const o=S.game;S.game=null;save();
+ if(S.game&&(G_STOP.test(t)||G_QUIT.test(t))){const o=S.game;if(o.kind==='20q')keep20(o);S.game=null;save();
   if(['riddle','rps','chain','mine','hang'].includes(o.kind)){if(/\bi give up\b/i.test(t)){mini.ended(o.kind,'');if(wantsMore(t)&&['riddle','hang'].includes(o.kind)){const was=mini.stopTail(o),m=await mini.prep(t);if(m&&m.tail){gameCue=m.cue+' They gave up on the last one, and its answer is read out first.';tailLine=was+' Next one. '+m.tail;tailBan=m.ban||null;gameLen='short';return}}}
    gameCue=mini.stop(o);tailLine=mini.stopTail(o);return}
   const more1=t.split(/[.!?;]+/).filter(x=>x.trim().split(/\s+/).length>3&&!G_STOP.test(x)&&!G_QUIT.test(x)&&!/\b(who|did|do) (i|you|we)?\s*(won|win)\b|\bscore\b/i.test(x)).join('. ').trim(),rest=/\b(tell|talk|show|explain|what|how|why|can you|could you|let'?s|help|i need|i want)\b/i.test(more1)?more1.slice(0,160):'';
   const gaveUp=/\bi give up\b/i.test(t);if(gaveUp&&['who','20q'].includes(o.kind))offerAgain(o.kind);
   if(o.kind==='trivia')mini.ended('trivia',`We stopped at ${NUMW[Math.max(o.score.user,o.score.reina)]} to ${NUMW[Math.min(o.score.user,o.score.reina)]}${o.score.user===o.score.reina?'':o.score.user>o.score.reina?', with you ahead':', with me ahead'}, so nobody won.`);
   if(gaveUp&&wantsMore(t)&&o.kind==='20q'&&o.holder==='reina'){S.again=null;await start20();tailLine=`It was ${o.answer}. New one. `+tailLine;gameCue=' They gave up on your secret and want another one. What it was, and how the new round works, are read out right after your words. Gloat in under 8 words, give no hints and never name anything it could be.';tailStop=null;return}
-  if(o.kind==='who'||o.kind==='20q'&&o.holder==='reina'){tailLine=o.kind==='who'?`I was ${o.name}.`:`It was ${o.answer}.`;tailBan=/\b(it|I|that|who|writer|answer|secret|one) (was|is|am)\b|\bcouldn'?t get\b|\bit'?s an?\b|\b(not|never) (telling|saying)\b|\b(won'?t|don'?t) (tell|say|get)\b/i} // read out by the app, so she can't reveal someone else
+  if(o.kind==='who'||o.kind==='20q'&&o.holder==='reina'){tailLine=o.kind==='who'?`I was ${o.name}.`:`It was ${o.answer}.`;tailBan=/\b(it|I|that|who|writer|answer|secret|one) (was|is|am)\b|\bcouldn'?t get\b|\bit'?s an?\b|\b(not|never) (telling|saying)\b|\b(won'?t|don'?t) (tell|say|get)\b/i;if(o.kind==='20q'){tail20=true;remark20=true}} // read out by the app, so she can't reveal someone else
   gameCue=o.kind==='20q'&&o.holder==='reina'?` They are ending the game of 20 questions. The answer is read out right after your words, so don't say or guess it. Be a good (smug) sport about it, in under 10 words.`:o.kind==='2t'&&o.awaiting?` They are ending two truths and a lie. Tell them the lie was number ${o.round.lie+1} (${o.round.why}). Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}.`:o.kind==='2t'?` They are ending two truths and a lie. Final score: them ${o.score.user}, you ${o.score.reina}${whoWon(o)}. Give no other numbers.`:o.kind==='who'?` They are ending Who Am I. They gave up, so YOU win. Gloat in under 10 words. Who you were is read out right after your words, so don't say or guess it.`:o.kind==='trivia'?(tailLine=`We stopped at you ${NUMW[o.score.user]}, me ${NUMW[o.score.reina]}.`,` They are stopping the trivia duel before anyone got to ${o.target}, and that's fine. ${o.score.user===o.score.reina?'It was even.':o.score.user>o.score.reina?'They were ahead.':'You were ahead.'} Nobody has won, so never say that anyone won or lost. Let it end: one short line in character, no numbers (where it stopped is read out right after your words), and don't ask them to go on or what's wrong.`+(rest?(tailLine='',gameLen='medium',` They also asked for something else in the same breath: "${rest}". So give the stop three or four words and then really do that, in this reply.`):'')):' They are ending the game. Wrap it up in a line, in character.';return}
  {const m=await mini.prep(t);if(m){S.again=null;gameCue=m.cue;tailLine=m.tail||'';tailBan=m.ban||null;gameLen=m.len||'short';return}}
  const t0=t;t=offered(t)||await rematch(t);if(mini.after)idleCue+=mini.after;
@@ -1278,6 +1287,7 @@ async function gamePrep(t){
  if(G_START2T.test(t)&&!(S.game&&S.game.kind==='2t')){
   const r=await make2T();S.game={kind:'2t',round:r,awaiting:true,score:{user:0,reina:0},rounds:1,at:Date.now()};save();gameLen='long';
   gameCue=` Game started: two truths and a lie. Your three statements and the question are read out right after your words, so give none yourself. Your part is one playful opening line, under 12 words.`;tailLine=read3(r);tailStop=/\b(One|First|Number one)\s*[:,]/;return}
+ if(!S.game&&S.last20&&S.userCount-S.last20.u<=6&&Date.now()-S.last20.at<30*60e3){const L=S.last20;idleCue+=` The game of 20 questions just ended. The secret was ${L.answer}. Facts: ${L.sheet||'none'} The questions and the answers you gave: ${(L.log||[]).join(' | ')||'none'}. If they question an answer, check it honestly against the facts. If it was wrong or debatable (like a size that's really about the same), own up plainly and gracefully, in one sentence, with a little pride; don't defend it and don't flip back and forth.`}
  const G=S.game;if(!G)return;G.at=Date.now();
  if(G.kind==='20q'&&G.holder==='reina'){
   // the app answers, not Reina: she is never told the secret, so she can't blurt it or bend it
@@ -1286,14 +1296,14 @@ async function gamePrep(t){
    {(G.hints=G.hints||[]).push(h);G.hinted=1;save();gameCue=` 20 questions: they asked for a hint. Sigh about it in a few words. The hint is read out right after your words, so don't give one yourself.`;tailLine=h.replace(/([^.!?])$/,'$1.');tailStop=null;tailBrief=true;return}}
   const n=norm(t);let hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
   let j={kind:isQ(t)?'question':'other',answer:'',correct_guess:false};
-  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}; the player has NOT been told what kind of thing it is). Facts: ${G.sheet||'none given'} Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no or either-or question about the secret), "guess" (they name a specific thing as their answer), "rules" (about how the game works, who picks or guesses, how many questions, or why something was said, not about the secret), "stuck" (they say they can't get it, can't win, don't know enough, are lost or want help, without a question), or "other" (any other chat). why: first, in under 15 words, the plain fact about the secret that settles what they asked (the kind of thing it is, the field it belongs to: underwear and shoes are clothing and fashion; a cucumber or a tomato counts as a vegetable, and as a fruit too). Then answer to match it. answer: for a question or guess, the truthful answer about the secret, the way most people would answer it out loud, and consistent with the earlier answers: "yes" or "no" whenever one of them is closer to the truth, which is nearly always. "sort of" only when yes and no would both mislead them, at most twice a game. Empty for other. If they ask about two different things at once ("is it a cake or a cookie?"), answer is about the first and second is the truthful answer about the other; otherwise second is empty. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category, in either half. say: for a question or guess, the answer as you'd say it out loud in 1 to 4 words: "Yes." "No." "Sort of." For an either-or question ("is it dead or alive?", "bigger or smaller than you?") name the true option instead: "Alive." "Bigger." Never name the secret or give anything beyond what was asked. Empty otherwise.`,
+  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}; the player has NOT been told what kind of thing it is). Facts: ${G.sheet||'none given'} Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no or either-or question about the secret), "guess" (they name a specific thing as their answer), "rules" (about how the game works, who picks or guesses, how many questions, or why something was said, not about the secret), "stuck" (they say they can't get it, can't win, don't know enough, are lost or want help, without a question), or "other" (any other chat). why: first, in under 15 words, the plain fact about the secret that settles what they asked (the kind of thing it is, the field it belongs to: underwear and shoes are clothing and fashion; a cucumber or a tomato counts as a vegetable, and as a fruit too). Then answer to match it. Size or weight comparisons: compare the TYPICAL size from the facts with a typical example of the other thing (a house cat, a medium dog, an average adult) using the numbers; if they are within about a third of each other, answer is "sort of" and say is "About the same." One question that joins two conditions with "and" ("bigger than a dog and smaller than a bear?") is answered as a whole: yes only if both are true; then say which part fails in say ("No, smaller than a dog.") and leave second empty. answer: for a question or guess, the truthful answer about the secret, the way most people would answer it out loud, and consistent with the earlier answers: "yes" or "no" whenever one of them is closer to the truth, which is nearly always. "sort of" only when yes and no would both mislead them, at most twice a game. Empty for other. If they ask about two different things joined by "or" ("is it a cake or a cookie?"), answer is about the first and second is the truthful answer about the other; otherwise second is empty. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category, in either half. say: for a question or guess, the answer as you'd say it out loud in 1 to 6 words: "Yes." "No." "Sort of." "About the same." "No, smaller than a dog." For an either-or question ("is it dead or alive?", "bigger or smaller than you?") name the true option instead: "Alive." "Bigger." Never name the secret or give anything beyond what was asked. Empty otherwise.`,
    {type:'object',properties:{kind:{type:'string',enum:['question','guess','rules','stuck','other']},why:{type:'string'},answer:{type:'string',enum:['yes','no','sort of','']},second:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'},say:{type:'string'}},required:['kind','why','answer','second','correct_guess','say'],additionalProperties:false})}catch(e){noteErr('game',e)}
   const named=hit;if(j.answer)hit=false;if(j.correct_guess)hit=true;
   // "yes" to a specific name is usually the win itself: check before the game rolls on past it
   if(!hit&&(j.answer==='yes'||named)){try{hit=(await gameJSON(`20 questions. The secret answer is: "${G.answer}" (also accepted: ${G.aliases.slice(1).join(', ')||'nothing else'}). The player said: "${t}"\nsame: true only if they named exactly that thing (another name for it, a misheard version of it, the everyday word for it such as "bee" for a honeybee, or for a character also the same character by another name). If they name several things, their last one counts. false if they only named a category, a property, something related to it, or the film, book or series it comes from.`,{type:'object',properties:{same:{type:'boolean'}},required:['same'],additionalProperties:false})).same}catch(e){noteErr('game',e)}}
   // "is it in Japan?" is a question about Tokyo, not a guess at it
   if(hit&&/\bis it (in|from|near|on|at|part of|made|used|found|like|bigger|smaller)\b/i.test(t)&&!nameIn(t,[G.answer]))hit=false;
-  if(hit){S.game=null;offerAgain('20q');save();gameCue=' 20 questions: they just guessed it, so you lost. That is read out right after your words. React in under 8 words, a little sore but fair, and never name it yourself.';tailLine=`You got it. It was ${G.answer}, on question ${NUMW[G.asked+1]||G.asked+1}. Another round?`;tail20=true;return}
+  if(hit){keep20(G);S.game=null;offerAgain('20q');save();gameCue=' 20 questions: they just guessed it, so you lost. That is read out right after your words. React in under 8 words, a little sore but fair, and never name it yourself.';remark20=true;tailLine=`You got it. It was ${G.answer}, on question ${NUMW[G.asked+1]||G.asked+1}. Another round?`;tail20=true;return}
   // rules, roles and the count get fixed answers from the app; she only reacts
   if(j.kind==='rules'||j.kind==='other'&&(countAsk(t)||G_USER_HOLDS.test(t))){G.left=20-G.asked;save();
    tailLine=countAsk(t)&&G.asked&&!G_USER_HOLDS.test(t)?countLine(G):(G_USER_HOLDS.test(t)?"No swapping: I always pick, you always guess. ":'')+"I've got one picked. You ask yes-or-no questions"+(G.asked?`. So far: ${countLine(G).replace(/^\w/,c=>c.toLowerCase())}`:', twenty of them.');
@@ -1301,14 +1311,15 @@ async function gamePrep(t){
   // stuck: a hint, and the way out
   if(j.kind==='stuck'){let h='';for(let i=0;i<3&&(!h||nameIn(h,G.aliases));i++)try{h=(await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}). Questions and answers so far: ${(G.log||[]).join(' | ')||'none'}. Hints already given: ${(G.hints||[]).join(' | ')||'none'}.\nThe player is stuck. Write one new, genuinely helpful hint under 14 words that makes it much easier: what kind of thing it is, where you'd find it, or what it's known for. Don't name it, any part of its name, or a word that rhymes with it.`,{type:'object',properties:{hint:{type:'string'}},required:['hint'],additionalProperties:false})).hint}catch(e){noteErr('game',e)}
    if(!h||nameIn(h,G.aliases))h="It's something almost everyone knows";(G.hints=G.hints||[]).push(h);G.hinted=1;G.left=20-G.asked;save();
-   tailLine=`Here's a hint: ${h.replace(/[.!?]*$/,'.')} Or say "I give up" and I'll tell you.`;gameCue=' 20 questions: they feel stuck, so a hint is read out right after your words. Be a little kind about it, under 8 words, and give no hint yourself.';tail20=true;return}
+   remark20=true;tailLine=`Here's a hint: ${h.replace(/[.!?]*$/,'.')} Or say "I give up" and I'll tell you.`;gameCue=' 20 questions: they feel stuck, so a hint is read out right after your words. Be a little kind about it, under 8 words, and give no hint yourself.';tail20=true;return}
   const counts=j.kind==='question'||j.kind==='guess';if(counts){G.asked++;(G.log=G.log||[]).push(`${t.slice(0,80)} -> ${j.say||j.answer||'?'}${j.second?', second thing: '+j.second:''}`)}save();
   const left=20-G.asked;G.left=left;
-  if(left<=0){S.game=null;offerAgain('20q');save();gameCue=' 20 questions: that was their last question, and the answer and the reveal are read out right after your words. Say only a short smug reaction, under 8 words, and never name anything.';tailLine=`${say20(j)} That was your last question. It was ${G.answer}.`;tail20=true;return}
+  if(left<=0){keep20(G);S.game=null;offerAgain('20q');save();gameCue=' 20 questions: that was their last question, and the answer and the reveal are read out right after your words. Say only a short smug reaction, under 8 words, and never name anything.';tailLine=`${say20(j)} That was your last question. It was ${G.answer}.`;tail20=true;return}
   if(!counts){gameCue=' 20 questions: that wasn\'t a question about the secret. React in a few words if it calls for it. A nudge to keep asking is read out right after your words. Never name anything or give hints.';tailLine=pickOne(['Ask away.','Next question.','Go on, ask.']);tail20=true;return}
   tailLine=say20(j)+(left===15||left===10||left<=5?` ${NUMW[left][0].toUpperCase()+NUMW[left].slice(1)} left.`:'')+(left===7&&!G.hinted?' I could give you a hint, if you ask nicely.':'');
   if(countAsk(t)&&G.asked)tailLine=say20(j)+' '+countLine(G);
-  gameCue=' 20 questions, you are the one answering. The answer to their question is read out by the app right after your words, so never say yes, no or the answer yourself. Say at most one short reaction with some attitude, under 8 words (or nothing), with no hint, no category, no count and never naming anything.';tail20=true;return}
+  remark20=Math.random()<0.25&&!countAsk(t);
+  gameCue=' 20 questions, you are the one answering. The answer to their question is read out by the app right after your words, so never say yes, no or the answer yourself. Usually say nothing at all. At most one short reaction with some attitude, under 6 words, that says nothing about how close or warm they are and nothing about the answer, the count or the secret.';tail20=true;return}
  if(G.kind==='2t'){
   if(G.awaiting){
    const m=t.toLowerCase().match(/\b(first|one|1|1st|second|two|2|2nd|third|three|3|3rd|last|middle)\b/);
@@ -1348,7 +1359,7 @@ let gameLen='';
 const stem=w=>w.replace(/(ers?|ing|ed|es|s)$/,'');
 const nameIn=(text,names)=>{const n=norm(text).trim().split(' ').map(stem);return names.some(a=>norm(a).trim().split(' ').filter(w=>w.length>3).some(w=>n.includes(stem(w))))};
 // what is true about the secret, worked out once, so every answer in the game agrees with the others
-const sheet=(name,kind)=>gameJSON(`Fact sheet for a guessing game. The secret is: ${name} (${kind}). In under 90 words, only things you are sure of. For a person: real or made up (someone from a novel, film, myth or legend is made up), man or woman, dead or alive, when and where they lived, what they did, what they are best known for. For a character: which book, film or show it first came from and who made it, human or not, child or adult, boy or girl, powers, main setting. For a thing: size compared with a hand and a microwave, what it is made of, where it is usually kept, what it is for, whether it uses power. For an animal, food or place: the same kind of basics.`,{type:'object',properties:{facts:{type:'string'}},required:['facts'],additionalProperties:false}).then(j=>j.facts||'').catch(()=>'');
+const sheet=(name,kind)=>gameJSON(`Fact sheet for a guessing game. The secret is: ${name} (${kind}). In under 110 words, only things you are sure of. For a person: real or made up (someone from a novel, film, myth or legend is made up), man or woman, dead or alive, when and where they lived, what they did, what they are best known for. For a character: which book, film or show it first came from and who made it, human or not, child or adult, boy or girl, powers, main setting. For a thing: size compared with a hand and a microwave, what it is made of, where it is usually kept, what it is for, whether it uses power. For an animal, food or place: the same kind of basics. For anything physical, always give its typical size in numbers (length or height in cm and weight in kg) and say plainly whether it is smaller, about the same or bigger than: a house cat (about 4 kg, 46 cm long), a medium dog (about 20 kg), an adult person, a bear.`,{type:'object',properties:{facts:{type:'string'}},required:['facts'],additionalProperties:false}).then(j=>j.facts||'').catch(()=>'');
 async function pickWho(){
  const used=(S.gameUsedWho||[]).slice(-60).join(', ')||'none';
  const kinds=['an ancient ruler or leader','a scientist or inventor','an explorer','a painter or sculptor','a composer or musician','a writer or poet','a modern athlete','a pop star or band singer','a movie star','a US president','a queen or empress','a philosopher','a military leader','an entrepreneur','a civil rights figure','a famous fictional detective or hero from a book','an astronaut','a chef or TV personality','a fashion designer','a mathematician'];
@@ -1477,7 +1488,7 @@ async function gamePrep2(t,t0=t){
 
 /* ---------- murder mystery (mystery.js): the app holds the case; she only ever gets the lines for this turn ---------- */
 const mini=createMini({S,save,ask:gameJSON,err:e=>noteErr('game',e)});
-const follow=createFollowups({S,save,ask:gameJSON,plain:t=>parse(t).text,err:e=>noteErr('follow',e)});
+const follow=createFollowups({S,save,ask:quickJSON,plain:t=>parse(t).text,err:e=>noteErr('follow',e)});
 const mystery=createMystery({S,save,bill,model:MODEL,backups:BACKUP_CASES,client:()=>client,err:e=>noteErr('mystery',e),plain:t=>parse(t).text,
  otherGame:t=>[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV].some(r=>r.test(t)),
  log:o=>{const x=curSess();(x.mystery=x.mystery||[]).push(o);saveSess()},
@@ -1593,7 +1604,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   {const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>m.content);noHonest=!gameCue&&rs.some(x=>/\bhonestly\b/i.test(x));noMate=rs.some(x=>/, roommate[.,!?…]/i.test(x));noName=gameCue?'':(S.msgs.filter(m=>m.role==='assistant').slice(-3).map(m=>(m.content.match(/, ([A-Z][a-z]+)[.,!?…]/)||[])[1]).find(n=>n&&(memoryBlock()+S.msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ')).includes(n))||'');noMenu=!gameCue&&rs.slice(-3).some(x=>/\bor\b[^.!?…]*\?["”’)]*\s*$/.test(x))}
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
-  sums='';if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=dateNote(u,new Date())+spellNote(u)+jokeNote(u,S)}try{sums+=await sumNote(said,gameJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
+  sums='';if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=dateNote(u,new Date())+spellNote(u)+jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
   // on a tour she takes a look first; a news or research question, a game and driving go the usual way
   {const q=text||(S.msgs[S.msgs.length-1]||{}).content||'',force=tourForce;tourForce=false;tourNow=null;
    if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
@@ -1615,7 +1626,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    curText+=_d;snap=curText;const p=parse(snap);
    if(p.mood&&phase==='thinking')setMood(p.mood);
    noteReacts(snap,false,speakNow);
-   if(p.text){if(!holdText){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow)flush(snap,false)}
+   if(p.text){if(!holdText&&!tailLine){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow&&!tailLine)flush(snap,false)}
   });
   const hang=setTimeout(()=>{if(my===turn&&!curText){noteErr('chat',new Error('no reply after 30 s'));try{stream?.abort()}catch(e){}}},30000);
   let fin;try{fin=await stream.finalMessage()}finally{echoLive=false;clearTimeout(hang)}
@@ -1627,7 +1638,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   let addQ='';if(p.trimmed&&bigTalk&&!mystery.turn&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
   if(tailLine){addQ=tailLine;p.text=(p.text+' '+addQ).trim()}
   if(!holdText||!elReady())fill(curEl,p.text||'…');
-  if(speakNow){flush(curText,true);if(addQ)sayPart(addQ)}else say(p.text);
+  if(speakNow){flush(curText,true);if(addQ){let buf='';for(const x of sents(addQ)){buf=buf?buf+' '+x:x;if(buf.length>=40){sayPart(buf);buf=''}}if(buf)sayPart(buf)}}else say(p.text);
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now();const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null&&!gameCue){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
   try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
@@ -2089,7 +2100,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224070849',pct);
+  return unlock('./models/reina.vrm.enc?v=20261224072158',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2106,7 +2117,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224070849')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224072158')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2123,7 +2134,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261224070849'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261224072158'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2132,7 +2143,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224070849').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261224072158').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
@@ -2155,7 +2166,7 @@ msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDef
 function grow(){msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,140)+'px'}
 msg.addEventListener('input',grow);
 // New chat: a clean conversation (messages, any game, notepad, rematch offers), but she still knows who you are
-function freshChat(){hush();S.msgs=[];S.game=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();save();render();setMood('neutral')}
+function freshChat(){hush();S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();save();render();setMood('neutral')}
 $('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
 $('forget').addEventListener('click',()=>{
