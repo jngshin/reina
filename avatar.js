@@ -228,7 +228,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const h = new Date().getHours();
     idle = habits.update(dt, { free: habitsFree(), night: h >= 23 || h < 5, mood: scene_.day || '', noTie: !hasTie });
     move = reactions.update(dt, { on: talks, words: voice?.next || null, thinking: scene_.phase === 'thinking', stop: scene_.you, calm: scene_.calm });
+    while (movesSeen < reactions.log.length) { const e = reactions.log[movesSeen++]; movesAt.push({ name: e[1], take: e[2], at: Date.now() }); if (movesAt.length > 8) movesAt.shift(); } // what she just did, so she can talk about it
   }
+  let movesSeen = 0; const movesAt = [];
 
   function doBlink() { if (blinkT < 0 && sinceBlink > 0.5 && move.wide < 0.3 && beam <= 0) { blinkT = 0; sinceBlink = 0; } }
 
@@ -507,5 +509,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
+  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
 }
