@@ -211,7 +211,7 @@ async function start(){
    if(p&&p.stop){stopWhy='All done for tonight.';break}
    if(p&&p.page>PAGE){const k='reina.practice.reload';if(+ls(k)<p.page){localStorage.setItem(k,p.page);location.replace(location.pathname+'?p='+p.page);return}}
    if(p&&p.round){spent=Math.max(spent,+p.spent||0);limit=Math.min(CAP,+p.stopAt||CAP);money()} // the plan knows what other browsers spent
-   if(p&&String(p.round)!==last){if(spent>=limit){capped();say(stopWhy);stopWhy='';await sleep(20000);continue} // stays open in case the limit is raisedline('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/limit of/.test(stopWhy)){say(stopWhy);stopWhy='';await sleep(20000);continue}
+   if(p&&String(p.round)!==last){if(spent>=limit){capped();say(stopWhy);stopWhy='';await sleep(20000);continue}line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/limit of/.test(stopWhy)){say(stopWhy);stopWhy='';await sleep(20000);continue}
     if(/refusing/.test(stopWhy)){line('Claude refused several requests. Waiting for the next version.');stopWhy=''} // one bad round doesn't end the night
     if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
   }catch(e){line('Will retry: '+(e.message||e))}
