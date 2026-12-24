@@ -1,5 +1,5 @@
 // What Reina does while she waits: rare, random habits, a slow build-up of boredom, and small reactions.
-// makeHabits() decides what happens when (no 3D in it). makeArms() moves her arms for the gestures that need a hand.
+// makeHabits() decides what happens when (no 3D in it). hands.js moves her arms for the ones that need a hand.
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; // soft start and stop
 // up over `a` seconds, stays, and down over the last `b` seconds of `len`
@@ -28,7 +28,7 @@ export function makeHabits(rnd = Math.random) {
     else if (bored <= 0) { spot = [x, y]; watch = R(1, 2.2); bored = watch + R(8, 25); }
   }
 
-  // c: {free: nobody is talking or thinking, night, mood: tired | irritated | flat | upbeat | ''}
+  // c: {free: nobody is talking or thinking, night, mood: tired | irritated | flat | upbeat | '', noTie: this outfit has no tie to straighten}
   function update(dt, c) {
     const out = { ...REST };
     const sleepy = c.night ? 1 : c.mood === 'tired' ? 0.8 : 0;
@@ -57,7 +57,7 @@ export function makeHabits(rnd = Math.random) {
       else if (nextBig <= 0) {
         // only two of these, so they stay well apart and take turns; after ten quiet minutes, half as often
         nextBig = R(240, 480) * (quiet > 600 ? 2 : 1);
-        const pick = last === 'tie' ? 'roll' : last === 'roll' ? 'tie' : rnd() < 0.5 ? 'tie' : 'roll';
+        const pick = c.noTie || last === 'tie' ? 'roll' : last === 'roll' ? 'tie' : rnd() < 0.5 ? 'tie' : 'roll';
         if (rnd() < 0.2) log.push([clock, 'skip', 0]);
         else if (pick === 'roll' && clock - lastRoll < 600) nextBig = Math.max(60, 600 - (clock - lastRoll) + R(0, 90));
         else { last = pick; if (pick === 'tie') start('tie', R(2.7, 3.3), { arm: 'tie' }); else { lastRoll = clock; start('roll', R(3.8, 4.8)); } }
@@ -103,42 +103,4 @@ export function makeHabits(rnd = Math.random) {
     return out;
   }
   return { update, here, back, point, log, start, get quiet() { return quiet; }, get act() { return act; } };
-}
-
-/* ---------- arms ----------
-   Each gesture is a place for the wrist (measured from a bone, in metres), which way the fingers and palm face, and how
-   far the fingers curl. Written for her right hand; the left one is a mirror image. */
-export const POSES = {
-  tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], curl: [0.45, 0.75], thumb: 0.5 },
-  yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], curl: [0.1, 0.12], thumb: 0.6 },
-};
-export function makeArms(THREE, bone) {
-  const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), M = new THREE.Matrix4();
-  const basis = (x, y) => { const X = x.clone().normalize(), Y = y.clone().addScaledVector(X, -y.dot(X)).normalize(); return Q().setFromRotationMatrix(M.makeBasis(X, Y, V().crossVectors(X, Y))); };
-  // turn a joint to a direction in space, then mix that with the pose it already had
-  function turn(node, q, w) { const p = Q(); node.parent.getWorldQuaternion(p); node.quaternion.slerp(p.invert().multiply(q), w); }
-  // call with the body facing forward (no spin) and its pose for this frame already set
-  return function reach(root, name, right, w, wig) {
-    const P = POSES[name], s = right ? -1 : 1, S = right ? 'right' : 'left', mir = (a) => V(a[0] * -s, a[1], a[2]);
-    const up = bone(S + 'UpperArm'), lo = bone(S + 'LowerArm'), hd = bone(S + 'Hand'), from = bone(P.from) || bone('chest');
-    if (!up || !lo || !hd || !from) return;
-    const sh = bone(S + 'Shoulder'); if (sh) sh.rotation.y = -s * 0.3 * w; // the shoulder comes forward too, or the sleeve pinches at the armpit
-    root.updateMatrixWorld(true);
-    const A = up.getWorldPosition(V()), a = lo.position.length(), b = hd.position.length();
-    const at = mir(P.at); at.x += wig * 0.008; at.y += Math.abs(wig) * 0.006;
-    const d = from.localToWorld(at).sub(A), len = Math.min(d.length(), (a + b) * 0.995); d.normalize();
-    const x = (a * a - b * b + len * len) / (2 * len), y = Math.sqrt(Math.max(0, a * a - x * x));
-    const pole = mir(P.elbow); pole.addScaledVector(d, -pole.dot(d)).normalize();
-    const E = A.clone().addScaledVector(d, x).addScaledVector(pole, y), H = A.clone().addScaledVector(d, len);
-    const upX = E.clone().sub(A).multiplyScalar(s), loX = H.clone().sub(E).multiplyScalar(s), fwd = V(0, 0, 1);
-    const qh = basis(mir(P.fingers).multiplyScalar(s), mir(P.palm).negate());
-    const qu = basis(upX, V().crossVectors(fwd, upX)).multiply(Q().setFromAxisAngle(V(1, 0, 0), s * 0.3));
-    // the forearm takes half of the wrist's twist, as a real one does
-    const flat = basis(loX, V().crossVectors(fwd, loX)), twisted = basis(loX, V(0, 1, 0).applyQuaternion(qh));
-    const ql = flat.slerp(twisted, 0.5);
-    // the elbow leads and the wrist follows
-    turn(up, qu, w); up.updateMatrixWorld(true); turn(lo, ql, w); lo.updateMatrixWorld(true); turn(hd, qh, w * w);
-    for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) { const n = bone(S + f + j); if (n) n.rotation.z = -s * P.curl[f === 'Index' ? 0 : 1] * w; }
-    const th = bone(S + 'ThumbProximal'); if (th) th.rotation.y = s * P.thumb * w;
-  };
 }
