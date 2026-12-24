@@ -32,8 +32,8 @@ button{margin-top:18px;width:100%;padding:16px;border:0;border-radius:12px;backg
    Each conversation runs the real app (index.html at the commit named in the plan) in its own hidden frame, with separate
    storage and an adjustable clock, so prompts, memory, games and trimming are exactly the app's. Only the microphone and
    voice are left out. Plans come from, and results go to, the BRANCH of the private log repo. */
-const CAP=20; // dollars, all practice together (the user's limit, 2026-12-23), last night's $2.59 included
-const PAGE=5; // a plan that needs a newer page makes this one reload itself
+const CAP=21.63; // dollars, all practice together (the user's limit, 2026-12-23 11:46 PM: $10 for the night on top of $11.63)
+const PAGE=6; // a plan that needs a newer page makes this one reload itself
 const REPO='jngshin/reina',LOGS='jngshin/reina-logs',BRANCH='claude/project-thread-yfhakn',LANES=4;
 const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-sonnet-5-6':[2,10]},SEARCH=0.01;
 const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -211,7 +211,8 @@ async function start(){
    if(p&&p.stop){stopWhy='All done for tonight.';break}
    if(p&&p.page>PAGE){const k='reina.practice.reload';if(+ls(k)<p.page){localStorage.setItem(k,p.page);location.replace(location.pathname+'?p='+p.page);return}}
    if(p&&p.round){spent=Math.max(spent,+p.spent||0);limit=Math.min(CAP,+p.stopAt||CAP);money()} // the plan knows what other browsers spent
-   if(p&&String(p.round)!==last){if(spent>=limit){capped();break}line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/refusing/.test(stopWhy)){line('Claude refused several requests. Waiting for the next version.');stopWhy=''} // one bad round doesn't end the night
+   if(p&&String(p.round)!==last){if(spent>=limit){capped();say(stopWhy);stopWhy='';await sleep(20000);continue} // stays open in case the limit is raisedline('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/limit of/.test(stopWhy)){say(stopWhy);stopWhy='';await sleep(20000);continue}
+    if(/refusing/.test(stopWhy)){line('Claude refused several requests. Waiting for the next version.');stopWhy=''} // one bad round doesn't end the night
     if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
   }catch(e){line('Will retry: '+(e.message||e))}
   await sleep(20000)}
