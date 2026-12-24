@@ -19,7 +19,7 @@ export const POSES = {
   tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], shape: { curl: [0.36, 0.5, 0.56, 0.6], fan: 0, thumb: [0.4, 0.4, 0.25] } },
   yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], shape: { curl: [0.06, 0.08, 0.1, 0.14], fan: 0.1, thumb: [0.2, 0.2, 0.1] } },
   // reactions (reactions.js)
-  chin: { from: 'head', at: [-0.040, -0.105, 0.104], elbow: [-0.6, -1, 0.3], fingers: [0.31, 0.57, -0.14], palm: [0.95, 0.71, -0.85], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [0.64, 0.85, 0.6], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.06, -0.47, -0.2, -0.06, -0.47] } }, // the curled index under her chin, the thumb on the front of it
+  chin: { from: 'head', at: [-0.042, -0.089, 0.109], elbow: [-0.6, -1, 0.3], fingers: [0.532, 0.548, -0.145], palm: [0.901, 0.697, -0.735], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [1.116, 0.932, 0.728], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.155, -0.346, 0.061, -0.045, -0.326] } }, // the curled index under her chin, the thumb on the front of it
   lips: { from: 'head', at: [-0.055, -0.092, 0.165], elbow: [-0.65, -1, 0.8], fingers: [0.5, 0.85, -0.2], palm: [0.1, 0, -1], shape: { curl: [0.09, 0.17, 0.25, 0.22], fan: 0.1, thumb: [0.2, 0.25, 0.2] } },
   idea: { at: [-0.170, 0.065, 0.120], elbow: [-0.6, -1, -0.3], fingers: [0.05, 1, 0.1], palm: [0.6, 0, 0.75], shape: { curl: [0.02, 0.88, 0.92, 0.95], fan: 0, thumb: FIST } },
   // while she talks
