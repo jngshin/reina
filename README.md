@@ -15,7 +15,7 @@ Mood tags map to VRM expressions in `avatar.js`; custom expressions named `smug`
 
 Hair movement is in `hair.js`: layered springs, a breeze, two loose wisps and a sliding shine. It attaches to whichever model loads, so nothing about it is stored in the model file.
 
-Tie movement is in `tie.js`: a tiny idle sway and a soft swing when she moves. It finds the tie by its material name (`_Tie_`), so outfits without one are untouched.
+Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays off the shirt, and casts a soft shadow on it. `TIE` at the top holds the two strengths, medium and strong. It finds the tie by its material name (`_Tie_`), so outfits without one are untouched.
 
 ## Backgrounds
 

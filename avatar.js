@@ -126,7 +126,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
     addFaceParts();
     padChest();
-    hair = makeHair(vrm); tie = makeTie(vrm);
+    hair = makeHair(vrm); tie = makeTie(vrm, { light: lamps.key });
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     restPose();
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
