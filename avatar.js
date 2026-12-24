@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224062309';
-import { makeHabits } from './habits.js?v=20261224062309';
-import { makeHands, makeTalk } from './hands.js?v=20261224062309';
-import { makeHair } from './hair.js?v=20261224062309';
-import { makeEyes } from './eyes.js?v=20261224062309';
-import { makeReactions } from './reactions.js?v=20261224062309';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224062309';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224062309';
+import { SHAPES } from './lipsync.js?v=20261224063117';
+import { makeHabits } from './habits.js?v=20261224063117';
+import { makeHands, makeTalk } from './hands.js?v=20261224063117';
+import { makeHair } from './hair.js?v=20261224063117';
+import { makeTie } from './tie.js?v=20261224063117';
+import { makeEyes } from './eyes.js?v=20261224063117';
+import { makeReactions } from './reactions.js?v=20261224063117';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224063117';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224063117';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -52,7 +53,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   shine(lit, 1);
 
   let intensity = 1, hasTie = false;
-  let vrm = null, hair = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
+  let vrm = null, hair = null, tie = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
   // drag up or down to tilt the view about 15 degrees (see the top of her head, or under her chin); it springs back after you let go
   const TILT = THREE.MathUtils.degToRad(15);
@@ -125,7 +126,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
     addFaceParts();
     padChest();
-    hair = makeHair(vrm);
+    hair = makeHair(vrm); tie = makeTie(vrm, { light: lamps.key });
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     restPose();
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
@@ -455,6 +456,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     vrm.lookAt?.update(dt); vrm.expressionManager?.update(); vrm.nodeConstraintManager?.update();
     hairDt += dt; hairTurn = !hairTurn;
     if (!thinHair || hairTurn) { hair.update(Math.min(hairDt, 0.1)); hairDt = 0; }
+    tie?.update(dt, idle.arm?.name === 'tie' ? idle.arm.w : 0);
     vrm.materials?.forEach((m) => m.update?.(dt));
   }
   function stats() { return vrm ? cost.toFixed(1) + ' ms a frame, ' + (gap ? Math.round(1000 / gap) : 0) + ' fps, sharpness ' + ratio.toFixed(2) + (thinHair ? ', light hair' : '') : ''; }
