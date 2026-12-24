@@ -7,7 +7,8 @@ const hold = (t, len, a, b) => Math.min(smooth(t / a), smooth((len - t) / b));
 const bump = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI) ** 2);
 export const DOWN = 0.8, SETTLE = 1.1; // seconds for her arm to come down when she's interrupted; faster looks like a snap. SETTLE is the same for her whole body
 
-const REST = { gaze: null, turn: 0, pitch: 0, tilt: 0, lean: 0, lift: 0, lid: 0, shut: 0, brow: 0, yawn: 0, sigh: 0, arm: null,
+const SOUND = 0.35; // when her sigh is heard, in seconds into the movement
+const REST = { sound: false, gaze: null, turn: 0, pitch: 0, tilt: 0, lean: 0, lift: 0, lid: 0, shut: 0, brow: 0, yawn: 0, sigh: 0, arm: null,
   body: 0, arch: 0, nod: 0, up: 0, fold: 0, shrug: 0, fore: 0, trail: 0, swing: 0, wide: 0 }; // body: turned away, arch: back bent, nod: head dropping, the rest: both arms in a stretch (raised, elbows bent, shoulders up, elbows forward, hands left behind, swinging)
 const WHOLE = ['body', 'arch', 'nod', 'up', 'fold', 'shrug', 'fore', 'trail', 'swing'];
 
@@ -72,7 +73,7 @@ export function makeHabits(rnd = Math.random) {
       if (quiet > wellAt) { wellAt = Infinity; start('well', R(2.6, 3.6)); }
       else if (quiet > sighAt) {
         sighAt = c.mood === 'irritated' ? quiet + R(240, 420) : Infinity;
-        if (!(c.mood === 'upbeat' && rnd() < 0.7)) start('sigh', R(3, 3.8));
+        if (!(c.mood === 'upbeat' && rnd() < 0.7)) start('sigh', R(3.6, 4.2));
       } else if (c.night && nextYawn <= 0 && clock - bigAt > 40) { nextYawn = R(660, 1300); nextBig = Math.max(nextBig, R(50, 90)); bigAt = clock; start('yawn', R(3.2, 3.9), { arm: 'yawn' }); }
       else if (!c.small && clock > dozeAt && nextBig > 40 && clock - bigAt > 40 && quiet > (sleepy ? 300 : 720)) { if (dozeAt && last[0] !== 'doze') { big('doze'); nextBig = Math.max(nextBig, R(70, 150)); } dozeAt = clock + R(600, 1080) * (dozeAt ? 1 : 0.25); } // she only nods off after a long quiet
       else if (nextBig <= 0) {
@@ -99,9 +100,10 @@ export function makeHabits(rnd = Math.random) {
       else if (a.name === 'tilt') { const w = hold(t, L, 0.8, 0.9); out.tilt = s * 6.5 * k * w; out.turn = -s * 1.5 * w; }
       else if (a.name === 'shift') { const w = hold(t, L, 1.1, 1.2); out.lean = s * 2.4 * k * w; out.lift = 1.2 * w; out.tilt = -s * 1.5 * w; }
       else if (a.name === 'sigh') {
-        const inn = hold(t, 1.5, 0.9, 0.6), sag = hold(t - 1.1, L - 1.1, 0.7, 1);
-        out.sigh = inn * 1.7 - sag * 0.7; out.lift = inn * 3 - sag * 2.2; out.pitch = -inn * 2 + sag * 4.5; out.turn = s * 5 * sag; out.lid = Math.max(out.lid, sag * 0.22);
-        if (t > 1 && t < L - 0.6) out.gaze = [s * 7, -3];
+        // timed to the recording, which starts at SOUND: a quick breath in at 0.1 to 0.5 s, then the sigh itself from 1.1 s
+        const inn = hold(t - SOUND + 0.15, 1.4, 0.65, 0.5), sag = hold(t - SOUND - 1.08, L - SOUND - 1.08, 0.55, 1);
+        out.sound = t >= SOUND; out.sigh = inn * 2 - sag * 0.9; out.lift = inn * 4 - sag * 3.4; out.arch = -3 * sag; out.pitch = -inn * 3 + sag * 7.5; out.turn = s * 5 * sag; out.lid = Math.max(out.lid, sag * 0.22);
+        if (t > SOUND + 0.9 && t < L - 0.6) out.gaze = [s * 7, -3];
       } else if (a.name === 'away') { // eyes, head, then her whole body; one look back at you over her shoulder on the way
         const w = hold(t - 0.3, L - 0.3, 1.5, 1.4), head = hold(t - 0.1, L - 0.5, 1.1, 1.2), peek = hold(t - L * 0.52, 1.7, 0.45, 0.5);
         out.body = s * 42 * k * w; out.turn = s * 18 * head * (1 - peek) - s * 20 * peek; out.pitch = -a.y * 0.5 * head * (1 - peek) + 3 * peek; out.tilt = s * 5 * peek;

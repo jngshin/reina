@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224074115';
-import { makeHabits } from './habits.js?v=20261224074115';
-import { makeHands, makeTalk } from './hands.js?v=20261224074115';
-import { makeHair } from './hair.js?v=20261224074115';
-import { makeTie } from './tie.js?v=20261224074115';
-import { makeStance, STAND } from './stance.js?v=20261224074115';
-import { makeEyes } from './eyes.js?v=20261224074115';
-import { makeReactions } from './reactions.js?v=20261224074115';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224074115';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224074115';
+import { SHAPES } from './lipsync.js?v=20261224075151';
+import { makeHabits } from './habits.js?v=20261224075151';
+import { makeHands, makeTalk } from './hands.js?v=20261224075151';
+import { makeHair } from './hair.js?v=20261224075151';
+import { makeTie } from './tie.js?v=20261224075151';
+import { makeStance, STAND } from './stance.js?v=20261224075151';
+import { makeEyes } from './eyes.js?v=20261224075151';
+import { makeReactions } from './reactions.js?v=20261224075151';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224075151';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224075151';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -397,6 +397,21 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   // Lips: the letters choose the shape, her loudness decides how far it opens.
   const lip = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
   const LOOSE = [{ aa: 0.9 }, { ee: 0.6, aa: 0.15 }, { oh: 0.75 }, { aa: 0.55, ih: 0.25 }, { ih: 0.6 }, { ou: 0.6 }];
+  // Her idle sigh has two parts you can hear, so her mouth opens twice: a little for the breath in, wider for the sigh.
+  // The times are seconds into sounds/sigh.mp3, measured from its loudness; k is how far open.
+  const SIGH = { in: [0.02, 0.16, 0.24, 0.62, 0.42], out: [0.98, 1.27, 1.38, 1.95, 0.6] };
+  const soft = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const opening = (at, [a, b, c, d, k]) => k * Math.min(soft((at - a) / (b - a)), 1 - soft((at - c) / (d - c)));
+  let sighed = false;
+  function sighMouth() {
+    const S = window.reinaSigh; if (!S) return null;
+    if (t > 20) S.ready(); // fetched once, well before she needs it
+    if (idle.sound && !sighed) S.play(); else if (sighed && !idle.sound && !habitsFree()) S.stop();
+    sighed = idle.sound;
+    const at = S.at(); if (at === null) return null;
+    const i = opening(at + 0.04, SIGH.in), o = opening(at + 0.04, SIGH.out);
+    return { aa: i * 0.45 + o * 0.8, ih: i * 0.55, oh: o * 0.25 };
+  }
   let peak = 0.08, loose = 0, dipped = true, lastLevel = 0, mouthOff = 1, sternOff = 0;
   function moveMouth(dt) {
     const level = voice ? voice.level : 0;
@@ -411,16 +426,17 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     }
     lastLevel = ease(lastLevel, level, 0.04, dt);
     open *= (0.82 + 0.14 * intensity) * (shown === 'smug' || shown === 'annoyed' ? 0.8 : 1);
+    const sigh = sighMouth();
     let sum = 0;
     for (const k of SHAPES) {
-      const goal = (shape?.[k] || 0) * open + (k === 'oh' ? 0.75 : k === 'aa' ? 0.25 : 0) * idle.yawn + (k === 'oh' && !loud ? move.oh : 0);
+      const goal = (shape?.[k] || 0) * open + (k === 'oh' ? 0.75 : k === 'aa' ? 0.25 : 0) * idle.yawn + (k === 'oh' && !loud ? move.oh : 0) + (sigh?.[k] || 0);
       lip[k] = ease(lip[k], goal, goal > lip[k] ? 0.032 : shut ? 0.022 : 0.06, dt);
       if (lip[k] < 0.004) lip[k] = 0;
       sum += lip[k]; setExpr(k, lip[k]);
     }
     // A big smile and a spoken vowel on top of each other would stretch her mouth, so the mood's mouth eases off while
     // she talks. Those mouths also hang open by themselves, so in any silence they go completely; the stern one is shut already.
-    const speaking = (talks || idle.yawn > 0.02) && (sum > 0.02 || shut);
+    const speaking = (talks || sigh || idle.yawn > 0.02) && (sum > 0.02 || shut);
     mouthOff = ease(mouthOff, speaking && !shut ? 0.65 : 1, 0.07, dt);
     sternOff = ease(sternOff, !speaking ? 0 : shut ? 0.9 : 0.65, speaking ? 0.08 : 0.25, dt);
     const free = 1 - 0.75 * Math.min(1, sum * 1.6); // her words come first
