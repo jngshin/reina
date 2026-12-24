@@ -103,13 +103,14 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     camera.aspect = w / h;
     // frame head and shoulders: about 0.62 m tall and 0.56 m wide, whichever needs more room
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const need = Math.max(0.62, 0.56 / camera.aspect);
+    const need = CLIP ? 0.9 : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
     baseDist = need / (2 * half);
     camera.updateProjectionMatrix();
     place();
   }
   let baseDist = 1;
-  function place() { const cy = frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
+  const CLIP = /[?&]clip=1\b/.test(location.search);
+  function place() { const cy = frameY - (CLIP ? 0.22 : 0.06), d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);
 

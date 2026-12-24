@@ -16,6 +16,14 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
 button,input,textarea{font:inherit;color:inherit}
+/* recording view (?clip=1): only Reina and her room, in a centred 9:16 frame at full height; the talk control sits outside it */
+body.clip{background:#000}body.clip .app{display:block;height:100dvh}
+body.clip .stage{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;height:100dvh;width:min(100vw,calc(100dvh*9/16))}
+body.clip .nameplate,body.clip .mood,body.clip .chat,body.clip #diag,body.clip .vrmload,body.clip .tourAsk,body.clip #tourView,body.clip .tourPlace{display:none!important}
+body.clip .callbar .call~button:not(.call){display:none}body.clip .callbar{position:fixed;left:12px;right:auto;bottom:16px;top:auto;flex-direction:column;align-items:flex-start;z-index:5}
+body.clip .call{min-height:40px;padding:0 16px;font-size:14px}
+body.clip .clipHint{position:fixed;left:12px;bottom:66px;font:12px/1.4 system-ui,sans-serif;color:#777;max-width:calc((100vw - 100dvh*9/16)/2 - 24px)}
+@media (max-aspect-ratio:12/16){body.clip .clipHint,body.clip .callbar{display:none}}
 .app{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);height:calc(100dvh - env(safe-area-inset-top))}
 .stage{position:relative;background:radial-gradient(120% 90% at 50% 30%,#4b2236 0%,#2c1220 55%,var(--deep) 100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}
 .stage::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 79px,#ffffff08 79px 80px),repeating-linear-gradient(0deg,transparent 0 79px,#ffffff08 79px 80px);pointer-events:none}
@@ -139,6 +147,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 </style>
 </head>
 <body>
+<script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space starts or stops talking. Record only the frame in the middle.';document.body.appendChild(h)})}</script>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
   <div class="rooms" id="rooms" aria-hidden="true"></div>
@@ -2213,6 +2222,8 @@ function endLive(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
+// recording view: space starts or stops talking (not while typing)
+if(document.body.classList.contains('clip'))document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||'')){e.preventDefault();call.click()}});
 $('hang').addEventListener('click',()=>{hush();if(stream||phase==='speaking')interrupt();if(live)endLive()});
 $('face').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking'){interrupt()}});
 
