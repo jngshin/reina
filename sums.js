@@ -6,6 +6,9 @@ const HOL=[[/new year'?s eve/i,'New Year\'s Eve',y=>new Date(y,11,31)],[/new yea
 const ASK=/\b(how (many|long|far)\b[^.?!]*\b(days?|weeks?|months?|till|until|til|to|away|before)|days? (left|until|till|til)|(what|which) (day|date)|day of the week|when('?s| is))\b/i;
 let lastDay=null;
 export function dateNote(t,now){
+ const h=t.match(/\bhow (?:many (?:hours|minutes)|long|much time)\b[^.?!]*\b(?:till|until|til|to|before)\s+(noon|midnight|(\d{1,2})(?::(\d\d))?\s*([ap])\.?m)\b/i);
+ if(h){const w=h[1].toLowerCase(),H=w==='noon'?12:w==='midnight'?24:+h[2]%12+(h[4].toLowerCase()==='p'?12:0),d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),H,+h[3]||0);if(d<=now)d.setDate(d.getDate()+1);const n=Math.round((d-now)/6e4),a=Math.floor(n/60),b=n%60;
+  return` Already worked out, so count nothing yourself: the next ${h[1]} is ${w==='midnight'?'tonight':d.getDate()===now.getDate()?'today':'tomorrow'}, in ${a} hour${a===1?'':'s'}${b?` and ${b} minute${b===1?'':'s'}`:''}.`}
  if(!ASK.test(t))return'';
  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),next=f=>{const d=f(today.getFullYear());return d<today?f(today.getFullYear()+1):d};
  const out=[],add=(name,d)=>{const n=Math.round((d-today)/DAY);lastDay=[name,d];out.push(`${name} is ${DAYS[d.getDay()]}, ${MON[d.getMonth()][0].toUpperCase()+MON[d.getMonth()].slice(1)} ${d.getDate()}, ${n?`${n} day${n===1?'':'s'} from today`:'today'}`)};
