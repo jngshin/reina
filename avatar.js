@@ -3,15 +3,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224063117';
-import { makeHabits } from './habits.js?v=20261224063117';
-import { makeHands, makeTalk } from './hands.js?v=20261224063117';
-import { makeHair } from './hair.js?v=20261224063117';
-import { makeTie } from './tie.js?v=20261224063117';
-import { makeEyes } from './eyes.js?v=20261224063117';
-import { makeReactions } from './reactions.js?v=20261224063117';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224063117';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224063117';
+import { SHAPES } from './lipsync.js?v=20261224063549';
+import { makeHabits } from './habits.js?v=20261224063549';
+import { makeHands, makeTalk } from './hands.js?v=20261224063549';
+import { makeHair } from './hair.js?v=20261224063549';
+import { makeTie } from './tie.js?v=20261224063549';
+import { makeEyes } from './eyes.js?v=20261224063549';
+import { makeReactions } from './reactions.js?v=20261224063549';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224063549';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224063549';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -25,7 +25,7 @@ const MOOD = {
 // the face shape behind each mood, so its mouth part can step aside while she talks
 const MOOD_FACE = { happy: 'Joy', angry: 'Angry', sad: 'Sorrow', relaxed: 'Fun', surprised: 'Surprised' };
 // single face shapes the reactions use
-const PARTS = { eyesWide: 'EYE_Spread', eyesShock: 'EYE_Surprised', browStern: 'BRW_Angry', mouthSmile: 'MTH_Fun', mouthPout: 'MTH_Angry', mouthSmall: 'MTH_Small' };
+const PARTS = { eyesWide: 'EYE_Spread', eyesShock: 'EYE_Surprised', eyesSharp: 'EYE_Angry', browStern: 'BRW_Angry', mouthSmile: 'MTH_Fun', mouthPout: 'MTH_Angry', mouthSmall: 'MTH_Small' };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
 export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin, onFrame }) {
@@ -165,6 +165,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     make('browRaise', 'Fcl_BRW_Surprised', 1);
     for (const [k, f] of Object.entries(PARTS)) make(k, 'Fcl_' + f, 1);
     for (const [k, f] of Object.entries(MOOD_FACE)) make(k + 'MouthOff', 'Fcl_MTH_' + f, -1);
+    for (const k of ['happy', 'relaxed']) make(k + 'EyesOff', 'Fcl_EYE_' + MOOD_FACE[k], -1);
   }
 
   // The model's own hair physics knows only a narrow chest, so the two long front locks sank into her blazer whenever her
@@ -202,7 +203,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let nodT = 9, nodSize = 0, lastNod = 9, nodded = false;
   let beatT = 9, beatSize = 0, beatTilt = 0, sinceBeat = 9, fast = 0, slow = 0, wasEnded = false;
   let eyeX = 0, eyeY = 0, eyeGoalX = 0, eyeGoalY = 0;
-  let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, closed = 0, moodSeen = 'neutral';
+  let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, closed = 0, moodSeen = 'neutral', joyEyes = 1, beam = 0, nextBeam = 2;
 
   // idle habits: see habits.js. idle is what they ask of her this frame, always all zeros while she talks or listens.
   const eyes = makeEyes(), habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => { if (!(scene_.bare && name === 'chin')) talk.play(name, o); }) /* a bare elbow creases when bent that far, so in short sleeves she ponders with her eyes and head only */;
@@ -226,7 +227,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     move = reactions.update(dt, { on: talks, words: voice?.next || null, thinking: scene_.phase === 'thinking', stop: scene_.you, calm: scene_.calm });
   }
 
-  function doBlink() { if (blinkT < 0 && sinceBlink > 0.5 && move.wide < 0.3) { blinkT = 0; sinceBlink = 0; } }
+  function doBlink() { if (blinkT < 0 && sinceBlink > 0.5 && move.wide < 0.3 && beam <= 0) { blinkT = 0; sinceBlink = 0; } }
 
   // Moods are for talking. While she waits she wears her resting face, whatever the last reply's mood was.
   let shown = 'neutral', talks = false, moodAge = 99, hush = 99, sinceTalk = 99;
@@ -349,6 +350,15 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       setExpr(k, weights[k]);
     }
 
+    // At full strength the happy and relaxed faces shut her eyes. So smug keeps none of that, only narrow, sharp eyes, and
+    // happy keeps a third of it: open, smiling eyes that close for a short beat now and then.
+    if (shown !== 'happy' || !talks) { beam = 0; nextBeam = rand(1.2, 2.6); }
+    else if (beam > 0) beam -= dt;
+    else if ((nextBeam -= dt) <= 0) { beam = rand(0.55, 0.85); nextBeam = rand(4.5, 8); }
+    const joyGoal = shown === 'smug' ? 0 : shown === 'happy' ? (beam > 0 ? 1 : 0.32) : shown === 'flustered' || weights.happy < 0.1 ? 1 : joyEyes; // on the way out: as they were
+    joyEyes = ease(joyEyes, joyGoal, 0.07, dt);
+    const smirk = weights.smug || 0;
+    setExpr('happyEyesOff', weights.happy * (1 - joyEyes)); setExpr('relaxedEyesOff', weights.relaxed * smirk); setExpr('eyesSharp', 0.7 * smirk);
     sinceBlink += dt; nextBlink -= dt;
     if (nextBlink <= 0) { doBlink(); nextBlink = talks ? rand(1.4, 3.6) : rand(2, 5.4); again = Math.random() < 0.14; }
     let shut = 0;
@@ -359,11 +369,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       if (blinkT > 0.29) { blinkT = -1; if (again) { again = false; blinkT = 0; } }
     }
     // about 26 blinks a minute in conversation, 17 at rest. The lids go up and down with her eyes.
-    lid = ease(lid, shown === 'smug' || shown === 'annoyed' || shown === 'neutral' ? 0.25 + idle.lid : 0, idle.lid ? 0.4 : 0.1, dt);
+    lid = ease(lid, shown === 'smug' ? 0.36 + idle.lid * 0.5 : shown === 'annoyed' || shown === 'neutral' ? 0.25 + idle.lid : 0, idle.lid ? 0.4 : 0.1, dt);
     closed = ease(closed, idle.shut, 0.06, dt);
     // a happy face already half closes her eyes, so a blink has less far to go
-    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), Math.max(0, lid * (1 - move.cover) * (1 - Math.min(1, ABOVE.lid * above())) - Math.max(0, eyeY) * 0.018 + Math.max(0, -eyeY) * 0.014), closed, move.shut));
-    setExpr('eyesWide', Math.max(move.wide, ABOVE.wide * above(), Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', move.stern);
+    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy * joyEyes), Math.max(0, lid * (1 - move.cover) * (1 - Math.min(1, ABOVE.lid * above())) - Math.max(0, eyeY) * 0.018 + Math.max(0, -eyeY) * 0.014), closed, move.shut));
+    setExpr('eyesWide', Math.max(move.wide, ABOVE.wide * above(), Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', Math.max(move.stern, 0.4 * smirk));
   }
 
   // Lips: the letters choose the shape, her loudness decides how far it opens.
