@@ -46,7 +46,7 @@ const RPS_BAN=/\b(rock|paper|scissors?|shoot|scores?|lead|ahead|draw|tie[ds]?|ze
 const RIDDLE_BAN=/\?|\b(think|guess|what|who|hints?|clues?|the (more|less)|i (have|am|speak|run)|it (has|is|can)|has|belongs?)\b/i;
 const chainBan=said=>new RegExp('\\b('+ANIMALS.filter(x=>x!==said).join('|')+')s?\\b|\\b(starts?|ends?) (with|in|on)\\b|\\bletter\\b|\\byour turn\\b|\\b(gives you|you (need|owe|want)|your next)\\b|\\b(an?|on|with) ["“]?[B-Z]["”]?(?![a-z\'])','i');
 const str={type:'string'},bool={type:'boolean'},obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
-const NAMES={riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie',trivia:'trivia duel'};
+const NAMES={riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie, where they tell and you guess,',trivia:'trivia duel'};
 const START={
  riddle:/\b(give|tell|hit|ask|got|have|know|do|try|another|want|play|let'?s|how about)\b[^.?!]{0,20}\briddles?\b|\briddle me\b|^\W*(a )?riddle\W*$/i,
  rps:/\brock,? ?paper,? ?(and |or )?scissors?\b/i,
@@ -60,6 +60,8 @@ const MORE=/\brematch\b|\banother (one|round|riddle|game|word)\b|\bone more\b(?!
 const MORE_NOT=/\b(no|not|don'?t|do not|never|nah|maybe) [^.!?,]{0,18}\b(rematch|another|one more|again|harder|easier|next)\b|\b(rematch|another one|another round|one more|again)\b[^.!?]{0,20}\b(later|tomorrow|next time|another (day|time)|some ?time)\b/i;
 // clause by clause: "one more, but harder, I'm not gonna get that again" is a yes
 export const wantsMore=t=>String(t||'').split(/[.!?,;]+/).some(c=>MORE.test(c)&&!MORE_NOT.test(c));
+// riddles that take some thought, for "a hard one"
+const HARD=['silence','your word','the letter M','a stamp','a candle','darkness','all of them','your name','a hole','your age'];
 const NO=/\b(no|nah|nope|not now|i'?m (good|done)|enough|later)\b/i;
 
 export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
@@ -96,9 +98,10 @@ export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
   if(j.kind==='repeat')return flat(`${shown(g)} ${lives(g)}${g.bad.length?` You tried ${list(g.bad.map(x=>x.toUpperCase()))}.`:''}`);
   if(++g.idle>2)return paused(g);save();
   return line(' Hangman is on, and they said something that isn\'t a guess. Answer it in a sentence. You don\'t know the word, so say nothing about its letters or how many tries are left.','')}
- function newRiddle(first){
+ function newRiddle(first,t=''){
   const used=S.riddles||[];let pool=RIDDLES.filter(r=>!used.includes(r[1]));if(!pool.length){S.riddles=[];pool=RIDDLES}
-  const r=pick(pool);S.riddles=[...(S.riddles||[]),r[1]].slice(-28);put({kind:'riddle',q:r[0],a:r[1],ok:r[2],hint:r[3],tries:0,idle:0});
+  const hard=/\b(hard\w*|tough\w*|tricky|trickier|difficult)\b/i.test(t)&&!/\b(too|less|not) (hard|tough)/i.test(t)?pool.filter(r=>HARD.includes(r[1])):[];
+  const r=pick(hard.length?hard:pool);S.riddles=[...(S.riddles||[]),r[1]].slice(-28);put({kind:'riddle',q:r[0],a:r[1],ok:r[2],hint:r[3],tries:0,idle:0});
   return line(` ${first?'They want a riddle':'They want another riddle'}. The riddle is read out right after your words, so give none of your own and don't hint at what it's about.${OPEN}`,r[0],'short',RIDDLE_BAN)}
  async function riddle(g,t){
   const n=norm(t);let hit=g.ok.some(a=>n.includes(' '+norm(a).trim()+' ')),j={kind:hit?'guess':'other',correct:hit};
@@ -149,34 +152,45 @@ export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
   if(!mine){over('chain');return line(` The animal game: they said "${a}", and you can't think of an animal starting with ${l.toUpperCase()}. You LOSE. Admit it, grudgingly, in one or two short sentences.`,'')}
   g.used.push(mine);g.need=last(mine);save();
   return line(` The animal game: they said "${a}", which counts. Your own animal is read out right after your words. React in under 8 words, and name no other animal and no letter.`,`${mine[0].toUpperCase()+mine.slice(1)}. ${pick(['So you need','That gives you','Now you want'])} ${/^[aefhilmnorsx]$/.test(g.need)?'an':'a'} ${g.need.toUpperCase()}.`,'short',chainBan(a))}
+ // their round: the app keeps their three statements, her guess and how it came out, and says all of it for her
  async function mine(g,t){
-  if(g.stage==='wait'){let j={three:false,list:[]};const said=(g.said=[...(g.said||[]),t].slice(-4)).join(' / ');
-   try{j=await ask(`The player is giving three statements about themselves for "two truths and a lie". What they have said so far (speech recognition): "${said}"\nthree: true once three separate statements about themselves are there. list: those statements, short.`,obj({three:bool,list:{type:'array',items:str}}))}catch(e){err(e)}
-   if(j.three&&j.list.length>=3){g.stage='guess';g.list=j.list.slice(0,3);save();return line(` Two truths and a lie, and it's THEIR round. Their statements: ${g.list.map((x,i)=>`${i+1}) ${x}`).join(' ')}. Pick the one you think is the lie, say which and give one quick reason, then ask if you're right. No statements of your own.`,'')}
-   if(++g.idle>3)return paused(g);save();
-   return line(' Two truths and a lie: THEY tell you three things about themselves and YOU guess the lie. They haven\'t given all three yet. In under 12 words, tell them to go on. Give no statements of your own.','')}
-  over('mine');return line(` Two truths and a lie, their round. The statements: ${g.list.map((x,i)=>`${i+1}) ${x}`).join(' ')}. You just guessed, and this is their answer. If you were right, gloat a little; if you were wrong, be annoyed and curious about the one that turned out true. Start no new round.`,'')}
+  const last=()=>[...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'',ends=x=>/[.!?]$/.test(x)?x:x+'.';
+  if(g.stage==='wait'){const fresh=!(g.said||[]).length;let j={three:false,list:[],lie:0,why:'',reply:''};const said=(g.said=[...(g.said||[]),t].slice(-6)).join(' / ');
+   try{j=await ask(`Two truths and a lie, spoken. The player tells three things about themselves, two true and one a lie, and Reina, their proud, dry, playful roommate, guesses the lie. Everything they've said since it became their turn (speech recognition): "${said}"\nthree: true once three separate statements about themselves are there.\nlist: the statements so far, each short, as they'd be said back to them ("you broke your arm twice"), in their order.\nlie: if three is true, the number (1 to 3) of the one Reina bets is the lie. Judge like a sharp friend would, and pick one.\nwhy: her one quick reason for that bet, about that statement only, under 14 words, playful, never a second guess at another one. Empty if three is false.\nreply: if three is false, what she says now, one short spoken line under 14 words. Answer what they just said, or tell them to go on. If some statements are in, say how many are still missing. Don't react to whether a statement sounds true yet, and don't say again what she said last: "${last().slice(-160)}"`,obj({three:bool,list:{type:'array',items:str},lie:{type:'integer'},why:str,reply:str}))}catch(e){err(e)}
+   if(j.three&&j.list.length>=3){g.stage='guess';g.idle=0;g.list=j.list.slice(0,3);g.pick=j.lie>=1&&j.lie<=3?j.lie:1+Math.floor(Math.random()*3);g.why=j.why;save();
+    return flat(`${pick(['Hm. ','Okay. ','Let me see. '])}I say the lie is number ${N[g.pick]}, that ${g.list[g.pick-1].replace(/[.!?]+$/,'').replace(/^that /i,'')}. ${j.why?ends(j.why)+' ':''}Am I right?`)}
+   if(++g.idle>5)return paused(g);save();
+   return flat(fresh&&!j.list.length?'':j.reply?ends(j.reply):pick(['Go on, I\'m listening.','And the next one?','No rush.']))}
+  // they answer her guess
+  let j={result:'unclear',lie:0,reply:''};const L=g.list.map((x,i)=>`${i+1}) ${x}`).join(' ');
+  try{j=await ask(`Two truths and a lie, spoken. The player's three statements: ${L}. Reina guessed that number ${g.pick} is the lie${g.why?` (her reason: "${g.why}")`:''}. Her last words: "${last().slice(-200)}"\nThe player now says (speech recognition): "${t}"\nresult: "right" if they say her guess was right or that number ${g.pick} is the lie; "wrong" if they say it was wrong, that number ${g.pick} is true, or that another one is the lie; "unclear" if they haven't said yet (teasing, asking why she guessed that, something else).\nlie: the number of the statement that is the lie, if they said it or it follows. Otherwise 0.\nreply: one short spoken sentence from Reina, under 18 words, proud, dry and warm: if they asked something, the answer to it; otherwise a reaction to the statements themselves. It must fit the result, never claim she was right when she was wrong, and never say the result, a number or a score, because that is said for her.`,obj({result:{type:'string',enum:['right','wrong','unclear']},lie:{type:'integer'},reply:str}))}catch(e){err(e)}
+  const r=j.reply?ends(j.reply)+' ':'';
+  if(j.result==='unclear'){if(++g.idle>3)return paused(g);save();return flat(`${r}${pick(['So, was I right?','Well? Did I get it?','Come on, was that the lie?'])}`)}
+  g.lie=j.result==='right'?g.pick:j.lie>=1&&j.lie<=3&&j.lie!==g.pick?j.lie:0;g.won=j.result==='right';over('mine');
+  return flat(`${g.won?pick(['Knew it. That\'s my point.','Ha. Got you.','Of course I am.']):`${pick(['Ugh, you got me.','Damn. You fooled me.','Fine, you win that one.'])}${g.lie?` So number ${N[g.lie]} was the lie.`:''}`} ${r}${pick(['Want one from me, or tell me three more?','Your turn again, or mine?'])}`)}
 
  // returns {cue,tail,len} when it handled the message
  async function prep(t){
   after='';let g=S.game;const kinds=['riddle','rps','chain','mine','hang'];
-  if(g&&!kinds.includes(g.kind)){if(g.kind==='2t'&&!g.awaiting&&MINE.test(t)&&!/\byou go first\b/i.test(t)){put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}return null}
+  if(g&&!kinds.includes(g.kind)){if(g.kind==='2t'&&!g.awaiting&&MINE.test(t)&&!/\byou go first\b|\bmy turn to (pick|guess|choose|answer)\b/i.test(t)&&(!wantsMore(t)||/\b(you guess|guess mine|tell you)\b/i.test(t))){put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}return null}
   const m=S.mini;if(m&&!g){
    const n=m.turns=(m.turns||0)+1,fresh=Date.now()-m.at<5*60e3&&n<=6,about=/\b(told you|i'?d win|i won|you won|i win|(zero|one|two|three) (to|-) ?(zero|one|two|three))\b/i.test(t),more=fresh&&(wantsMore(t)||n===1&&!about&&AGAIN.test(t)&&!NO.test(t)&&t.split(/\s+/).length<10);
    if(!fresh)S.mini=null;
+   else if(m.kind==='mine'&&!NO.test(t)&&(/\b(my turn|mine|i'?ll (go|tell|give|do)|you guess|three more|i('| ha)ve got|i got)\b/i.test(t)||/^\W*(okay|ok|um|uh)?\W*one\b/i.test(t))&&!/\byour turn\b|\bfrom you\b/i.test(t)){S.mini=null;put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}
+   else if(m.kind==='mine'&&(more||fresh&&n<4&&!NO.test(t)&&/\b(your turn|from you|one from you|you go|do one|give me (one|another|three)|yours)\b/i.test(t))){S.mini=null;save();return{start:'two truths and a lie'}}
    else if(more){S.mini=null;save();
     if(m.kind==='trivia'){S.again={kind:'trivia',at:Date.now(),turns:0,end:''};return null}
-    return m.kind==='riddle'?newRiddle():m.kind==='hang'?newHang(t,true):m.kind==='rps'?(put({kind:'rps',best:3,you:0,me:0,idle:0}),rps(S.game,t,true)):m.kind==='chain'?(put({kind:'chain',used:[],need:'',idle:0}),chain(S.game,t,true)):null}
+    return m.kind==='riddle'?newRiddle(false,t):m.kind==='hang'?newHang(t,true):m.kind==='rps'?(put({kind:'rps',best:3,you:0,me:0,idle:0}),rps(S.game,t,true)):m.kind==='chain'?(put({kind:'chain',used:[],need:'',idle:0}),chain(S.game,t,true)):null}
    else if(m.fin&&n<4&&(/\b(scores?|points?|who won|(did|do) (i|we|you) (actually |really )?win|i won|i win|you won|not (right|fair)|miscounted|supposed to be)\b/i.test(t)||m.kind==='rps'&&n===1&&/\b(wait|wrong|what\?|don'?t (even )?know|should be)/i.test(t)||m.kind==='rps'&&about)){save();
     return m.kind==='trivia'?line(' The trivia duel was stopped early and it stays that way: nobody won it. Where it stopped is read out right after your words. React in under 10 words, with no score, and don\'t say anyone won.',m.fin,'short',/\b(won|win|winner|zero|one|two|three|four|five|scores?)\b/i)
      :line(' The match is over and the result stands, whatever they say: never say it isn\'t over or that it went another way. You never miscounted. The result is read out right after your words. React in under 10 words, with no throws and no score.',m.fin+' Rematch?','short',RPS_BAN)}
    else{save();after=` The ${NAMES[m.kind]} is over${m.fin?' and the result stands':''}. No game is running: don't start one, and give no new riddle, throw, word, question or score of your own. If they want another they only have to say so.`}}
-  if(START.riddle.test(t)&&g?.kind!=='riddle'&&!/\b(i have|i'?ve got|i got|here'?s|my)\b[^.?!]*\briddle/i.test(t))return newRiddle(true);
+  if(START.riddle.test(t)&&g?.kind!=='riddle'&&!/\b(i have|i'?ve got|i got|here'?s|my)\b[^.?!]*\briddle/i.test(t))return newRiddle(true,t);
   if(START.rps.test(t)&&g?.kind!=='rps'){const b=norm(t).match(/ (?:best|first) (?:of|out of|to) (three|five|seven|3|5|7) /),n=b?({three:3,five:5,seven:7})[b[1]]||+b[1]:3;put({kind:'rps',best:n,you:0,me:0,idle:0});return rps(S.game,t,true)}
   if(START.hang.test(t)&&g?.kind!=='hang'&&/\b(play|let'?s|do|try|start|want|game|up for|how about)\b|^\W*hang ?man\W*$/i.test(t)&&!MINE.test(t)&&!/\b(played|yesterday|last (night|time|week)|don'?t|not)\b/i.test(t))return newHang(t);
   if(START.chain.test(t)&&g?.kind!=='chain'&&/\b(play|let'?s|do|try|start|want|game)\b/i.test(t)&&/\banimals?\b/i.test(t)){put({kind:'chain',used:[],need:'',idle:0});return chain(S.game,t,true)}
   if(START.mine.test(t)&&MINE.test(t)&&g?.kind!=='mine'){put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}
   g=S.game;if(!g)return null;g.at=Date.now();
-  return g.kind==='riddle'?(START.riddle.test(t)?newRiddle():riddle(g,t)):g.kind==='rps'?rps(g,t):g.kind==='chain'?chain(g,t):g.kind==='hang'?hang(g,t):mine(g,t)}
+  return g.kind==='riddle'?(START.riddle.test(t)?newRiddle(false,t):riddle(g,t)):g.kind==='rps'?rps(g,t):g.kind==='chain'?chain(g,t):g.kind==='hang'?hang(g,t):mine(g,t)}
  return{prep,stopTail:g=>g.kind==='riddle'?`It's ${g.a}.`:g.kind==='hang'?`It was ${g.word}.`:'',
   ended:(kind,fin)=>{S.mini={kind,at:Date.now(),fin,turns:0};save()},get after(){return after}}}
