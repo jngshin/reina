@@ -89,8 +89,8 @@ export function makeCreases(THREE, vrm) {
   {
     // the line follows where two fingers meet and keeps its width, also where they run almost side by side
     float crPx = length( fwidth( crAt ) ) * 0.7, crW = max( ${LINE}, crPx ), crOff = abs( crD ) / max( fwidth( crD ), crPx * 0.12 ) * crPx;
-    float crShade = max( 0.0, ( 1.0 - smoothstep( 0.0, ${NEAR}, crD ) ) - ( 1.0 - smoothstep( 0.0, ${NEAR}, crOpen ) ) );
-    float crInk = ( 1.0 - smoothstep( crW * 0.4, crW * 1.3, crOff ) ) * smoothstep( 0.0005, 0.003, crOpen - crD );
+    float crShade = max( 0.0, ( 1.0 - smoothstep( 0.0, ${NEAR}, crD ) ) - ( 1.0 - smoothstep( 0.0, ${NEAR}, crOpen ) ) ) * smoothstep( 0.0005, 0.0035, crOpen );
+    float crInk = ( 1.0 - smoothstep( crW * 0.4, crW * 1.3, crOff ) ) * smoothstep( 0.0015, 0.004, crOpen - crD ) * smoothstep( 0.001, 0.003, crOpen );
     float crOn = crWho.x == 4.0 ? 0.2 : 1.0; // the thumb lies on top, so the others take its shadow and it stays clear
     col = mix( col, col * vec3( 0.80, 0.60, 0.56 ), crShade * 0.65 * crOn );
     col = mix( col, vec3( 0.20, 0.055, 0.045 ), crInk * 0.75 * crOn );
