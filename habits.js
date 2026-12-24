@@ -4,11 +4,12 @@
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; // soft start and stop
 // up over `a` seconds, stays, and down over the last `b` seconds of `len`
 const hold = (t, len, a, b) => Math.min(smooth(t / a), smooth((len - t) / b));
+const bump = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI) ** 2);
 export const DOWN = 0.8, SETTLE = 1.1; // seconds for her arm to come down when she's interrupted; faster looks like a snap. SETTLE is the same for her whole body
 
 const REST = { gaze: null, turn: 0, pitch: 0, tilt: 0, lean: 0, lift: 0, lid: 0, shut: 0, brow: 0, yawn: 0, sigh: 0, arm: null,
-  body: 0, arch: 0, nod: 0, up: 0, fold: 0, wide: 0 }; // body: turned away, arch: back bent, nod: head dropping, up and fold: both arms in a stretch
-const WHOLE = ['body', 'arch', 'nod', 'up', 'fold'];
+  body: 0, arch: 0, nod: 0, up: 0, fold: 0, shrug: 0, fore: 0, trail: 0, swing: 0, wide: 0 }; // body: turned away, arch: back bent, nod: head dropping, the rest: both arms in a stretch (raised, elbows bent, shoulders up, elbows forward, hands left behind, swinging)
+const WHOLE = ['body', 'arch', 'nod', 'up', 'fold', 'shrug', 'fore', 'trail', 'swing'];
 
 export function makeHabits(rnd = Math.random) {
   const R = (a, b) => a + rnd() * (b - a), side = () => (rnd() < 0.5 ? -1 : 1);
@@ -42,7 +43,7 @@ export function makeHabits(rnd = Math.random) {
     let x = rnd() * can.reduce((a, n) => a + BIG[n][0], 0);
     return can.find((n) => (x -= BIG[n][0]) <= 0) || '';
   }
-  const LEN = { roll: [3.8, 4.8], away: [7.5, 11], aside: [4, 6.5], stretch: [6.2, 7.2], doze: [11.5, 13] };
+  const LEN = { roll: [3.8, 4.8], away: [7.5, 11], aside: [4, 6.5], stretch: [6.6, 7.6], doze: [11.5, 13] };
   const big = (n) => { done[n] = bigAt = clock; last = [n, last[0]]; if (n === 'tie') start(n, R(2.7, 3.3), { arm: 'tie' }); else start(n, R(...LEN[n]), { y: R(-1, 4) }); };
   // c: {free: nobody is talking or thinking, night, mood: tired | irritated | flat | upbeat | '', noTie: this outfit has no tie to straighten,
   //     small: she is shown small, as on glasses, so no turning away, stretching or dozing}
@@ -109,11 +110,16 @@ export function makeHabits(rnd = Math.random) {
         const w = hold(t - 0.14, L - 0.14, 0.6, 0.8), more = hold(t - L * 0.38, L * 0.5, 0.5, 0.6);
         out.turn = s * (23 + 9 * more) * k * w; out.body = s * (6 + 5 * more) * w; out.pitch = (-a.y * 0.6 - 2 * more) * w; out.tilt = -s * 3.5 * more; out.brow = 0.3 * more;
         if (t < L - 0.75) out.gaze = [s * (30 + 14 * more), a.y + 2 * more];
-      } else if (a.name === 'stretch') { // arms fold up past her shoulders, open wide and high, strain, and sink with a long breath out
-        const rise = smooth((t - 0.25) / 2), fall = smooth((t - (L - 2)) / 1.9), up = rise * (1 - fall), peak = hold(t - 1.4, L - 3, 0.9, 0.7);
-        out.up = up * (1 + 0.035 * peak * Math.sin(t * 5)); out.fold = Math.sin(rise * Math.PI) * 1 + Math.sin(fall * Math.PI) * 0.55;
-        out.arch = 9 * peak; out.pitch = -7 * peak + 3 * Math.sin(fall * Math.PI); out.tilt = s * 7 * peak; out.lean = s * 1.5 * peak;
-        out.sigh = 1.5 * up; out.shut = 0.95 * hold(t - 0.9, L - 2, 0.6, 0.5); out.brow = 0.35 * peak;
+      } else if (a.name === 'stretch') { // arms fold up past her shoulders, open wide and high, strain, and then she lets go
+        const rise = smooth((t - 0.25) / 2), d = t - (L - 2.6), peak = hold(t - 1.4, L - 3.75, 0.9, 0.4);
+        // the drop: shoulders give way first, elbows fall next and pull the forearms and hands after them, and it ends in a small swing
+        const x = Math.max(0, Math.min(1, (d - 0.08) / 0.92)) ** 1.35, fall = x * x * (3 - 2 * x), loose = Math.max(0, d - 0.7);
+        out.shrug = rise * (1 - smooth(d / 0.5)); out.up = rise * (1 - fall) * (1 + 0.035 * peak * Math.sin(t * 5)) + 0.04 * bump((d - 0.98) / 0.55);
+        out.fold = Math.sin(rise * Math.PI) + 0.95 * bump((d - 0.1) / 1.05); out.fore = bump((d - 0.05) / 1.05);
+        out.trail = bump((d - 0.12) / 1) - 0.35 * bump((d - 1.05) / 0.55);
+        out.swing = 9 * Math.sin(loose * 6.2) * Math.exp(-loose * 2.3) * smooth((L - t) / 0.5);
+        out.arch = 9 * peak - 4 * hold(d - 0.25, 2, 0.45, 1.1); out.pitch = -7 * peak + 6 * hold(d - 0.25, 2, 0.5, 1.1); out.tilt = s * 7 * peak; out.lean = s * 1.5 * peak;
+        out.sigh = 1.5 * rise * (1 - smooth(d / 0.8)) - 0.8 * hold(d - 0.4, 1.9, 0.5, 1); out.shut = 0.95 * hold(t - 0.9, L - 2.7, 0.6, 0.35); out.brow = 0.35 * peak;
       } else if (a.name === 'doze') { // sinking, a catch, sinking further, and a start
         const b = L * 0.4, c2 = L * 0.72, one = smooth(t / b), save = smooth((t - b) / 0.35), two = smooth((t - b - 0.5) / (c2 - b - 0.7)), up = smooth((t - c2) / 0.24), after = t - c2;
         out.nod = (11 * one - 7 * save + 20 * two) * (1 - up) - 4 * hold(after, 1.1, 0.24, 0.8);

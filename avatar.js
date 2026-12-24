@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224073040';
-import { makeHabits } from './habits.js?v=20261224073040';
-import { makeHands, makeTalk } from './hands.js?v=20261224073040';
-import { makeHair } from './hair.js?v=20261224073040';
-import { makeTie } from './tie.js?v=20261224073040';
-import { makeStance, STAND } from './stance.js?v=20261224073040';
-import { makeEyes } from './eyes.js?v=20261224073040';
-import { makeReactions } from './reactions.js?v=20261224073040';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224073040';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224073040';
+import { SHAPES } from './lipsync.js?v=20261224073346';
+import { makeHabits } from './habits.js?v=20261224073346';
+import { makeHands, makeTalk } from './hands.js?v=20261224073346';
+import { makeHair } from './hair.js?v=20261224073346';
+import { makeTie } from './tie.js?v=20261224073346';
+import { makeStance, STAND } from './stance.js?v=20261224073346';
+import { makeEyes } from './eyes.js?v=20261224073346';
+import { makeReactions } from './reactions.js?v=20261224073346';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224073346';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224073346';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -268,7 +268,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG, -lean * 0.45 + (move.lean + k * STAND.chest) * DEG);
     if (uc) uc.rotation.x = -inhale * 0.7 * DEG;
     // shoulders lift with the breath; arms are never quite still
-    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.9 + idle.up * 34 + idle.lift + said.lift + move.lift) * DEG;
+    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.9 + idle.shrug * 34 + idle.lift + said.lift + move.lift) * DEG;
     if (ls) ls.rotation.set(0, 0, up); if (rs) rs.rotation.set(0, 0, -up);
     const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
     // Arms hang straight down from a tilted chest. The one on her resting side bends more and lies further forward.
@@ -277,9 +277,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
     if (ll) ll.rotation.set(0, -(4 + lf * 10) * DEG, -0.15 + drift(6, 0.19) * 1.5 * DEG); if (rl) rl.rotation.set(0, (4 + rf * 10) * DEG, 0.15 + drift(7, 0.22) * 1.5 * DEG);
 
-    if (idle.up || idle.fold) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
+    if (idle.up || idle.fold || idle.swing) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
       if (!u || !l) continue;
-      u.rotation.z += s * idle.up * 1.8; u.rotation.x -= idle.up * 0.25; l.rotation.z += s * (idle.fold * 1.35 + idle.up * 0.12);
+      u.rotation.z += s * idle.up * 1.8; u.rotation.x -= idle.up * 0.25 + idle.swing * DEG; u.rotation.y -= s * idle.fore * 0.55; l.rotation.z += s * (idle.fold * 1.35 + idle.up * 0.12);
     }
 
     // nods while listening: at your pauses, never more than one every couple of seconds
@@ -329,6 +329,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
     const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms); vrm.scene.rotation.y = spin;
+    if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
   // Eyes jump and then hold, the way real ones do. eyes.js decides where; the numbers are degrees away from you.
