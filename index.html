@@ -314,18 +314,20 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224031358';
-import {lips,timedReader} from './lipsync.js?v=20261224031358';
-import {createMystery} from './mystery.js?v=20261224031358';
-import {createTour,phoneSource} from './tour.js?v=20261224031358';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224031358';
-const APP_VERSION='20261224031358';
-import {createFollowups,HEAVY} from './followups.js?v=20261224031358';
-import {createMini,wantsMore} from './minigames.js?v=20261224031358';
-import {jokeNote} from './jokes.js?v=20261224031358';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224031358';
+import Anthropic from './anthropic-sdk.js?v=20261224061021';
+import {lips,timedReader} from './lipsync.js?v=20261224061021';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224061021';
+import {createMystery} from './mystery.js?v=20261224061021';
+import {createTour,phoneSource} from './tour.js?v=20261224061021';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261224061021';
+const APP_VERSION='20261224061021';
+import {createFollowups,HEAVY} from './followups.js?v=20261224061021';
+import {createMini,wantsMore} from './minigames.js?v=20261224061021';
+import {jokeNote} from './jokes.js?v=20261224061021';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261224061021';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
+try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
 setInterval(()=>{try{if(!document.hidden&&(live||phase==='idle'))checkVersion()}catch(e){}},60000);
@@ -343,12 +345,12 @@ const OUTFITS=[
  {id:'pajamas',name:'Pajamas',file:'outfit-pajamas.vrm.enc'},
  {id:'longdress',name:'Long dress',file:'outfit-longdress.vrm.enc'},
  {id:'shortdress',name:'Short dress',file:'outfit-shortdress.vrm.enc'},
- {id:'tshirt',name:'T-shirt and shorts',file:'outfit-tshirt.vrm.enc'},
+ {id:'tshirt',name:'T-shirt and shorts',file:'outfit-tshirt.vrm.enc',bare:true},
  {id:'business',name:'Business',file:'outfit-business.vrm.enc'},
  {id:'victorian',name:'Victorian',file:'outfit-victorian.vrm.enc'},
  {id:'explorer',name:'Explorer',file:'outfit-explorer.vrm.enc'},
  {id:'cowboy',name:'Cowboy',file:'outfit-cowboy.vrm.enc'},
- {id:'beach',name:'Beach day',file:'outfit-beach.vrm.enc'}
+ {id:'beach',name:'Beach day',file:'outfit-beach.vrm.enc',bare:true}
 ];
 const KEY='reina.v1',KKEY='reina.apikey';
 let S={msgs:[],notes:'',level:1,chats:0,last:0,userCount:0,voice:true,voiceName:'',micWhileTalking:true};
@@ -385,6 +387,7 @@ const deTic=t=>{t=t.replace(/,? (?:Reina|she) (?:thinks|says|said)\b[^.!?]*(?=[.
  return t};
 let parseFix=false; // during a game turn: her count of questions left is replaced with the app's
 function parse(t){
+ t=t.replace(/\[react:[^\]\n]*\]\s*/gi,''); // her body acts these out (noteReacts); they are never shown or spoken
  let mood=null,len=null;const mm=t.match(/^\s*\[mood:\s*([a-z]+)\]\s*/i);
  if(mm){mood=mm[1].toLowerCase();t=t.slice(mm[0].length)}
  const lm=t.match(/^\s*\[len:\s*([a-z]+)\]\s*/i);
@@ -520,7 +523,7 @@ async function prepQuirk(){
   for(let tries=0;tries<4;tries++){
    const kind=kinds[Math.floor(Math.random()*kinds.length)];
    const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:120,thinking:{type:'disabled'},output_config:{effort:'low'},
-    messages:[{role:'user',content:`Reina is a 22-year-old companion character: composed, sharp, secretly warm, a history buff who loves classical art and music, old films, conspiracy theories, K-pop and 90s rock, and poker. Write ONE short spoken line (under 20 words) she might say out of nowhere to open a conversation, about: ${kind}. Spoken words only, no stage directions, no quotes around the whole line. It must be completely different in topic and wording from every one of these lines she has already used:\n${(S.quirks||[]).slice(-80).join('\n')||'(none yet)'}\nReply with the line only.`}]});
+    messages:[{role:'user',content:`Reina is a 23-year-old companion character: composed, sharp, secretly warm, a history buff who loves classical art and music, old films, conspiracy theories, K-pop and 90s rock, and poker. Write ONE short spoken line (under 20 words) she might say out of nowhere to open a conversation, about: ${kind}. Spoken words only, no stage directions, no quotes around the whole line. It must be completely different in topic and wording from every one of these lines she has already used:\n${(S.quirks||[]).slice(-80).join('\n')||'(none yet)'}\nReply with the line only.`}]});
    bill('claude-haiku-5-5',r.usage);
    const line=(r.content.find(b=>b.type==='text')?.text||'').trim().replace(/^["']|["']$/g,'').replace(/\*[^*]*\*/g,'').trim();
    if(line&&line.split(/\s+/).length<=30&&quirkIsNew(line)){S.nextQuirk=line;S.quirkKinds=[...recentKinds,kind].slice(-3);save();break}
@@ -755,6 +758,7 @@ Your memory of the user and your closeness level are in the next part of these i
 Write for the ear: real spoken reactions, like "oh", "ugh", "hm", "wait", "haha" when something is funny, "..." when you hesitate, "?!" when you can't believe it, and a mix of very short and longer sentences. Still no stage directions. How strongly you show feeling follows the emotion level in the app note: 1 is reserved, 10 is openly expressive.
 
 Reply format: start every reply with exactly one mood tag showing your face, one of [mood:neutral] [mood:smug] [mood:annoyed] [mood:flustered] [mood:happy] [mood:thinking], then one length tag, [len:short] [len:medium] or [len:long], then, only when you are turning down or resisting something they asked for, the tag [no], then, only when something needs keeping track of across turns, your private notepad tag [pad: ...], then your spoken words. Example: [mood:smug] [len:short] Wrong. Try again.
+${REACTIONS}
 Private notepad: nobody sees or hears it; the app saves it and shows it back to you next turn. Use it for anything you must stay consistent about: a game you are running (the secret answer you picked, who is guessing and who answers, the score or questions used), a riddle's answer, a story's plan, a list you are building, something you promised to do. Rewrite the whole pad whenever anything changes, and write [pad: clear] when it is over. No square brackets inside it. If you say you are thinking of something, decide it right then and write it on the pad in that same reply, and answer every later question truthfully against what the pad says, even if the user guesses wrong or pushes. The pad wins over anything you seem to remember; never change a secret mid-game. Spoken words only: no stage directions or actions, no asterisks, no brackets, no markdown.`;
 // Changing part: sent after the conversation so it never breaks the cached prefix.
 // major holidays: worked out exactly for the US, otherwise named by country so she can recognize them
@@ -902,7 +906,7 @@ function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
  const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>b.who+(b.rel?' ('+b.rel+')':'')+"'s birthday: "+b.md+' (MM-DD)')).join('; ');
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
- const prof=`\nYour profile: age 22, and you stay 22 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
+ const prof=`\nYour profile: age 23, and you stay 23 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
  const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (big round ones with thin gold frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
  return `Call them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${specs}`;
@@ -973,9 +977,9 @@ window.reinaVoice=()=>{
  elAn.getFloatTimeDomainData(elBuf);let a=0;for(let i=0;i<elBuf.length;i++)a+=elBuf[i]*elBuf[i];
  const now=actx.currentTime,heard=now-outLag();lvHist.push([now,Math.sqrt(a/elBuf.length)]);
  while(lvHist.length>1&&lvHist[1][0]<=heard)lvHist.shift();
- return{level:lvHist[0][1],mouth:lips.sample(heard+0.05),speech:lips.speech(heard)}; // mouths move slightly ahead of the sound
+ return{level:lvHist[0][1],mouth:lips.sample(heard+0.05),speech:lips.speech(heard),next:lips.next(heard,0.5),left:lips.left(heard)}; // mouths move slightly ahead of the sound
 };
-window.reinaScene=()=>({phase,live,you:live&&!micPaused&&inSpeech&&!isSpeaking(),youMs:speechMs,quietMs:silentMs,day:dayMoodNow()});
+window.reinaScene=()=>({phase,live,you:live&&!micPaused&&inSpeech&&!isSpeaking(),youMs:speechMs,quietMs:silentMs,day:dayMoodNow(),calm:sceneCalm,bare:!!OUTFITS.find(o=>o.id===S.outfit)?.bare});
 // her mood of the day, by the same rules her replies use (none in the first hours together, and it fades)
 function dayMoodNow(){try{const d=S.dayMood;return d&&famHours()>=FAM_MILD&&Date.now()-d.at<4*3600e3&&d.turns<12?d.m:''}catch(e){return ''}}
 function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume().catch(()=>{})}catch(e){}}
@@ -1457,6 +1461,12 @@ function setPhase(p){
  badge();
  callL.textContent=live?({listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[p]||'Listening'):'Talk to Reina';
 }
+// reactions she tagged in this reply: each goes to her body as soon as the words after it have arrived
+let reactsSeen=0,sceneCalm=false;
+function noteReacts(raw,final,spoken){
+ const tags=findTags(raw);
+ while(reactsSeen<tags.length){const t=tags[reactsSeen];if(!final&&t.after.split(/\s+/).length<3)return;reactsSeen++;if(!sceneCalm)avatar?.react?.(t.name,spoken?t.after||t.before:'')}
+}
 function interrupt(){
  if(phase!=='thinking'&&phase!=='speaking'){if(isSpeaking()){hush();return true}return false}
  {const g=speakGate;if(!g.open){if(g.msg&&S.msgs[S.msgs.length-1]===g.msg)S.msgs.pop();g.el?.remove();restoreTurnState()}speakGate={open:true,q:[]}}
@@ -1524,7 +1534,8 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
  S.last=Date.now();save();
  const my=++turn;
- curEl=bubble('r','');curEl.textContent='…';curText='';spoken='';
+ curEl=bubble('r','');curEl.textContent='…';curText='';spoken='';reactsSeen=0;avatar?.dropReactions?.();
+ try{sceneCalm=!!danger()||S.msgs.slice(-5).some(m=>m.role==='user'&&HEAVY.test(m.content))}catch(e){sceneCalm=false}
  setMood('thinking');setPhase('thinking');
  let queued=0;
  ensureAudio();if(!elReady())warnNoVoice();
@@ -1565,6 +1576,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    if(my!==turn)return;
    curText+=_d;snap=curText;const p=parse(snap);
    if(p.mood&&phase==='thinking')setMood(p.mood);
+   noteReacts(snap,false,speakNow);
    if(p.text){if(!holdText){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow)flush(snap,false)}
   });
   const hang=setTimeout(()=>{if(my===turn&&!curText){noteErr('chat',new Error('no reply after 30 s'));try{stream?.abort()}catch(e){}}},30000);
@@ -1572,7 +1584,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   bill(fin.model||MODEL,fin.usage);{const x=curSess(),md=parse(curText).mood||'neutral';x.turns++;(x.moods=x.moods||{})[md]=(x.moods[md]||0)+1;x.emo=S.emo||7;}saveSess();
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
-  const p=parse(curText);setMood(p.mood||'neutral');
+  const p=parse(curText);setMood(p.mood||'neutral');noteReacts(curText,true,speakNow||(S.voice&&elReady()));
   // she was cut at the word limit: end on a keep-going question (unless she already asked one)
   let addQ='';if(p.trimmed&&bigTalk&&!mystery.turn&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
   if(tailLine){addQ=tailLine;p.text=(p.text+' '+addQ).trim()}
@@ -1582,7 +1594,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(p.pad!==null&&!gameCue){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
   try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
   parseFix=false;echoSrc='';noHonest=noMenu=false;noName='';
-  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+p.text});S.noCount=p.no?(S.noCount||0)+1:0;
+  S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+keepTag(p.text,curText)});S.noCount=p.no?(S.noCount||0)+1:0;
   note('r',p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
@@ -2030,8 +2042,8 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const pct=n=>{vl.hidden=false;vl.textContent='Loading Reina… '+n+'%'};
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
-  if(fit?.file)try{return await unlock('./models/'+fit.file,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224031358',pct);
+  if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
+  return unlock('./models/reina.vrm.enc?v=20261224061021',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2044,10 +2056,11 @@ window.reinaTalking=()=>face.classList.contains('talk');
     const b=document.createElement('button');b.type='button';b.className='fit';b.setAttribute('aria-pressed',o.id===now);
     const p=document.createElement('span');p.className='fitPic';p.style.backgroundPosition=(i%4)/3*100+'% '+Math.floor(i/4)/(Math.ceil(OUTFITS.length/4)-1)*100+'%';
     const t=document.createElement('span');t.textContent=o.name;b.append(p,t);
-    b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();location.reload()});
+    // a plain reload could hand back a stale cached copy of the app (an older Settings without the wardrobe), so go to a fresh address of this exact version
+    b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224031358')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224061021')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2063,7 +2076,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261224031358'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261224061021'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2072,7 +2085,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224031358').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261224061021').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
