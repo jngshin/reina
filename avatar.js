@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224072830';
-import { makeHabits } from './habits.js?v=20261224072830';
-import { makeHands, makeTalk } from './hands.js?v=20261224072830';
-import { makeHair } from './hair.js?v=20261224072830';
-import { makeTie } from './tie.js?v=20261224072830';
-import { makeStance, STAND } from './stance.js?v=20261224072830';
-import { makeEyes } from './eyes.js?v=20261224072830';
-import { makeReactions } from './reactions.js?v=20261224072830';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224072830';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224072830';
+import { SHAPES } from './lipsync.js?v=20261224073040';
+import { makeHabits } from './habits.js?v=20261224073040';
+import { makeHands, makeTalk } from './hands.js?v=20261224073040';
+import { makeHair } from './hair.js?v=20261224073040';
+import { makeTie } from './tie.js?v=20261224073040';
+import { makeStance, STAND } from './stance.js?v=20261224073040';
+import { makeEyes } from './eyes.js?v=20261224073040';
+import { makeReactions } from './reactions.js?v=20261224073040';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224073040';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224073040';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -182,6 +182,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     }
     const v = new THREE.Vector3(), group = { colliders, name: 'blazer' }, front = new Set();
     for (const j of mgr.joints) if (/hair/i.test(j.bone.name) && j.bone.getWorldPosition(v).z > 0.02 && v.y < frameY - 0.02) front.add(j);
+    // the joint above each of those carries the lock over her collarbone, which sinks into it when her head drops
+    for (const j of mgr.joints) if ([...front].some((f) => f.bone === j.child)) front.add(j);
     // a raised forearm passes in front of them instead of pushing through
     const arm = (g) => g.colliders.some((c) => /LowerArm|Hand/.test(c.parent?.name || ''));
     for (const j of front) { j.colliderGroups = [...j.colliderGroups.filter((g) => !arm(g)), group]; j.settings.hitRadius = Math.max(j.settings.hitRadius, 0.012); }
@@ -226,7 +228,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   const habitsFree = () => !voice && !scene_.you && scene_.phase !== 'thinking' && scene_.phase !== 'speaking';
   function moveIdle(dt) {
     const h = new Date().getHours();
-    idle = habits.update(dt, { free: habitsFree(), night: h >= 23 || h < 5, mood: scene_.day || '', noTie: !hasTie });
+    idle = habits.update(dt, { free: habitsFree(), night: h >= 23 || h < 5, mood: scene_.day || '', noTie: !hasTie, small: scene_.small });
     move = reactions.update(dt, { on: talks, words: voice?.next || null, thinking: scene_.phase === 'thinking', stop: scene_.you, calm: scene_.calm });
   }
 
@@ -260,13 +262,13 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm), bodyTilt = k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = k * (STAND.turn + STAND.twist) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5), bodyTilt = k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = k * (STAND.turn + STAND.twist) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
-    if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + k * STAND.twist * DEG, lean + k * STAND.spine * DEG);
-    if (ch) ch.rotation.set((-inhale * 1.5 - move.back) * DEG, 0, -lean * 0.45 + (move.lean + k * STAND.chest) * DEG);
+    if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (k * STAND.twist + idle.body * 0.3) * DEG, lean + k * STAND.spine * DEG);
+    if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG, -lean * 0.45 + (move.lean + k * STAND.chest) * DEG);
     if (uc) uc.rotation.x = -inhale * 0.7 * DEG;
     // shoulders lift with the breath; arms are never quite still
-    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.9 + idle.lift + said.lift + move.lift) * DEG;
+    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.9 + idle.up * 34 + idle.lift + said.lift + move.lift) * DEG;
     if (ls) ls.rotation.set(0, 0, up); if (rs) rs.rotation.set(0, 0, -up);
     const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
     // Arms hang straight down from a tilted chest. The one on her resting side bends more and lies further forward.
@@ -274,6 +276,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (lu) lu.rotation.set(drift(3, 0.21) * 1.2 * DEG, (3 - lf * 5) * DEG, -1.22 - up * 0.6 - bodyTilt + drift(2, 0.29) * 0.9 * DEG);
     if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
     if (ll) ll.rotation.set(0, -(4 + lf * 10) * DEG, -0.15 + drift(6, 0.19) * 1.5 * DEG); if (rl) rl.rotation.set(0, (4 + rf * 10) * DEG, 0.15 + drift(7, 0.22) * 1.5 * DEG);
+
+    if (idle.up || idle.fold) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
+      if (!u || !l) continue;
+      u.rotation.z += s * idle.up * 1.8; u.rotation.x -= idle.up * 0.25; l.rotation.z += s * (idle.fold * 1.35 + idle.up * 0.12);
+    }
 
     // nods while listening: at your pauses, never more than one every couple of seconds
     lastNod += dt;
@@ -310,7 +317,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25 * own0) * DEG;
     const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + (idle.tilt + said.tilt) * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
-    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + inhale * 0.5 * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
+    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + idle.nod * DEG + inhale * 0.5 * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
     // her face stays toward you although her body is turned a little
     if (head) head.rotation.set(x * 0.65, y * 0.6 - bodyTurn * 0.5, z * 0.65 - bodyTilt * 0.5);
     if (nk) nk.rotation.set(x * 0.35, y * 0.4 - bodyTurn * 0.5, z * 0.35 - bodyTilt * 0.5);
@@ -320,6 +327,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     said = talk.update(dt, { on: talking, words: voice?.next || null, strike, ended, mood: shown, size: intensity, busy: move.on, stop: listening });
     const arms = { ...said.arms }, a = idle.arm;
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
+    if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
     const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms); vrm.scene.rotation.y = spin;
   }
 
@@ -380,7 +388,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     closed = ease(closed, idle.shut, 0.06, dt);
     // a happy face already half closes her eyes, so a blink has less far to go
     setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy * joyEyes), Math.max(0, lid * (1 - move.cover) * (1 - Math.min(1, ABOVE.lid * above())) - Math.max(0, eyeY) * 0.018 + Math.max(0, -eyeY) * 0.014), closed, move.shut));
-    setExpr('eyesWide', Math.max(move.wide, ABOVE.wide * above(), Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', Math.max(move.stern, 0.4 * smirk));
+    setExpr('eyesWide', Math.max(move.wide, idle.wide, ABOVE.wide * above(), Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', Math.max(move.stern, 0.4 * smirk));
   }
 
   // Lips: the letters choose the shape, her loudness decides how far it opens.
