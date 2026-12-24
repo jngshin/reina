@@ -409,7 +409,9 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   if(old){say(g,` ${s.name} already told them: <<<${s.say[k]}>>> Remind them of that in one short sentence of your own, without quoting it, as the narrator. Don't speak as ${first(s.name)} and add nothing new.`,[id(k)],35);tell(`${first(s.name)} already told you: ${q1(s.say[k])} And won't add to it.`);return}
   {const cue=act(g,s,s.say[k]);if(dodge)tail=`${dodge} ${first(s.name)}: "${s.say[k].replace(/"/g,"'")}"`;say(g,cue,[id(k)],60)}
  }
- const dotted=x=>x.replace(/[{}\[\]<>|]+/g,'').replace(/,?\s+(?:but|and|so|or)\s*\.(?=\s|$)/gi,'.').trim().replace(/[\s,;:]+(?:(?:and|but|so|or)\b)?[\s,;:.]*$/i,'').replace(/([^.!?"”])$/,'$1.');
+ // a sentence the model broke off ("Her hands are clean and.") goes, as long as something is left to say
+ const whole=x=>{const p=x.match(/[^.!?]+[.!?]+["”’)]*\s*/g)||[x],k=p.filter(y=>!/(?:\b(?:and|but|so|or|the|a|with|because|of)|[;,:])\s*\.\s*$/i.test(y));return k.length&&k.length<p.length?k.join('').trim():x};
+ const dotted=x=>whole(x.replace(/[{}\[\]<>|]+/g,'').trim()).replace(/[\s,;:]+(?:(?:and|but|so|or)\b)?[\s,;:.]*$/i,'').replace(/([^.!?"”])$/,'$1.');
  const mid=x=>tidy(x).replace(/^(A|An|The|Between|Around|At|On|Just|Shortly|Some|Before|After)\b/,w=>w.toLowerCase());
  // their theory, or "what do you think?": a reaction that can't add a fact
  // extra: what this turn needs on top, such as a recap; long: room for it
@@ -560,7 +562,7 @@ closest: if it isn't known but one of the facts is about that same object or per
    const who=r.suspect||g.cur;if(p&&p.finds.some(f=>!has(g,'find:'+f))&&(!who||has(g,'say:'+who+':notice'))){r.intent='search';r.place=p.id}}
   if(r.intent==='pause'&&/\bback to\b|\bresume\b|\bcontinue\b/i.test(t)){back(g);return true}
   if(r.intent==='accuse'&&!g.c.sus.some(q=>q.name.split(' ').some(w=>norm(t).includes(' '+w.toLowerCase())))&&!/\b(he|she|him|her)\b/i.test(t))r.suspect='';
-  if(r.intent==='accuse'&&/\b(are you saying|yes or no|tell me (if|whether))\b/i.test(t))r.intent='think'; // fishing for the answer, not naming anyone
+  if(r.intent==='accuse'&&(/\b(are you saying|yes or no|tell me (if|whether)|straight answer)\b/i.test(t)||/\b(then|before) i('?m| am|'?ll)? (gonna |going to )?accus/i.test(t)||/\?/.test(t)&&/\bor\b/i.test(t)&&g.c.sus.filter(q=>norm(t).includes(' '+first(q.name).toLowerCase()+' ')).length>1))r.intent='think'; // fishing for the answer, not naming anyone
   switch(r.intent){
    case'ask':await doAsk(g,r,t);break;
    case'confront':await doConfront(g,r,t);break;

@@ -3,18 +3,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224190626';
-import { makeHabits } from './habits.js?v=20261224190626';
-import { makeHands, makeTalk } from './hands.js?v=20261224190626';
-import { makeCreases } from './creases.js?v=20261224190626';
-import { makeLayers } from './layers.js?v=20261224190626';
-import { makeHair } from './hair.js?v=20261224190626';
-import { makeTie } from './tie.js?v=20261224190626';
-import { makeStance, STAND } from './stance.js?v=20261224190626';
-import { makeEyes } from './eyes.js?v=20261224190626';
-import { makeReactions } from './reactions.js?v=20261224190626';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224190626';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224190626';
+import { SHAPES } from './lipsync.js?v=20261224191943';
+import { makeHabits } from './habits.js?v=20261224191943';
+import { makeHands, makeTalk } from './hands.js?v=20261224191943';
+import { makeCreases } from './creases.js?v=20261224191943';
+import { makeLayers } from './layers.js?v=20261224191943';
+import { makeHair } from './hair.js?v=20261224191943';
+import { makeTie } from './tie.js?v=20261224191943';
+import { makeStance, STAND } from './stance.js?v=20261224191943';
+import { makeEyes } from './eyes.js?v=20261224191943';
+import { makeReactions } from './reactions.js?v=20261224191943';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224191943';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224191943';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
