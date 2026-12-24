@@ -17,6 +17,7 @@ const FIST = [1.35, 1.1, 0.55];
 export const POSES = {
   // while she waits (habits.js times these)
   tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], shape: { curl: [0.36, 0.5, 0.56, 0.6], fan: 0, thumb: [0.4, 0.4, 0.25] } },
+  stretch: { free: true, shape: { curl: [0.04, 0.07, 0.1, 0.12], fan: 0.8, thumb: [0, 0, 0], thumbAt: OUT } }, // the arms are moved in avatar.js
   yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], shape: { curl: [0.06, 0.08, 0.1, 0.14], fan: 0.1, thumb: [0.2, 0.2, 0.1] } },
   // reactions (reactions.js)
   chin: { from: 'head', at: [-0.042, -0.089, 0.109], elbow: [-0.6, -1, 0.3], fingers: [0.532, 0.548, -0.145], palm: [0.901, 0.697, -0.735], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [1.116, 0.932, 0.728], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.155, -0.346, 0.061, -0.045, -0.326] } }, // the curled index under her chin, the thumb on the front of it
@@ -85,10 +86,10 @@ export function makeHands(THREE, bone) {
     bone(side + 'ThumbDistal')?.rotation.set(0, -s * end, 0);
   }
   // hanging by her side: forearm turned slightly in, wrist soft
-  function rest(side) {
+  function rest(side, w = 1) {
     const s = side === 'right' ? -1 : 1, lo = bone(side + 'LowerArm'), hd = bone(side + 'Hand'), k = side === 'right' ? 0 : 3;
-    if (lo) { lo.rotation.x += 0.22; lo.rotation.y -= s * 0.2; }
-    if (hd) hd.rotation.set(0.05 + Math.sin(t * 0.31 + phase[k]) * 0.03, s * 0.04, -s * (0.1 + Math.sin(t * 0.43 + phase[k + 1]) * 0.03));
+    if (lo) { lo.rotation.x += 0.22 * w; lo.rotation.y -= s * 0.2 * w; }
+    if (hd) hd.rotation.set(0.05 + Math.sin(t * 0.31 + phase[k]) * 0.03, s * 0.04, -s * (0.1 * w - 0.35 * (1 - w) + Math.sin(t * 0.43 + phase[k + 1]) * 0.03));
   }
 
   // call with the body facing forward (no spin) and its pose for this frame already set
@@ -148,8 +149,8 @@ export function makeHands(THREE, bone) {
     let ready = false;
     for (const side of ['left', 'right']) {
       const a = arms[side], pose = a && POSES[a.name];
-      rest(side);
-      if (pose && a.w > 0.001) {
+      rest(side, pose?.free ? 1 - a.w : 1);
+      if (pose && !pose.free && a.w > 0.001) {
         if (!ready) { root.updateMatrixWorld(true); ready = true; }
         const s = side === 'right' ? -1 : 1, p = aim(side, pose, dt, a.w > 0.05), q = {};
         for (const n of KEYS) q[n] = p[n].clone();

@@ -21,9 +21,9 @@ export function makeStance(THREE, bone, rnd = Math.random) {
   let from = rnd() < 0.5 ? -1 : 1, to = from, x = 1, next = R(...STAND.every), k = from;
 
   // k: where her weight is, from -1 (her right leg) to 1 (her left leg)
-  function place() {
+  function place(turned) {
     if (legs.length < 2) return;
-    const qh = Q().setFromEuler(new THREE.Euler(0, k * STAND.turn * DEG, k * STAND.hip * DEG)), at = home.clone(); at.x += k * STAND.out;
+    const qh = Q().setFromEuler(new THREE.Euler(0, (k * STAND.turn + turned) * DEG, k * STAND.hip * DEG)), at = home.clone(); at.x += k * STAND.out;
     // she sinks until the leg she stands on is just straight; the other knee then bends by itself
     let y = Infinity;
     for (const l of legs) {
@@ -43,12 +43,13 @@ export function makeStance(THREE, bone, rnd = Math.random) {
     }
   }
 
+  // turned: degrees her hips are turned away on top of that.
   // free: she is only waiting. A change of legs never starts while she talks, listens or has a hand up.
-  function update(dt, free) {
+  function update(dt, free, turned = 0) {
     if (x < 1) x = Math.min(1, x + dt / STAND.takes);
     else if ((next -= dt) <= 0 && free) { from = to; to = -to; x = 0; next = R(...STAND.every); }
     k = from + (to - from) * smooth(x);
-    place();
+    place(turned);
     return k;
   }
   return { update, get k() { return k; }, change() { next = 0; } };
