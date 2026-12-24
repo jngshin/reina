@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224031358';
-import { makeHabits, makeArms } from './habits.js?v=20261224031358';
-import { makeHair } from './hair.js?v=20261224031358';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224031358';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224031358';
+import { SHAPES } from './lipsync.js?v=20261224044834';
+import { makeHabits } from './habits.js?v=20261224044834';
+import { makeHands, makeTalk } from './hands.js?v=20261224044834';
+import { makeHair } from './hair.js?v=20261224044834';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224044834';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224044834';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -46,7 +47,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
   shine(lit, 1);
 
-  let intensity = 1;
+  let intensity = 1, hasTie = false;
   let vrm = null, hair = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
   // drag up or down to tilt the view about 15 degrees (see the top of her head, or under her chin); it springs back after you let go
@@ -114,6 +115,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (vrm.meta?.metaVersion === '0') VRMUtils.rotateVRM0(vrm);
     vrm.scene.traverse((o) => { o.frustumCulled = false; });
     scene.add(vrm.scene);
+    hasTie = (vrm.materials || []).some((m) => /_Tie_/.test(m.name));
     const hb = vrm.humanoid.getNormalizedBoneNode('head');
     vrm.scene.updateMatrixWorld(true);
     if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
@@ -197,8 +199,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, closed = 0, moodSeen = 'neutral';
 
   // idle habits: see habits.js. idle is what they ask of her this frame, always all zeros while she talks or listens.
-  const habits = makeHabits(), reach = makeArms(THREE, bone);
-  let idle = habits.update(0, { free: false }), armed = false, gone = 0;
+  const habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk();
+  let idle = habits.update(0, { free: false }), said = talk.update(0, {}), gone = 0;
   const away = () => { gone = gone || Date.now(); };
   const back = () => { if (gone && Date.now() - gone > 60e3) habits.back(); gone = 0; };
   document.addEventListener('visibilitychange', () => (document.hidden ? away() : back()));
@@ -213,7 +215,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   document.addEventListener('pointermove', pointed, { passive: true }); document.addEventListener('pointerdown', pointed, { passive: true });
   function moveIdle(dt) {
     const h = new Date().getHours();
-    idle = habits.update(dt, { free: !voice && !scene_.you && scene_.phase !== 'thinking' && scene_.phase !== 'speaking', night: h >= 23 || h < 5, mood: scene_.day || '' });
+    idle = habits.update(dt, { free: !voice && !scene_.you && scene_.phase !== 'thinking' && scene_.phase !== 'speaking', night: h >= 23 || h < 5, mood: scene_.day || '', noTie: !hasTie });
   }
 
   function doBlink() { if (blinkT < 0 && sinceBlink > 0.5) { blinkT = 0; sinceBlink = 0; } }
@@ -251,7 +253,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (ch) ch.rotation.set(-inhale * 0.9 * DEG, 0, -lean * 0.45);
     if (uc) uc.rotation.x = -inhale * 0.7 * DEG;
     // shoulders lift with the breath; arms are never quite still
-    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.3 + idle.lift) * DEG;
+    const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.3 + idle.lift + said.lift) * DEG;
     if (ls) ls.rotation.set(0, 0, up); if (rs) rs.rotation.set(0, 0, -up);
     const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
     if (lu) { lu.rotation.set(drift(3, 0.21) * 1.2 * DEG, 0, -1.22 - up * 0.6 + drift(2, 0.29) * 0.9 * DEG); }
@@ -271,9 +273,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     // while she speaks: small beats on the stressed words, read from how loud she is and which word it is
     const sNow = voice?.speech, level = voice?.level || 0;
     fast = ease(fast, level, 0.05, dt); slow = ease(slow, level, 0.6, dt);
-    sinceBeat += dt; beatT += dt;
+    sinceBeat += dt; beatT += dt; let strike = false;
     if (talking && sinceBeat > 0.55 && fast > 0.02 && fast > slow * 1.2 && (sNow ? sNow.strong : true)) {
-      sinceBeat = rand(-0.5, 0.1); beatT = 0;
+      sinceBeat = rand(-0.5, 0.1); beatT = 0; strike = true;
       beatSize = rand(1.1, 2.6) * DEG; beatTilt = rand(-1.3, 1.3) * DEG;
     }
     const beat = bump(beatT / 0.42);
@@ -284,26 +286,24 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       doBlink(); if (Math.random() < 0.45) glanceAway();
     }
     wasEnded = ended;
-    brow = ease(brow, Math.min(0.75, beat * 0.32 + asking * 0.4 + (listening ? 0.08 : 0) + idle.brow), 0.07, dt);
+    brow = ease(brow, Math.min(0.75, beat * 0.32 + asking * 0.4 + (listening ? 0.08 : 0) + idle.brow + said.brow), 0.07, dt);
     setExpr('browRaise', brow);
 
     const calm = (talking ? 0.8 : listening ? 0.55 : 1) * (idle.size || 1);
-    const wantPitch = drift(8, 0.41) * 1.5 * DEG * calm + (thinking ? -4.5 * DEG : 0) - attend * 0.8 * DEG + idle.pitch * DEG;
+    const wantPitch = drift(8, 0.41) * 1.5 * DEG * calm + (thinking ? -4.5 * DEG : 0) - attend * 0.8 * DEG + (idle.pitch + said.pitch) * DEG;
     const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25) * DEG;
-    const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + idle.tilt * DEG;
+    const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + (idle.tilt + said.tilt) * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
     const x = pitch + nod + inhale * 0.5 * DEG, z = tilt + beat * beatTilt - lean * 0.5;
     if (head) head.rotation.set(x * 0.65, turn * 0.6, z * 0.65);
     if (nk) nk.rotation.set(x * 0.35, turn * 0.4, z * 0.35);
 
-    if (armed || idle.arm) { // hands: back to their plain pose first, then the gesture on top
-      for (const S of ['left', 'right']) {
-        bone(S + 'Hand')?.rotation.set(0, 0, 0); bone(S + 'ThumbProximal')?.rotation.set(0, 0, 0);
-        for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) bone(S + f + j)?.rotation.set(0, 0, 0);
-      }
-      armed = !!idle.arm;
-      if (idle.arm) { const y = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; reach(vrm.scene, idle.arm.name, idle.arm.side > 0, idle.arm.w, idle.arm.wig); vrm.scene.rotation.y = y; }
-    }
+    // hands: hanging loose, or a waiting habit, or a gesture that goes with her words. She turns under your finger, so
+    // where a hand goes is worked out facing forward.
+    said = talk.update(dt, { on: talking, words: voice?.next || null, strike, ended, mood: shown, size: intensity });
+    const arms = { ...said.arms }, a = idle.arm;
+    if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms); vrm.scene.rotation.y = spin;
   }
 
   function glanceAway() {

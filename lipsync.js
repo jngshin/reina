@@ -15,7 +15,7 @@ export const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'];
 
 export function makeLips() {
   let q = []; // {c, t, end, w} in playing order; w = start of its word
-  let cur = 0;
+  let cur = 0, gone = 0; // gone: letters already dropped from the front, so a word keeps its number
 
   // startsSec: seconds from the start of this piece of audio. at: when that piece starts, on the audio clock.
   function add(chars, startsSec, at) {
@@ -27,7 +27,7 @@ export function makeLips() {
       q.push({ c, t });
     }
   }
-  function clear() { q = []; cur = 0; }
+  function clear() { gone += q.length; q = []; cur = 0; }
   const ch = (i) => (q[i] ? q[i].c : '');
   // a letter lasts until the next one, but a real pause after it isn't part of it
   const endOf = (i) => Math.min(q[i + 1] ? q[i + 1].t : Infinity, q[i].t + (VOWELS.includes(ch(i)) ? 0.34 : 0.2));
@@ -79,7 +79,7 @@ export function makeLips() {
 
   // null when no letters cover this moment, so the caller can go by loudness instead
   function sample(t) {
-    if (cur > 400) { q.splice(0, cur - 50); cur = 50; }
+    if (cur > 400) { q.splice(0, cur - 50); gone += cur - 50; cur = 50; }
     while (q[cur + 1] && q[cur + 1].t <= t) cur++;
     const a = q[cur];
     if (!a || t < a.t - 0.12) return null;
@@ -116,7 +116,20 @@ export function makeLips() {
     if (!/\d/.test(ch(cur + 1))) for (let j = cur; j >= 0 && !/[\p{L}\d]/u.test(ch(j)); j--) if (isEnd(ch(j))) { ended = true; break; }
     return { strong: word.length >= 4 && !LIGHT.has(word), question, ended };
   }
-  return { add, clear, sample, speech };
+  // the words that start within the next `lead` seconds, each with what follows it, for her hands
+  function next(t, lead) {
+    if (!q[cur] || (!q[cur + 1] && t > endOf(cur) + 0.25)) return null;
+    const out = [], part = (c) => isLetter(c) || c === "'" || c === '’';
+    for (let i = cur; i < q.length && q[i].t <= t + lead; i++) {
+      if (q[i].t < t || !isLetter(ch(i)) || part(ch(i - 1))) continue;
+      let text = ''; for (let j = i; j < q.length && text.length < 40 && !(PAUSE.test(ch(j)) && ch(j) !== '\n'); j++) text += ch(j) === '’' ? "'" : /\s/.test(ch(j)) ? ' ' : ch(j);
+      let b = i - 1; while (b >= 0 && !/[\p{L}\d]/u.test(ch(b)) && !PAUSE.test(ch(b))) b--;
+      const word = text.split(' ')[0];
+      out.push({ id: gone + i, text: text.replace(/\s+/g, ' ').trim(), head: b < 0 || PAUSE.test(ch(b)), first: b < 0, strong: word.length >= 5 && !LIGHT.has(word) });
+    }
+    return out;
+  }
+  return { add, clear, sample, speech, next };
 }
 export const lips = makeLips();
 
