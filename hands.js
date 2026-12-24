@@ -11,7 +11,7 @@ const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x *
    [knuckle, middle joint, end joint], apart [index, middle, ring, little sideways], thumbAt [base x, y, z, middle, end]. */
 // Light hands: the index leads, the middle and ring finger sink a little, the little finger floats, and they stay close together.
 const LOOSE = { curl: [0.15, 0.25, 0.32, 0.29], fan: 0.15, thumb: [0.2, 0.25, 0.2] };
-const OUT = [0.16, 0.14, 0.21, 0.07, 0.07]; // an open thumb, measured from a real spread hand: 42 degrees from the index finger, nearly straight
+const OUT = [0.16, 0.14, 0.21, 0.07, 0.16]; // an open thumb, measured from a real spread hand: 40 degrees from the index finger, nearly straight
 const OPEN = { curl: [0.06, 0.16, 0.22, 0.13], fan: 0.3, thumb: [0, 0, 0], thumbAt: OUT };
 const FIST = [1.35, 1.1, 0.55];
 export const POSES = {
