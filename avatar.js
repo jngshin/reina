@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224055647';
-import { makeHabits } from './habits.js?v=20261224055647';
-import { makeHands, makeTalk } from './hands.js?v=20261224055647';
-import { makeHair } from './hair.js?v=20261224055647';
-import { makeEyes } from './eyes.js?v=20261224055647';
-import { makeReactions } from './reactions.js?v=20261224055647';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224055647';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224055647';
+import { SHAPES } from './lipsync.js?v=20261224060452';
+import { makeHabits } from './habits.js?v=20261224060452';
+import { makeHands, makeTalk } from './hands.js?v=20261224060452';
+import { makeHair } from './hair.js?v=20261224060452';
+import { makeEyes } from './eyes.js?v=20261224060452';
+import { makeReactions } from './reactions.js?v=20261224060452';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224060452';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224060452';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -302,7 +302,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25 * own0) * DEG;
     const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + (idle.tilt + said.tilt) * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
-    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + inhale * 0.5 * DEG + move.pitch * DEG, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG;
+    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + inhale * 0.5 * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG;
     if (head) head.rotation.set(x * 0.65, y * 0.6, z * 0.65);
     if (nk) nk.rotation.set(x * 0.35, y * 0.4, z * 0.35);
 
@@ -315,6 +315,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
 
   // Eyes jump and then hold, the way real ones do. eyes.js decides where; the numbers are degrees away from you.
+  // Seen from above, her upper lids cover her irises and only the whites show. So as the view tilts up she lifts her
+  // head toward you, her lids open a little, and her eyes stop rolling up under them.
+  const ABOVE = { head: 0.4, keep: 1, down: 30, lid: 0.75, wide: 0.12 }, above = () => Math.min(1.2, Math.max(0, camTilt / TILT));
   const look = new THREE.Vector3();
   function moveEyes(dt) {
     const e = eyes.update(dt, { talking: talks, listening: scene_.you, thinking: shown === 'thinking', mood: shown, ending: talks ? voice.left ?? null : null, aim: move.gaze || idle.gaze });
@@ -328,7 +331,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     // less so up and down, where looking all the way down to the camera would hide half of each iris
     const lim = (v, k) => Math.max(-90, Math.min(90, v * k));
     const front = Math.abs(la.yaw) < 100;
-    const y = front ? lim(la.yaw, 8) : 0, p = front ? lim(la.pitch, 4.5) : 0;
+    const y = front ? lim(la.yaw, 8) : 0, p = front ? Math.max(-90, Math.min(90, lim(la.pitch, 4.5) * Math.max(0, 1 - ABOVE.keep * above()) + above() * ABOVE.down)) : 0;
     la.yaw = y; la.pitch = p;
   }
 
@@ -358,8 +361,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lid = ease(lid, shown === 'smug' || shown === 'annoyed' || shown === 'neutral' ? 0.25 + idle.lid : 0, idle.lid ? 0.4 : 0.1, dt);
     closed = ease(closed, idle.shut, 0.06, dt);
     // a happy face already half closes her eyes, so a blink has less far to go
-    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), Math.max(0, lid * (1 - move.cover) - Math.max(0, eyeY) * 0.018 + Math.max(0, -eyeY) * 0.014), closed, move.shut));
-    setExpr('eyesWide', Math.max(move.wide, Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', move.stern);
+    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), Math.max(0, lid * (1 - move.cover) * (1 - Math.min(1, ABOVE.lid * above())) - Math.max(0, eyeY) * 0.018 + Math.max(0, -eyeY) * 0.014), closed, move.shut));
+    setExpr('eyesWide', Math.max(move.wide, ABOVE.wide * above(), Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', move.stern);
   }
 
   // Lips: the letters choose the shape, her loudness decides how far it opens.
