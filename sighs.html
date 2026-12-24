@@ -27,15 +27,17 @@ button.play{background:#e0b15e;color:#24121c;min-width:90px}button:disabled{opac
 </main>
 <script>
 const VOICE='nf4MCGNSdM0hxM95ZBQR',API='https://api.elevenlabs.io/v1/',EKEY='reina.elkey';
-// what is asked for: the bracketed part is a direction, not words she says
+// what is asked for: the bracketed part is a direction, not words she says. ElevenLabs refuses a direction on its own,
+// so each one has some breathy letters, or a word after the sigh that this page cuts off again (cut)
 const SIGHS=[
- {id:'plain',name:'Plain sigh',text:'[sighs]',stability:0.5},
- {id:'soft',name:'Soft sigh',text:'[sighs softly]',stability:0.5},
- {id:'breath',name:'Just a breath out',text:'[exhales]',stability:0.5},
- {id:'long',name:'Long, tired sigh',text:'[long tired sigh]',stability:0.3},
- {id:'haah',name:'Sigh with a little voice',text:'[sighs] Haaah...',stability:0.5},
+ {id:'plain',name:'Plain sigh',text:'[sighs] Haah...',stability:0.5},
+ {id:'soft',name:'Soft sigh',text:'[sighs softly] Hahh...',stability:0.5},
+ {id:'breath',name:'Just a breath out',text:'[exhales] Hhhh...',stability:0.5},
+ {id:'long',name:'Long, tired sigh',text:'[long tired sigh] Haaaaah...',stability:0.3},
  {id:'mm',name:'Sigh, then "mm"',text:'[sighs] Mm.',stability:0.5},
+ {id:'cut',name:'Sigh on its own',text:'[sighs] ... Okay.',cut:'okay',stability:0.5},
 ];
+const BACKUP='[sighs] Haah, hmm.'; // tried by itself if ElevenLabs says there is nothing to say
 const $=i=>document.getElementById(i),say=t=>{$('msg').textContent=t};
 const getKey=()=>(localStorage.getItem(EKEY)||$('key').value).trim();
 
@@ -50,19 +52,38 @@ async function make(s){
  const key=getKey();
  if(!key){$('keybox').hidden=false;$('key').focus();throw new Error('Paste your ElevenLabs key first.')}
  const before=await used(key);
- const r=await fetch(API+'text-to-dialogue?output_format=mp3_44100_128',{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({model_id:'eleven_v4',inputs:[{text:s.text,voice_id:VOICE}],settings:{stability:s.stability}})});
+ const ask=async(text,cut)=>{
+  const r=await fetch(API+'text-to-dialogue'+(cut?'/with-timestamps':'')+'?output_format=mp3_44100_128',{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({model_id:'eleven_v4',inputs:[{text,voice_id:VOICE}],settings:{stability:s.stability}})});
+  let why='';if(!r.ok)try{const d=(await r.json()).detail;why=typeof d==='string'?d:d.message||d[0]?.msg||''}catch(e){}
+  return {r,why};
+ };
+ let cut=s.cut,{r,why}=await ask(s.text,cut);
+ if(r.status===400&&/empty text|non-empty/i.test(why)){cut='';({r,why}=await ask(BACKUP))}
  if(!r.ok){
-  let why='';try{const d=(await r.json()).detail;why=typeof d==='string'?d:d.message||d[0]?.msg||''}catch(e){}
   if(r.status===401)$('keybox').hidden=false;
   throw new Error('ElevenLabs said no ('+r.status+'). '+why);
  }
  localStorage.setItem(EKEY,key);$('keybox').hidden=true;
- const take={audio:await r.arrayBuffer(),text:s.text,credits:null,at:Date.now()};
+ const take={audio:null,type:'audio/mpeg',text:s.text,credits:null,at:Date.now()};
+ if(cut)Object.assign(take,await justSigh(await r.json(),cut));else take.audio=await r.arrayBuffer();
  // the exact cost if the browser may read it, otherwise how far the account's own counter moved
  const cost=r.headers.get('character-cost');
  if(cost!==null&&cost!=='')take.credits=+cost;
  else if(before!==null){const after=await used(key);if(after!==null&&after>before)take.credits=after-before}
  return take;
+}
+
+// keep only what comes before the word, using ElevenLabs' own timing for each letter
+async function justSigh(j,word){
+ const audio=Uint8Array.from(atob(j.audio_base64),c=>c.charCodeAt(0)).buffer,al=j.alignment||j.normalized_alignment;
+ const at=al?al.characters.join('').toLowerCase().lastIndexOf(word):-1,end=at<0?0:al.character_start_times_seconds[at]-0.03;
+ if(!(end>=0.3))return {audio,uncut:true}; // the timing doesn't show where the sigh ends
+ const b=await ctx.decodeAudioData(audio.slice(0)),n=Math.min(b.length,Math.floor(end*b.sampleRate)),d=b.getChannelData(0),fade=Math.min(n,Math.floor(0.08*b.sampleRate));
+ const v=new DataView(new ArrayBuffer(44+n*2)),str=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+ str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,b.sampleRate,true);v.setUint32(28,b.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*Math.min(1,(n-i)/fade)))*32767,true);
+ return {audio:v.buffer,type:'audio/wav'};
 }
 
 /* ---------- playing ---------- */
@@ -80,7 +101,7 @@ const cards={},takes={};let chosen='',spent=0,unknown=0;
 function draw(){for(const s of SIGHS){const c=cards[s.id],t=takes[s.id];
  c.again.disabled=busy||!t;c.use.disabled=busy||!t;c.play.disabled=busy;
  c.el.classList.toggle('on',chosen===s.id);c.use.textContent=chosen===s.id?'Chosen':'Use this one';
- c.info.textContent=t?(t.secs?t.secs.toFixed(1)+' seconds. ':'')+(t.credits===null?'Credits: ElevenLabs didn\'t report them.':'Used '+t.credits+' credit'+(t.credits===1?'':'s')+'.')+(t.silent?' This take is almost silent, try New take.':''):'Not made yet.'}
+ c.info.textContent=t?(t.secs?t.secs.toFixed(1)+' seconds. ':'')+(t.credits===null?'Credits: ElevenLabs didn\'t report them.':'Used '+t.credits+' credit'+(t.credits===1?'':'s')+'.')+(t.uncut?' The word after the sigh couldn\'t be cut off this time, try New take.':'')+(t.silent?' This take is almost silent, try New take.':''):'Not made yet.'}
  $('total').textContent=spent||unknown?'Used on this visit: '+spent+' credits'+(unknown?', plus '+unknown+' take'+(unknown===1?'':'s')+' with no figure':'')+'.':''}
 async function go(s,fresh){
  if(busy)return;ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
@@ -96,8 +117,9 @@ async function go(s,fresh){
 }
 async function use(s){
  try{await keep('chosen',{id:s.id,...takes[s.id]});chosen=s.id;draw();
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([takes[s.id].audio],{type:'audio/mpeg'}));a.download='reina-sigh.mp3';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-  say('Saved, and downloaded as reina-sigh.mp3. Drop that file in the project chat so it can go into her app.');
+  const type=takes[s.id].type||'audio/mpeg',file='reina-sigh.'+(type==='audio/wav'?'wav':'mp3');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([takes[s.id].audio],{type}));a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  say('Saved, and downloaded as '+file+'. Drop that file in the project chat so it can go into her app.');
  }catch(e){say('Saving failed: '+e.message)}
 }
 for(const s of SIGHS){
@@ -109,7 +131,7 @@ for(const s of SIGHS){
  el.append(b,info,row);$('list').append(el);
 }
 $('keybox').hidden=!!localStorage.getItem(EKEY);
-(async()=>{for(const s of SIGHS)takes[s.id]=await load(s.id);chosen=(await load('chosen'))?.id||'';draw()})().catch(()=>{draw();say('This browser won\'t save sounds, so each reload makes them again.')});
+(async()=>{for(const s of SIGHS){const t=await load(s.id);if(t&&t.text===s.text)takes[s.id]=t}chosen=(await load('chosen'))?.id||'';draw()})().catch(()=>{draw();say('This browser won\'t save sounds, so each reload makes them again.')});
 draw();
 </script>
 </body>
