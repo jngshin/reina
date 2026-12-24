@@ -3,18 +3,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224204939';
-import { makeHabits } from './habits.js?v=20261224204939';
-import { makeHands, makeTalk } from './hands.js?v=20261224204939';
-import { makeCreases } from './creases.js?v=20261224204939';
-import { makeLayers } from './layers.js?v=20261224204939';
-import { makeHair } from './hair.js?v=20261224204939';
-import { makeTie } from './tie.js?v=20261224204939';
-import { makeStance, STAND } from './stance.js?v=20261224204939';
-import { makeEyes } from './eyes.js?v=20261224204939';
-import { makeReactions } from './reactions.js?v=20261224204939';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224204939';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224204939';
+import { SHAPES } from './lipsync.js?v=20261224205057';
+import { makeHabits } from './habits.js?v=20261224205057';
+import { makeHands, makeTalk } from './hands.js?v=20261224205057';
+import { makeCreases } from './creases.js?v=20261224205057';
+import { makeLayers } from './layers.js?v=20261224205057';
+import { makeHair } from './hair.js?v=20261224205057';
+import { makeTie } from './tie.js?v=20261224205057';
+import { makeStance, STAND } from './stance.js?v=20261224205057';
+import { makeEyes } from './eyes.js?v=20261224205057';
+import { makeReactions } from './reactions.js?v=20261224205057';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224205057';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224205057';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -103,14 +103,14 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     camera.aspect = w / h;
     // frame head and shoulders: about 0.62 m tall and 0.56 m wide, whichever needs more room
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const need = CLIP ? 0.9 : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
+    const need = CLIP ? 0.65 : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
     baseDist = need / (2 * half);
     camera.updateProjectionMatrix();
     place();
   }
   let baseDist = 1;
   const CLIP = /[?&]clip=1\b/.test(location.search);
-  function place() { const cy = frameY - (CLIP ? 0.22 : 0.06), d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
+  function place() { const cy = frameY - (CLIP ? 0.09 : 0.06), d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);
 
