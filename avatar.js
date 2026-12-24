@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224053548';
-import { makeHabits } from './habits.js?v=20261224053548';
-import { makeHands, makeTalk } from './hands.js?v=20261224053548';
-import { makeHair } from './hair.js?v=20261224053548';
-import { makeEyes } from './eyes.js?v=20261224053548';
-import { makeReactions } from './reactions.js?v=20261224053548';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224053548';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224053548';
+import { SHAPES } from './lipsync.js?v=20261224053942';
+import { makeHabits } from './habits.js?v=20261224053942';
+import { makeHands, makeTalk } from './hands.js?v=20261224053942';
+import { makeHair } from './hair.js?v=20261224053942';
+import { makeEyes } from './eyes.js?v=20261224053942';
+import { makeReactions } from './reactions.js?v=20261224053942';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224053942';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224053942';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -204,7 +204,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, closed = 0, moodSeen = 'neutral';
 
   // idle habits: see habits.js. idle is what they ask of her this frame, always all zeros while she talks or listens.
-  const eyes = makeEyes(), habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => talk.play(name, o));
+  const eyes = makeEyes(), habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => { if (!(scene_.bare && name === 'chin')) talk.play(name, o); }) /* a bare elbow creases when bent that far, so in short sleeves she ponders with her eyes and head only */;
   let move = reactions.update(0, {}); // the reaction she is acting out, if any
   let idle = habits.update(0, { free: false }), said = talk.update(0, {}), gone = 0;
   const away = () => { gone = gone || Date.now(); };

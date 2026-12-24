@@ -314,17 +314,17 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224053548';
-import {lips,timedReader} from './lipsync.js?v=20261224053548';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224053548';
-import {createMystery} from './mystery.js?v=20261224053548';
-import {createTour,phoneSource} from './tour.js?v=20261224053548';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224053548';
-const APP_VERSION='20261224053548';
-import {createFollowups,HEAVY} from './followups.js?v=20261224053548';
-import {createMini,wantsMore} from './minigames.js?v=20261224053548';
-import {jokeNote} from './jokes.js?v=20261224053548';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224053548';
+import Anthropic from './anthropic-sdk.js?v=20261224053942';
+import {lips,timedReader} from './lipsync.js?v=20261224053942';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224053942';
+import {createMystery} from './mystery.js?v=20261224053942';
+import {createTour,phoneSource} from './tour.js?v=20261224053942';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261224053942';
+const APP_VERSION='20261224053942';
+import {createFollowups,HEAVY} from './followups.js?v=20261224053942';
+import {createMini,wantsMore} from './minigames.js?v=20261224053942';
+import {jokeNote} from './jokes.js?v=20261224053942';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261224053942';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
@@ -344,12 +344,12 @@ const OUTFITS=[
  {id:'pajamas',name:'Pajamas',file:'outfit-pajamas.vrm.enc'},
  {id:'longdress',name:'Long dress',file:'outfit-longdress.vrm.enc'},
  {id:'shortdress',name:'Short dress',file:'outfit-shortdress.vrm.enc'},
- {id:'tshirt',name:'T-shirt and shorts',file:'outfit-tshirt.vrm.enc'},
+ {id:'tshirt',name:'T-shirt and shorts',file:'outfit-tshirt.vrm.enc',bare:true},
  {id:'business',name:'Business',file:'outfit-business.vrm.enc'},
  {id:'victorian',name:'Victorian',file:'outfit-victorian.vrm.enc'},
  {id:'explorer',name:'Explorer',file:'outfit-explorer.vrm.enc'},
  {id:'cowboy',name:'Cowboy',file:'outfit-cowboy.vrm.enc'},
- {id:'beach',name:'Beach day',file:'outfit-beach.vrm.enc'}
+ {id:'beach',name:'Beach day',file:'outfit-beach.vrm.enc',bare:true}
 ];
 const KEY='reina.v1',KKEY='reina.apikey';
 let S={msgs:[],notes:'',level:1,chats:0,last:0,userCount:0,voice:true,voiceName:'',micWhileTalking:true};
@@ -978,7 +978,7 @@ window.reinaVoice=()=>{
  while(lvHist.length>1&&lvHist[1][0]<=heard)lvHist.shift();
  return{level:lvHist[0][1],mouth:lips.sample(heard+0.05),speech:lips.speech(heard),next:lips.next(heard,0.5),left:lips.left(heard)}; // mouths move slightly ahead of the sound
 };
-window.reinaScene=()=>({phase,live,you:live&&!micPaused&&inSpeech&&!isSpeaking(),youMs:speechMs,quietMs:silentMs,day:dayMoodNow(),calm:sceneCalm});
+window.reinaScene=()=>({phase,live,you:live&&!micPaused&&inSpeech&&!isSpeaking(),youMs:speechMs,quietMs:silentMs,day:dayMoodNow(),calm:sceneCalm,bare:!!OUTFITS.find(o=>o.id===S.outfit)?.bare});
 // her mood of the day, by the same rules her replies use (none in the first hours together, and it fades)
 function dayMoodNow(){try{const d=S.dayMood;return d&&famHours()>=FAM_MILD&&Date.now()-d.at<4*3600e3&&d.turns<12?d.m:''}catch(e){return ''}}
 function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume().catch(()=>{})}catch(e){}}
@@ -2042,7 +2042,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224053548',pct);
+  return unlock('./models/reina.vrm.enc?v=20261224053942',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2058,7 +2058,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();location.reload()});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224053548')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224053942')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2074,7 +2074,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261224053548'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261224053942'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2083,7 +2083,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224053548').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261224053942').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
