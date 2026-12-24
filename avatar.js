@@ -3,18 +3,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224212715';
-import { makeHabits } from './habits.js?v=20261224212715';
-import { makeHands, makeTalk } from './hands.js?v=20261224212715';
-import { makeCreases } from './creases.js?v=20261224212715';
-import { makeLayers } from './layers.js?v=20261224212715';
-import { makeHair } from './hair.js?v=20261224212715';
-import { makeTie } from './tie.js?v=20261224212715';
-import { makeStance, STAND } from './stance.js?v=20261224212715';
-import { makeEyes } from './eyes.js?v=20261224212715';
-import { makeReactions } from './reactions.js?v=20261224212715';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224212715';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224212715';
+import { SHAPES } from './lipsync.js?v=20261224215034';
+import { makeHabits } from './habits.js?v=20261224215034';
+import { makeHands, makeTalk } from './hands.js?v=20261224215034';
+import { makeCreases } from './creases.js?v=20261224215034';
+import { makeMouth, EXTRA } from './mouth.js?v=20261224215034';
+import { makeLayers } from './layers.js?v=20261224215034';
+import { makeHair } from './hair.js?v=20261224215034';
+import { makeTie } from './tie.js?v=20261224215034';
+import { makeStance, STAND } from './stance.js?v=20261224215034';
+import { makeEyes } from './eyes.js?v=20261224215034';
+import { makeReactions } from './reactions.js?v=20261224215034';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224215034';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224215034';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -128,6 +129,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const hb = vrm.humanoid.getNormalizedBoneNode('head');
     vrm.scene.updateMatrixWorld(true);
     if (hb) { const p = new THREE.Vector3(); hb.getWorldPosition(p); frameY = p.y; head = hb; }
+    try { makeMouth(THREE, vrm); } catch (_) {} // without it she talks with the model's own shapes
     addFaceParts();
     padChest();
     hair = makeHair(vrm); tie = makeTie(vrm, { light: lamps.key });
@@ -169,6 +171,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     };
     make('browRaise', 'Fcl_BRW_Surprised', 1);
     for (const [k, f] of Object.entries(PARTS)) make(k, 'Fcl_' + f, 1);
+    for (const [k, f] of Object.entries(EXTRA)) make(k, f, 1);
     for (const [k, f] of Object.entries(MOOD_FACE)) make(k + 'MouthOff', 'Fcl_MTH_' + f, -1);
     for (const k of ['happy', 'relaxed']) make(k + 'EyesOff', 'Fcl_EYE_' + MOOD_FACE[k], -1);
   }
@@ -399,8 +402,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
 
   // Lips: the letters choose the shape, her loudness decides how far it opens.
-  const lip = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
-  const LOOSE = [{ aa: 0.9 }, { ee: 0.6, aa: 0.15 }, { oh: 0.75 }, { aa: 0.55, ih: 0.25 }, { ih: 0.6 }, { ou: 0.6 }];
+  const lip = Object.fromEntries(SHAPES.map((k) => [k, 0])), LIP = { ro: 'mouthRound', jaw: 'mouthJaw', tg: 'mouthTongue' };
+  const LOOSE = [{ aa: 0.9, jaw: 0.8 }, { ee: 0.6, aa: 0.15, jaw: 0.4 }, { ro: 0.75, jaw: 0.6 }, { aa: 0.55, ih: 0.25, jaw: 0.4 }, { ih: 0.6 }, { ou: 0.7 }];
   // Her idle sigh has two parts you can hear, so her mouth opens twice: a little for the breath in, wider for the sigh.
   // The times are seconds into sounds/sigh.mp3, measured from its loudness; k is how far open.
   const SIGH = { in: [0.02, 0.16, 0.24, 0.62, 0.42], out: [0.98, 1.27, 1.38, 1.95, 0.6] };
@@ -416,13 +419,16 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const i = opening(at + 0.04, SIGH.in), o = opening(at + 0.04, SIGH.out);
     return { aa: i * 0.45 + o * 0.8, ih: i * 0.55, oh: o * 0.25 };
   }
-  let peak = 0.08, loose = 0, dipped = true, lastLevel = 0, mouthOff = 1, sternOff = 0;
+  let peak = 0.08, voiced = 0, usual = 0.05, loose = 0, dipped = true, lastLevel = 0, mouthOff = 1, sternOff = 0;
   function moveMouth(dt) {
     const level = voice ? voice.level : 0;
     peak = Math.max(level, 0.05, peak * Math.exp(-dt / 4)); // so a quiet voice still moves her lips
     const loud = level < 0.006 ? 0 : Math.min(1, level / (peak * 0.6));
     let shape = voice ? voice.mouth : null, shut = !!shape?.shut, open = 0;
-    if (shape) open = loud ? 0.4 + 0.6 * loud : 0;
+    // the short silence inside a t or a k doesn't close her mouth, a real one does; louder than her usual opens it wider
+    voiced = ease(voiced, level, level > voiced ? 0.02 : 0.07, dt);
+    if (level > 0.01) usual = ease(usual, level, 1.5, dt);
+    if (shape) open = Math.min(1, voiced / (peak * 0.12)) * (0.8 + 0.28 * Math.min(1.6, voiced / usual));
     else if (loud) { // no timing for this bit: go by loudness, changing shape once per syllable rather than on a clock
       if (level < lastLevel * 0.8 || loud < 0.35) dipped = true;
       else if (dipped && level > lastLevel) { dipped = false; loose = (loose + 1 + Math.floor(Math.random() * (LOOSE.length - 1))) % LOOSE.length; }
@@ -431,18 +437,19 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lastLevel = ease(lastLevel, level, 0.04, dt);
     open *= (0.82 + 0.14 * intensity) * (shown === 'smug' || shown === 'annoyed' ? 0.8 : 1);
     const sigh = sighMouth();
-    let sum = 0;
+    let sum = 0; const round = vrm.expressionManager?.getExpression('mouthRound');
     for (const k of SHAPES) {
       const goal = (shape?.[k] || 0) * open + (k === 'oh' ? 0.75 : k === 'aa' ? 0.25 : 0) * idle.yawn + (k === 'oh' && !loud ? move.oh : 0) + (sigh?.[k] || 0);
-      lip[k] = ease(lip[k], goal, goal > lip[k] ? 0.032 : shut ? 0.022 : 0.06, dt);
+      lip[k] = ease(lip[k], goal, talks && voice?.mouth ? (shut ? 0.014 : 0.027) : goal > lip[k] ? 0.032 : shut ? 0.022 : 0.06, dt);
       if (lip[k] < 0.004) lip[k] = 0;
-      sum += lip[k]; setExpr(k, lip[k]);
+      if (k !== 'jaw' && k !== 'tg') sum += lip[k];
+      setExpr(LIP[k] || k, k === 'oh' && !round ? Math.max(lip.oh, lip.ro) : lip[k]);
     }
     // A big smile and a spoken vowel on top of each other would stretch her mouth, so the mood's mouth eases off while
     // she talks. Those mouths also hang open by themselves, so in any silence they go completely; the stern one is shut already.
     const speaking = (talks || sigh || idle.yawn > 0.02) && (sum > 0.02 || shut);
     mouthOff = ease(mouthOff, speaking && !shut ? 0.65 : 1, 0.07, dt);
-    sternOff = ease(sternOff, !speaking ? 0 : shut ? 0.9 : 0.65, speaking ? 0.08 : 0.25, dt);
+    sternOff = ease(sternOff, !speaking ? 0 : shut ? 0.9 : 0.85, speaking ? 0.08 : 0.25, dt);
     const free = 1 - 0.75 * Math.min(1, sum * 1.6); // her words come first
     setExpr('mouthSmile', move.smile * free); setExpr('mouthPout', move.pout * free); setExpr('mouthSmall', move.small * free);
     for (const k in MOOD_FACE) setExpr(k + 'MouthOff', (weights[k] || 0) * (k === 'angry' ? sternOff : mouthOff));
