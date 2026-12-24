@@ -15,6 +15,10 @@ export const POSES = {
   // while she waits (habits.js times these)
   tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], shape: { curl: [0.36, 0.5, 0.56, 0.6], fan: 0, thumb: [0.4, 0.4, 0.25] } },
   yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], shape: { curl: [0.06, 0.08, 0.1, 0.14], fan: 0.1, thumb: [0.2, 0.2, 0.1] } },
+  // reactions (reactions.js)
+  chin: { from: 'head', at: [-0.050, -0.118, 0.135], elbow: [-0.6, -1, 0.9], fingers: [0.42, 0.85, 0.05], palm: [0.5, 0.1, -0.85], shape: { curl: [0.42, 0.62, 0.68, 0.72], fan: 0, thumb: [0.3, 0.1, 0.2] } },
+  lips: { from: 'head', at: [-0.055, -0.092, 0.165], elbow: [-0.65, -1, 0.8], fingers: [0.5, 0.85, -0.2], palm: [0.1, 0, -1], shape: { curl: [0.12, 0.16, 0.22, 0.3], fan: 0.15, thumb: [0.1, 0.2, 0.15] } },
+  idea: { at: [-0.170, 0.065, 0.120], elbow: [-0.6, -1, -0.3], fingers: [0.05, 1, 0.1], palm: [0.6, 0, 0.75], shape: { curl: [0.02, 0.88, 0.92, 0.95], fan: 0, thumb: FIST } },
   // while she talks
   offer: { at: [-0.170, -0.030, 0.150], elbow: [-0.45, -1, -0.3], fingers: [-0.3, 0.6, 0.65], palm: [0.3, 0.6, 0.45], shape: OPEN },
   beat: { at: [-0.125, -0.015, 0.190], elbow: [-0.7, -1, 0], fingers: [0.3, 0.8, 0.45], palm: [0.85, -0.25, 0.2], shape: { curl: [0.16, 0.26, 0.34, 0.4], fan: 0.35, thumb: [0.15, 0.1, 0.1] } },
@@ -181,6 +185,13 @@ export function makeTalk(rnd = Math.random) {
     last = name; log.push([clock, name, why || 'stress', main]);
     for (const q of act.sides) arm[q].name = name;
   }
+  // a reaction asks for a hand, or for the one it has to stay up a little longer (more, in seconds)
+  function play(name, o) {
+    if (!name) { if (act?.kept) act.len = Math.max(act.len, act.t + o.more); return; }
+    main = o.side > 0 ? 'right' : 'left';
+    act = { name, t: 0, len: o.len, sides: o.both ? ['left', 'right'] : [main], kept: true };
+    last = name; for (const q of act.sides) arm[q].name = name;
+  }
   function plain(mood) {
     const set = Object.entries(PLAIN[mood] || PLAIN.neutral).filter(([n]) => n !== last);
     let x = rnd() * set.reduce((s, [, w]) => s + w, 0);
@@ -189,27 +200,29 @@ export function makeTalk(rnd = Math.random) {
   }
 
   /* c: {on: she is talking, words: [{id, text, head, strong}] about to be said (null when there are no timings), strike: a
-     stressed word right now, ended: a sentence just finished, mood, size: how lively she is, about 0.6 to 1.25} */
+     stressed word right now, ended: a sentence just finished, mood, size: how lively she is, about 0.6 to 1.25,
+     busy: a reaction is playing, stop: you are talking} */
   function update(dt, c) {
     clock += dt; pulse += dt;
     if (c.on) {
       const fresh = since > 1.5; since = 0; cool -= dt;
-      if (fresh) { cool = R(0.2, 1.8); seen = -1; act = null; }
+      if (fresh) { cool = R(0.2, 1.8); seen = -1; if (!act?.kept) act = null; }
+      if (c.busy) cool = Math.max(cool, 0.8);
       for (const w of c.words || []) {
         if (w.id <= seen) continue;
         seen = w.id;
-        if (act && act.t < 0.9) continue; // let the last one land first
+        if (c.busy || (act && act.t < 0.9)) continue; // let the last one land first
         let want = w.first && HELLO.test(w.text) ? 'wave' : '';
         if (!want) for (const [re, name, odds, start] of CUES) if ((!start || w.head) && re.test(w.text)) { if (rnd() < odds * Math.min(1.15, c.size || 1) && name !== last) want = name; break; }
         if (want && (cool < 1.5 || /one|two|three|wave/.test(want))) start(want, w.text.split(' ').slice(0, 3).join(' '));
         else if (!act && cool <= 0 && w.strong) { if (rnd() < 0.6) start(plain(c.mood)); else cool = R(0.8, 2); }
       }
-      if (!c.words && !act && cool <= 0 && c.strike) start(plain(c.mood));
+      if (!c.words && !c.busy && !act && cool <= 0 && c.strike) start(plain(c.mood));
       if (c.strike) { pulse = 0; power = R(0.6, 1.2); }
     } else since += dt;
     if (act) {
       act.t += dt;
-      if (!c.on || act.t > act.len || (c.ended && act.t > 1)) { act = null; cool = R(2.2, 5.5) / (c.size || 1); }
+      if ((act.kept ? c.stop : !c.on || (c.ended && act.t > 1)) || act.t > act.len) { act = null; cool = R(2.2, 5.5) / (c.size || 1); }
     }
     const out = { ...STILL, arms: {} };
     for (const side of ['left', 'right']) {
@@ -231,5 +244,5 @@ export function makeTalk(rnd = Math.random) {
     }
     return out;
   }
-  return { update, log, start };
+  return { update, log, start, play };
 }

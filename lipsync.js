@@ -120,12 +120,13 @@ export function makeLips() {
   function next(t, lead) {
     if (!q[cur] || (!q[cur + 1] && t > endOf(cur) + 0.25)) return null;
     const out = [], part = (c) => isLetter(c) || c === "'" || c === '’';
-    for (let i = cur; i < q.length && q[i].t <= t + lead; i++) {
-      if (q[i].t < t || !isLetter(ch(i)) || part(ch(i - 1))) continue;
+    for (let i = Math.max(0, cur - 8); i < q.length && q[i].t <= t + lead; i++) {
+      if (q[i].t < t - 0.4 || !isLetter(ch(i)) || part(ch(i - 1))) continue;
       let text = ''; for (let j = i; j < q.length && text.length < 40 && !(PAUSE.test(ch(j)) && ch(j) !== '\n'); j++) text += ch(j) === '’' ? "'" : /\s/.test(ch(j)) ? ' ' : ch(j);
       let b = i - 1; while (b >= 0 && !/[\p{L}\d]/u.test(ch(b)) && !PAUSE.test(ch(b))) b--;
-      const word = text.split(' ')[0];
-      out.push({ id: gone + i, text: text.replace(/\s+/g, ' ').trim(), head: b < 0 || PAUSE.test(ch(b)), first: b < 0, strong: word.length >= 5 && !LIGHT.has(word) });
+      if (q[i].t < t && b >= 0) continue; // already said. The very first word still counts: she is only heard once it has begun
+      const word = text.split(' ')[0], line = q.slice(i, i + 24).map((x) => (x.c === '’' ? "'" : x.c)).join('').replace(/\s+/g, ' ');
+      out.push({ id: gone + i, in: q[i].t - t, line, text: text.replace(/\s+/g, ' ').trim(), head: b < 0 || PAUSE.test(ch(b)), first: b < 0, strong: word.length >= 5 && !LIGHT.has(word) });
     }
     return out;
   }
