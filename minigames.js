@@ -106,7 +106,7 @@ export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
   // "a road? wait, no, that's dumb. Give me a hint": they had it, so it counts
   const had=hit&&!(j.kind==='guess'&&j.correct)&&!g.ok.some(a=>new RegExp('\\b(not|isn\'?t|no) (a |an |the |my |your )?'+norm(a).trim()+'\\b','i').test(t));
   if(had){over('riddle');return flat(`${pick(['Ha. You had it, and then you talked yourself out of it.','You had it the first time.'])} It's ${g.a}, so that one's yours. Want another?`)}
-  if(j.kind==='guess'&&j.correct){over('riddle');return line(` They solved your riddle: "${g.q}" The answer is ${g.a}. Say they got it, a little annoyed about it, in one or two short sentences. Asking if they want another is read out right after your words, so give no riddle of your own. If they asked for a certain riddle, you don't have that one.`,pick(['Another one?','Want another?','One more?']))}
+  if(j.kind==='guess'&&j.correct){over('riddle');return flat(`${pick(['Yes','Ugh, yes','Fine, yes','Correct'])}, it's ${g.a}. ${pick(['Another one?','Want another?','One more?'])}`)}
   if(j.kind==='give_up'){over('riddle');return flat(`${pick(['Okay.','All right.','Fair enough.'])} It's ${g.a}.`)}
   if(j.kind==='hint'||j.kind==='guess'&&g.tries===1){g.tries++;save();return line(j.kind==='hint'?' They want a hint for your riddle. Sigh about it in a few words. The hint is read out right after your words, so give none yourself.':' Their guess at your riddle is WRONG. Say so in a few words, and never say how close it is. A hint is read out right after your words, so give none yourself.',g.hint+'.','short',/\b(think|answer|consider|imagine|picture)\b|\?/i)}
   if(j.kind==='repeat')return flat(`${pick(['Once more.','Listen closely.','Again, then.'])} ${g.q}`);
