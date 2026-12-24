@@ -3,18 +3,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224210017';
-import { makeHabits } from './habits.js?v=20261224210017';
-import { makeHands, makeTalk } from './hands.js?v=20261224210017';
-import { makeCreases } from './creases.js?v=20261224210017';
-import { makeLayers } from './layers.js?v=20261224210017';
-import { makeHair } from './hair.js?v=20261224210017';
-import { makeTie } from './tie.js?v=20261224210017';
-import { makeStance, STAND } from './stance.js?v=20261224210017';
-import { makeEyes } from './eyes.js?v=20261224210017';
-import { makeReactions } from './reactions.js?v=20261224210017';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224210017';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224210017';
+import { SHAPES } from './lipsync.js?v=20261224212715';
+import { makeHabits } from './habits.js?v=20261224212715';
+import { makeHands, makeTalk } from './hands.js?v=20261224212715';
+import { makeCreases } from './creases.js?v=20261224212715';
+import { makeLayers } from './layers.js?v=20261224212715';
+import { makeHair } from './hair.js?v=20261224212715';
+import { makeTie } from './tie.js?v=20261224212715';
+import { makeStance, STAND } from './stance.js?v=20261224212715';
+import { makeEyes } from './eyes.js?v=20261224212715';
+import { makeReactions } from './reactions.js?v=20261224212715';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224212715';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224212715';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -103,14 +103,14 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     camera.aspect = w / h;
     // frame head and shoulders: about 0.62 m tall and 0.56 m wide, whichever needs more room
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const need = CLIP ? 0.65 : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
+    const need = CLIP ? 0.65 * clipZ : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
     baseDist = need / (2 * half);
     camera.updateProjectionMatrix();
     place();
   }
   let baseDist = 1;
-  const CLIP = /[?&]clip=1\b/.test(location.search);
-  function place() { const cy = frameY - (CLIP ? 0.09 : 0.06), d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
+  const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
+  function place() { const cy = CLIP ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);
 
@@ -538,5 +538,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
+  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
 }
