@@ -314,17 +314,17 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224072158';
-import {lips,timedReader} from './lipsync.js?v=20261224072158';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224072158';
-import {createMystery,wantsMystery} from './mystery.js?v=20261224072158';
-import {createTour,phoneSource} from './tour.js?v=20261224072158';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224072158';
-const APP_VERSION='20261224072158';
-import {createFollowups,HEAVY} from './followups.js?v=20261224072158';
-import {createMini,wantsMore} from './minigames.js?v=20261224072158';
-import {jokeNote} from './jokes.js?v=20261224072158';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224072158';
+import Anthropic from './anthropic-sdk.js?v=20261224072818';
+import {lips,timedReader} from './lipsync.js?v=20261224072818';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224072818';
+import {createMystery,wantsMystery} from './mystery.js?v=20261224072818';
+import {createTour,phoneSource} from './tour.js?v=20261224072818';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261224072818';
+const APP_VERSION='20261224072818';
+import {createFollowups,HEAVY} from './followups.js?v=20261224072818';
+import {createMini,wantsMore} from './minigames.js?v=20261224072818';
+import {jokeNote} from './jokes.js?v=20261224072818';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261224072818';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -1153,7 +1153,7 @@ async function rematch(t){const A=S.again;idleCue='';if(!A)return t;
  let go=!doubt&&asks||!soft&&!doubt&&G_ROUND2.test(t)||(!soft&&!doubt&&A.turns===1&&(G_ROUND.test(t)||G_AGAIN.test(t)||(A.kind==='who'&&G_CLUE.test(t)))),mine=false;
  // "ha, okay, go for it", "pick someone", "I'm ready": plain words for yes that no list of phrases covers
  if(!go){const lastR=[...S.msgs].reverse().find(m=>m.role==='assistant');
-  try{const j=await gameJSON(`A round of "${A.kind==='20q'?'20 questions':A.kind==='who'?'Who am I':'trivia'}" just ended. Reina's last words: "${parse(lastR?.content||'').text}"\nThe player now says (speech recognition, may mishear): "${t}"\nagain: true if they want to play another round now (yes, go ahead, pick someone, your turn to think of something, take your time, I'm ready, start it, asking for a clue, or already asking a question about a new secret). false if they are talking about the last round, asking who won or what the score was, disputing or recounting the score, putting the rematch off to another day, about something else, or want to stop. If they need a moment to think of their own secret, again is true and player_picks is true.\nplayer_picks: true only if they say that they themselves will think of the secret this time. "Your turn to think of something" means Reina picks, so it is false.`,{type:'object',properties:{again:{type:'boolean'},player_picks:{type:'boolean'}},required:['again','player_picks'],additionalProperties:false});go=j.again;mine=j.player_picks}catch(e){noteErr('game',e)}}
+  try{const j=await gameJSON(`A round of "${A.kind==='20q'?'20 questions':A.kind==='who'?'Who am I':'trivia'}" just ended. Reina's last words: "${parse(lastR?.content||'').text}"\nThe player now says (speech recognition, may mishear): "${t}"\nagain: true only if they clearly want another round of this same game now (a general "let's play a game" or "let's do something" is false; yes, go ahead, pick someone, your turn to think of something, take your time, I'm ready, start it, asking for a clue, or already asking a question about a new secret). false if they are talking about the last round, asking who won or what the score was, disputing or recounting the score, putting the rematch off to another day, about something else, or want to stop. If they need a moment to think of their own secret, again is true and player_picks is true.\nplayer_picks: true only if they say that they themselves will think of the secret this time. "Your turn to think of something" means Reina picks, so it is false.`,{type:'object',properties:{again:{type:'boolean'},player_picks:{type:'boolean'}},required:['again','player_picks'],additionalProperties:false});go=j.again;mine=j.player_picks}catch(e){noteErr('game',e)}}
  if(!go)return t;
  S.again=null;idleCue='';return G_NAMES[A.kind]}
 // "Trivia, I guess." or "yeah" after she offered a game: that starts the real one, not one she makes up as she goes
@@ -1262,10 +1262,34 @@ function gameStarting(t){t=t||'';
  if(G_STARTTRIV.test(t)&&!G_NOTRIV.test(t)&&!(S.game&&S.game.kind==='trivia')&&S.mini?.kind!=='trivia')return 'trivia';
  try{if(wantsMystery(t)&&!mystery.turn)return 'mystery'}catch(e){}
  return ''}
+// the games the app really runs: she offers these and nothing made up
+const GAMES_SHORT=["I can do a murder mystery, 20 questions, Who Am I, or a trivia duel. I've got a few more, too.","How about a murder mystery? Or 20 questions, Who Am I, or a trivia duel. There are more if you want.","Murder mystery's my favorite. There's also 20 questions, Who Am I and a trivia duel, plus a few more."];
+const GAMES_ALL="Here's everything: a murder mystery, 20 questions, Who Am I, a trivia duel, two truths and a lie, riddles, hangman, rock paper scissors, and an animal word chain.";
+const G_ANY=/\b(let'?s|wanna|want to|can we|could we|shall we|should we|i'?m up for|i feel like)\s+(play(ing)?|do(ing)?)\s+(a |some |another )?(game|games|something)\b(?!\s+of)|\bplay a game\b|\bwhat (games|kinds? of games|can we play|else can we play|else do you play)\b|\b(which|what) games? (can|do|would) you\b|\b(offer|list|tell|give) me (the |your |what |some )?games\b|\bwhat games\b|\b(any )?other games\b|\ball (the |your )?games\b/i;
+const G_ALLGAMES=/\b(all|every|full list|everything)\b[^.?!]{0,20}\bgames?\b|\bwhat else\b|\bother games\b|\bmore games\b/i;
+const G_LEAVE=/\bnot (that|this) (game|one)\b|\b(a |some )?(different|other) (game|one)\b|\bsomething else\b|\b(don'?t|do not) (want to|wanna) play (this|that|it)\b|\blet'?s (do|play) something else\b|\bchange (the )?game\b|\bswitch (the )?games?\b|\bi (don'?t|didn'?t) (want|ask for|say|mean) (this|that|20|twenty|a game of)\b|\bwrong game\b|\bnot this again\b/i;
+const namesGame=t=>G_START20.test(t)||G_START2T.test(t)||G_STARTWHO.test(t)||G_STARTTRIV.test(t)&&!G_NOTRIV.test(t)||(()=>{try{return wantsMystery(t)}catch(e){return false}})()||/\b(riddle|hangman|rock,? paper,? scissors|word chain|animal game)\b/i.test(t);
+// leaving a game quietly: no gloating and no reveal when they barely played or never wanted it
+function leaveGame(){const o=S.game;S.game=null;S.mini=null;S.again=null;save();return o}
 async function gamePrep(t){
  gameCue='';idleCue='';tailLine='';tail20=false;remark20=false;tailStop=null;tailBrief=tailCount=tailMine=false;tailMax=0;tailBan=null;only20='';scoreTail='';gameLen='';scoreNow=null;t=t||'';
  if(await mystery.prep(t)){gameCue=mystery.cue;tailLine=mystery.tail;tailStop=mystery.tailStop;gameLen=mystery.turn?(mystery.cap>70?'long':mystery.cap>45?'medium':'short'):'';if(mystery.turn)newsTurn=researchTurn=bigTalk=contTurn=false;return}
  if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
+ // pushback that no pattern catches ("ugh, this is boring", "nah I'm over it"): a quick model check decides leave or keep playing
+ let leaveNow=(S.game||S.mini)&&G_LEAVE.test(t);
+ if(!leaveNow&&S.game&&S.game.kind!=='20q'&&!G_STOP.test(t)&&!G_QUIT.test(t)&&t.split(/\s+/).length>=3&&/\b(no|not|nah|don'?t|stop|enough|else|different|bored|boring|other|instead|hate|whatever|ugh|over it|done|quit|leave|annoying|dumb|stupid)\b/i.test(t)){
+  try{const j=await quickJSON(`Someone is in the middle of a game of ${S.game.kind==='who'?'Who Am I':S.game.kind==='trivia'?'trivia':S.game.kind==='2t'||S.game.kind==='mine'?'two truths and a lie':S.game.kind==='rps'?'rock paper scissors':S.game.kind==='hang'?'hangman':S.game.kind==='riddle'?'riddles':S.game.kind==='chain'?'an animal word chain':'a game'} with Reina. They just said (speech recognition, may mishear): "${t}"\ndecision: "leave" if they want to stop this game or play something else, "keep" if they are still playing (answering, guessing, joking about it, or complaining but carrying on).`,{type:'object',properties:{decision:{type:'string',enum:['leave','keep']}},required:['decision'],additionalProperties:false});leaveNow=j.decision==='leave'}catch(e){noteErr('game',e)}}
+ // "no, not that game", "something else": out at once, and straight into another game if they named one
+ if(leaveNow){const o=leaveGame();if(o&&o.kind==='20q'&&(o.asked||0)>=3)keep20(o);
+  if(!namesGame(t)){gameCue=' They don\'t want to play that game. It has ended (nothing to reveal or gloat about). Say "sure" or similar in a few words, warmly. The games you can offer are read out right after your words, so don\'t list any yourself.';tailLine=pickOne(GAMES_SHORT)+' What sounds good?';tail20=true;remark20=true;return}}
+ // a short message that leads with another game's name ("Trivia about cars", "who am I instead") switches to it
+ const lead=t.match(/^\s*(?:(?:ok(?:ay)?|um+|uh+|actually|no|nah|wait|hmm+|let'?s|let'?s do|how about|maybe|can we do|i want|i wanna do)[ ,.!]+)*(?:some |a |the )?(trivia|murder mystery|who am i|two truths|riddles?|hangman|rock,? paper,? scissors|word chain|animal game)\b/i);
+ if(S.game&&lead&&t.split(/\s+/).length<=9&&!(/trivia/i.test(lead[1])&&S.game.kind==='trivia')&&!(/who am i/i.test(lead[1])&&S.game.kind==='who')){leaveGame();if(!namesGame(t)||/^trivia/i.test(lead[1])&&!G_STARTTRIV.test(t))t="let's play "+t}
+ // a game while another is running: the one they name wins
+ if(S.game&&namesGame(t)&&!(G_START20.test(t)&&S.game.kind==='20q')&&!(G_STARTWHO.test(t)&&S.game.kind==='who')&&!(G_STARTTRIV.test(t)&&S.game.kind==='trivia')&&!(G_START2T.test(t)&&['2t','mine'].includes(S.game.kind))&&/\b(play|do|let'?s|wanna|want|start|switch|try|how about|instead)\b/i.test(t))leaveGame();
+ // "let's play a game" with none named: she asks which, from the real list; a rematch needs clear words
+ if(!S.game&&G_ANY.test(t)&&!namesGame(t)&&!G_ROUND2.test(t)){S.again=null;S.mini=null;save();const all=G_ALLGAMES.test(t);
+  gameCue=' They want to play a game but didn\'t say which. The real list of games is read out right after your words: don\'t name or invent any game yourself, and don\'t start one. Say a few words, under 8.';tailLine=(all?GAMES_ALL:pickOne(GAMES_SHORT))+' Which one?';tail20=true;remark20=true;return}
  // "I'm bored of riddles, hit me with trivia": the new game wins over one more of the old
  if((G_STARTTRIV.test(t)&&!G_NOTRIV.test(t)||G_STARTWHO.test(t)||/\b(play|let'?s|do|switch to|give me)\b[^.?!]{0,20}\b(20|twenty|21|twenty[- ]one) questions\b/i.test(t))&&(S.mini||S.game&&['riddle','rps','chain','mine','hang'].includes(S.game.kind))&&S.mini?.kind!=='trivia'){S.mini=null;S.game=null;S.again=null}
  if(S.game&&(G_STOP.test(t)||G_QUIT.test(t))){const o=S.game;if(o.kind==='20q')keep20(o);S.game=null;save();
@@ -1296,14 +1320,15 @@ async function gamePrep(t){
    {(G.hints=G.hints||[]).push(h);G.hinted=1;save();gameCue=` 20 questions: they asked for a hint. Sigh about it in a few words. The hint is read out right after your words, so don't give one yourself.`;tailLine=h.replace(/([^.!?])$/,'$1.');tailStop=null;tailBrief=true;return}}
   const n=norm(t);let hit=G.aliases.some(a=>{const x=norm(a).trim();return x.length>2&&n.includes(' '+x+' ')});
   let j={kind:isQ(t)?'question':'other',answer:'',correct_guess:false};
-  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}; the player has NOT been told what kind of thing it is). Facts: ${G.sheet||'none given'} Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no or either-or question about the secret), "guess" (they name a specific thing as their answer), "rules" (about how the game works, who picks or guesses, how many questions, or why something was said, not about the secret), "stuck" (they say they can't get it, can't win, don't know enough, are lost or want help, without a question), or "other" (any other chat). why: first, in under 15 words, the plain fact about the secret that settles what they asked (the kind of thing it is, the field it belongs to: underwear and shoes are clothing and fashion; a cucumber or a tomato counts as a vegetable, and as a fruit too). Then answer to match it. Size or weight comparisons: compare the TYPICAL size from the facts with a typical example of the other thing (a house cat, a medium dog, an average adult) using the numbers; if they are within about a third of each other, answer is "sort of" and say is "About the same." One question that joins two conditions with "and" ("bigger than a dog and smaller than a bear?") is answered as a whole: yes only if both are true; then say which part fails in say ("No, smaller than a dog.") and leave second empty. answer: for a question or guess, the truthful answer about the secret, the way most people would answer it out loud, and consistent with the earlier answers: "yes" or "no" whenever one of them is closer to the truth, which is nearly always. "sort of" only when yes and no would both mislead them, at most twice a game. Empty for other. If they ask about two different things joined by "or" ("is it a cake or a cookie?"), answer is about the first and second is the truthful answer about the other; otherwise second is empty. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category, in either half. say: for a question or guess, the answer as you'd say it out loud in 1 to 6 words: "Yes." "No." "Sort of." "About the same." "No, smaller than a dog." For an either-or question ("is it dead or alive?", "bigger or smaller than you?") name the true option instead: "Alive." "Bigger." Never name the secret or give anything beyond what was asked. Empty otherwise.`,
-   {type:'object',properties:{kind:{type:'string',enum:['question','guess','rules','stuck','other']},why:{type:'string'},answer:{type:'string',enum:['yes','no','sort of','']},second:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'},say:{type:'string'}},required:['kind','why','answer','second','correct_guess','say'],additionalProperties:false})}catch(e){noteErr('game',e)}
+  try{j=await gameJSON(`20 questions. The secret answer is: "${G.answer}" (${G.category}; the player has NOT been told what kind of thing it is). Facts: ${G.sheet||'none given'} Earlier questions and answers: ${(G.log||[]).slice(-19).join(' | ')||'none'}.\nThe player just said (speech recognition, a word may be misheard, e.g. "interim" for "is it a"): "${t}"\nClassify it. kind: "question" (a yes/no or either-or question about the secret), "guess" (they name a specific thing as their answer), "rules" (about how the game works, who picks or guesses, how many questions, or why something was said, not about the secret), "stuck" (they say they can't get it, can't win, don't know enough, are lost or want help, without a question), "leave" (they don't want to play this game, want a different game or want to stop, without saying "I give up"), or "other" (any other chat). why: first, in under 15 words, the plain fact about the secret that settles what they asked (the kind of thing it is, the field it belongs to: underwear and shoes are clothing and fashion; a cucumber or a tomato counts as a vegetable, and as a fruit too). Then answer to match it. Size or weight comparisons: compare the TYPICAL size from the facts with a typical example of the other thing (a house cat, a medium dog, an average adult) using the numbers; if they are within about a third of each other, answer is "sort of" and say is "About the same." One question that joins two conditions with "and" ("bigger than a dog and smaller than a bear?") is answered as a whole: yes only if both are true; then say which part fails in say ("No, smaller than a dog.") and leave second empty. answer: for a question or guess, the truthful answer about the secret, the way most people would answer it out loud, and consistent with the earlier answers: "yes" or "no" whenever one of them is closer to the truth, which is nearly always. "sort of" only when yes and no would both mislead them, at most twice a game. Empty for other. If they ask about two different things joined by "or" ("is it a cake or a cookie?"), answer is about the first and second is the truthful answer about the other; otherwise second is empty. correct_guess: true only if they named the secret itself (or an exact synonym), not just its category, in either half. say: for a question or guess, the answer as you'd say it out loud in 1 to 6 words: "Yes." "No." "Sort of." "About the same." "No, smaller than a dog." For an either-or question ("is it dead or alive?", "bigger or smaller than you?") name the true option instead: "Alive." "Bigger." Never name the secret or give anything beyond what was asked. Empty otherwise.`,
+   {type:'object',properties:{kind:{type:'string',enum:['question','guess','rules','stuck','leave','other']},why:{type:'string'},answer:{type:'string',enum:['yes','no','sort of','']},second:{type:'string',enum:['yes','no','sort of','']},correct_guess:{type:'boolean'},say:{type:'string'}},required:['kind','why','answer','second','correct_guess','say'],additionalProperties:false})}catch(e){noteErr('game',e)}
   const named=hit;if(j.answer)hit=false;if(j.correct_guess)hit=true;
   // "yes" to a specific name is usually the win itself: check before the game rolls on past it
   if(!hit&&(j.answer==='yes'||named)){try{hit=(await gameJSON(`20 questions. The secret answer is: "${G.answer}" (also accepted: ${G.aliases.slice(1).join(', ')||'nothing else'}). The player said: "${t}"\nsame: true only if they named exactly that thing (another name for it, a misheard version of it, the everyday word for it such as "bee" for a honeybee, or for a character also the same character by another name). If they name several things, their last one counts. false if they only named a category, a property, something related to it, or the film, book or series it comes from.`,{type:'object',properties:{same:{type:'boolean'}},required:['same'],additionalProperties:false})).same}catch(e){noteErr('game',e)}}
   // "is it in Japan?" is a question about Tokyo, not a guess at it
   if(hit&&/\bis it (in|from|near|on|at|part of|made|used|found|like|bigger|smaller)\b/i.test(t)&&!nameIn(t,[G.answer]))hit=false;
   if(hit){keep20(G);S.game=null;offerAgain('20q');save();gameCue=' 20 questions: they just guessed it, so you lost. That is read out right after your words. React in under 8 words, a little sore but fair, and never name it yourself.';remark20=true;tailLine=`You got it. It was ${G.answer}, on question ${NUMW[G.asked+1]||G.asked+1}. Another round?`;tail20=true;return}
+  if(j.kind==='leave'){const o=leaveGame();if((o.asked||0)>=3){keep20(o);tailLine=`Fine. It was ${o.answer}, for the record. `}else tailLine='';tailLine+=pickOne(GAMES_SHORT)+' What sounds good?';gameCue=' They don\'t want to keep playing 20 questions. It has ended. Say "sure" or similar in a few words, warmly, no gloating. What it was (if anything) and the games you can offer are read out right after your words.';tail20=true;remark20=true;return}
   // rules, roles and the count get fixed answers from the app; she only reacts
   if(j.kind==='rules'||j.kind==='other'&&(countAsk(t)||G_USER_HOLDS.test(t))){G.left=20-G.asked;save();
    tailLine=countAsk(t)&&G.asked&&!G_USER_HOLDS.test(t)?countLine(G):(G_USER_HOLDS.test(t)?"No swapping: I always pick, you always guess. ":'')+"I've got one picked. You ask yes-or-no questions"+(G.asked?`. So far: ${countLine(G).replace(/^\w/,c=>c.toLowerCase())}`:', twenty of them.');
@@ -2100,7 +2125,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224072158',pct);
+  return unlock('./models/reina.vrm.enc?v=20261224072818',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2117,7 +2142,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224072158')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224072818')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2134,7 +2159,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261224072158'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261224072818'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2143,7 +2168,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224072158').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261224072818').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
