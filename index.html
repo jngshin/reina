@@ -21,6 +21,7 @@ body.clip{background:#000}body.clip .app{display:block;height:100dvh}
 body.clip .stage{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;height:100dvh;width:min(100vw,calc(100dvh*9/16))}
 body.clip .nameplate,body.clip .mood,body.clip .chat,body.clip #diag,body.clip .vrmload,body.clip .tourAsk,body.clip #tourView,body.clip .tourPlace{display:none!important}
 body.clip .callbar .call~button:not(.call){display:none}body.clip .callbar{position:fixed;left:12px;right:auto;bottom:16px;top:auto;flex-direction:column;align-items:flex-start;z-index:5}
+body.clip .clipTake{position:fixed;left:12px;top:12px;z-index:5}@media (max-aspect-ratio:12/16){body.clip .clipTake{display:none}}
 body.clip .call{min-height:40px;padding:0 16px;font-size:14px}
 body.clip .clipHint{position:fixed;left:12px;bottom:66px;font:12px/1.4 system-ui,sans-serif;color:#777;max-width:calc((100vw - 100dvh*9/16)/2 - 24px)}
 @media (max-aspect-ratio:12/16){body.clip .clipHint,body.clip .callbar{display:none}}
@@ -147,7 +148,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 </style>
 </head>
 <body>
-<script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space starts or stops talking. Record only the frame in the middle.';document.body.appendChild(h)})}</script>
+<script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space starts or stops talking. R starts a fresh take (she greets you like the first hello today). Record only the frame in the middle.';document.body.appendChild(h)})}</script>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
   <div class="rooms" id="rooms" aria-hidden="true"></div>
@@ -323,17 +324,17 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224205057';
-import {lips,timedReader} from './lipsync.js?v=20261224205057';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224205057';
-import {createMystery,wantsMystery} from './mystery.js?v=20261224205057';
-import {createTour,phoneSource} from './tour.js?v=20261224205057';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224205057';
-const APP_VERSION='20261224205057';
-import {createFollowups,HEAVY} from './followups.js?v=20261224205057';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261224205057';
-import {jokeNote} from './jokes.js?v=20261224205057';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224205057';
+import Anthropic from './anthropic-sdk.js?v=20261224205610';
+import {lips,timedReader} from './lipsync.js?v=20261224205610';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224205610';
+import {createMystery,wantsMystery} from './mystery.js?v=20261224205610';
+import {createTour,phoneSource} from './tour.js?v=20261224205610';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261224205610';
+const APP_VERSION='20261224205610';
+import {createFollowups,HEAVY} from './followups.js?v=20261224205610';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261224205610';
+import {jokeNote} from './jokes.js?v=20261224205610';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261224205610';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -863,6 +864,7 @@ function turnNote(voice){
  let greet='';
  if(greetCue&&follow.cued)greetCue=''; // the question about their exam is the greeting
  if(greetCue){const G={first:"This is the very first time you two have ever talked: greet them like meeting a new person, naturally introduce yourself (Reina, their new roommate) and ask their name.",
+  today:"This is your first hello of the day with them: greet them warmly but briefly, like a roommate seeing them for the first time today (\"oh hey, there you are\").",
   casual:"You talked earlier today, so greet them casually and briefly, like a roommate (\"hey\", \"what's up\"), no big welcome.",
   day:"It's been a good few hours since you last talked, so greet them like you haven't seen them all day (\"oh hey, how was your day?\", \"how's it going?\").",
   long:`You haven't talked in ${greetDays} days, so greet them like a roommate who hasn't seen them in a while (\"hey, where have you been?\", \"haven't seen you in ages, what have you been up to?\").`};
@@ -1761,7 +1763,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();follow.arrive(gapH);if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();follow.arrive(gapH);if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if(S.takeGreet){greetCue='today';S.takeGreet=false};if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;const follow=FOLLOW_ASK.test(text||ut);turnHint=hintFor(follow?realAsk():(text||ut));{const q=text||ut;const prevA=[...S.msgs].reverse().find(m=>m.role==='assistant');const askedMore=prevA&&/(keep going|go on|want the rest|continue|there'?s more|is that enough)[^?]*\?["”’)]*\s*$/i.test(prevA.content);
 {const m=q.match(SENT_ASK);sentAsk=m?Math.min(10,+m[1]||NUMW.indexOf(m[1].toLowerCase())):0;if(sentAsk)turnHint='long'}
@@ -1872,6 +1874,7 @@ function bdayList(){
 const NAMEWORD=/\b[A-Z][a-z'’-]+\b/g,NOTNAME=new Set(['The','A','An','And','Or','Mom','Dad','Mother','Father','Dog','Cat','Older','Younger','Big','Little','Lives','Works','Has','Is','In','At','From','Ex','He','She','They','His','Her','Their','College','High','School','University','Grandma','Grandpa','Aunt','Uncle','Cousin','Brother','Sister','Son','Daughter','Wife','Husband','Girlfriend','Boyfriend','Partner','Best','Friend']);
 function keepNames(oldV,newV){if(!oldV)return newV;const lost=[...new Set((oldV.match(NAMEWORD)||[]).filter(n=>!NOTNAME.has(n)&&!newV.includes(n)))];return lost.length?newV+' (earlier also: '+lost.join(', ')+')':newV}
 async function remember(){
+ if(S.takeBackup)return; // recording takes never reach her memory notes
  try{
   const recent=S.msgs.slice(-24).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n');
   const r=await client.messages.create({model:'claude-haiku-5-5',max_tokens:2000,output_config:{effort:'low',format:{type:'json_schema',schema:{type:'object',properties:{notes:{type:'string'},level:{type:'integer'},birthday:{type:'string'},birthdays:{type:'array',items:{type:'object',properties:{who:{type:'string'},relation:{type:'string'},date:{type:'string'}},required:['who','relation','date'],additionalProperties:false}},profile:{type:'object',properties:Object.fromEntries(PSLOTS.map(([k])=>[k,{type:'string'}])),required:PSLOTS.map(([k])=>k),additionalProperties:false}},required:['notes','level','birthday','birthdays','profile'],additionalProperties:false}}},
@@ -2223,7 +2226,9 @@ function endLive(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
 // recording view: space starts or stops talking (not while typing)
-if(document.body.classList.contains('clip'))document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||'')){e.preventDefault();call.click()}});
+if(document.body.classList.contains('clip')){document.addEventListener('keydown',e=>{if(e.repeat||/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||''))return;if(e.code==='Space'){e.preventDefault();call.click()}else if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(live)endLive();freshTake()}});
+ {const b=document.createElement('button');b.className='ib clipTake';b.type='button';b.textContent='Fresh take (R)';b.onclick=()=>{if(live)endLive();freshTake();b.blur()};document.body.appendChild(b)}}
+else endTakes();
 $('hang').addEventListener('click',()=>{hush();if(stream||phase==='speaking')interrupt();if(live)endLive()});
 $('face').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking'){interrupt()}});
 
@@ -2301,7 +2306,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224205057',pct);
+  return unlock('./models/reina.vrm.enc?v=20261224205610',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2318,7 +2323,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224205057')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224205610')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2335,7 +2340,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261224205057'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261224205610'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2344,7 +2349,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224205057').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261224205610').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
@@ -2367,6 +2372,11 @@ msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDef
 function grow(){msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,140)+'px'}
 msg.addEventListener('input',grow);
 // New chat: a clean conversation (messages, any game, notepad, rematch offers), but she still knows who you are
+// recording view: a fresh take starts an empty chat with a first-hello-of-the-day greeting (holiday wish included);
+// the real conversation is set aside and comes back when the normal page opens. Notes, profile and closeness are untouched.
+function freshTake(){if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
+ freshChat();S.holWished=null;S.takeGreet=true;S.last=Date.now();save();try{sys('Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
+function endTakes(){if(!S.takeBackup)return;try{const b=JSON.parse(S.takeBackup);Object.assign(S,b)}catch(e){}S.takeBackup=null;S.takeGreet=false;save()}
 function freshChat(){hush();S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();save();render();setMood('neutral')}
 $('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
