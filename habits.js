@@ -100,7 +100,7 @@ export function makeHabits(rnd = Math.random) {
       else if (a.name === 'shift') { const w = hold(t, L, 1.1, 1.2); out.lean = s * 2.4 * k * w; out.lift = 1.2 * w; out.tilt = -s * 1.5 * w; }
       else if (a.name === 'sigh') {
         const inn = hold(t, 1.5, 0.9, 0.6), sag = hold(t - 1.1, L - 1.1, 0.7, 1);
-        out.sigh = inn * 2 - sag * 0.9; out.lift = inn * 4 - sag * 3.4; out.arch = -3 * sag; out.pitch = -inn * 3 + sag * 7.5; out.turn = s * 5 * sag; out.lid = Math.max(out.lid, sag * 0.22);
+        out.sigh = inn * 1.7 - sag * 0.7; out.lift = inn * 3 - sag * 2.2; out.pitch = -inn * 2 + sag * 4.5; out.turn = s * 5 * sag; out.lid = Math.max(out.lid, sag * 0.22);
         if (t > 1 && t < L - 0.6) out.gaze = [s * 7, -3];
       } else if (a.name === 'away') { // eyes, head, then her whole body; one look back at you over her shoulder on the way
         const w = hold(t - 0.3, L - 0.3, 1.5, 1.4), head = hold(t - 0.1, L - 0.5, 1.1, 1.2), peek = hold(t - L * 0.52, 1.7, 0.45, 0.5);
