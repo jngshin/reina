@@ -169,7 +169,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
    <details id="costBox" style="margin:6px 0"><summary>Usage and cost</summary><div id="costTxt" style="font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--mute)"></div>
     <p style="font-size:12px;color:var(--mute)">Every conversation's text transcript (no audio) and its numbers are saved on this phone. With a log key (GitHub), they're also sent to your private reina-logs repo.</p>
     <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p><div class="row"><button class="ib" id="trDl" type="button">Download all transcripts</button></div></details>
-   <details id="recBox" style="margin:6px 0"><summary>Audio recordings</summary><p style="font-size:12px;color:var(--mute)">Each conversation is recorded (your voice and hers) and kept only on this phone, not uploaded anywhere. Tap one to download it.</p><div id="recList" style="font-size:13px"></div></details>
+   <details id="recBox" style="margin:6px 0"><summary>Chat logs and recordings</summary><p style="font-size:12px;color:var(--mute)">Every conversation's text, and its audio (your voice and hers), is kept only on this device. Tap Text or Audio to download one.</p><div class="row"><button class="ib" id="trDl2" type="button">Download all chats as text</button></div><div id="recList" style="font-size:13px"></div></details>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button></div>
   </div>
@@ -314,17 +314,17 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224064642';
-import {lips,timedReader} from './lipsync.js?v=20261224064642';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224064642';
-import {createMystery} from './mystery.js?v=20261224064642';
-import {createTour,phoneSource} from './tour.js?v=20261224064642';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224064642';
-const APP_VERSION='20261224064642';
-import {createFollowups,HEAVY} from './followups.js?v=20261224064642';
-import {createMini,wantsMore} from './minigames.js?v=20261224064642';
-import {jokeNote} from './jokes.js?v=20261224064642';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224064642';
+import Anthropic from './anthropic-sdk.js?v=20261224065057';
+import {lips,timedReader} from './lipsync.js?v=20261224065057';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224065057';
+import {createMystery} from './mystery.js?v=20261224065057';
+import {createTour,phoneSource} from './tour.js?v=20261224065057';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261224065057';
+const APP_VERSION='20261224065057';
+import {createFollowups,HEAVY} from './followups.js?v=20261224065057';
+import {createMini,wantsMore} from './minigames.js?v=20261224065057';
+import {jokeNote} from './jokes.js?v=20261224065057';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261224065057';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -1931,15 +1931,23 @@ function recStart(){
 }
 function recStop(){try{if(rec&&rec.state!=='inactive')rec.stop()}catch(e){}rec=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)recStop();else if(live)recStart()});
+function transcriptTxt(x){const fmt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+ return 'Conversation with Reina, '+new Date(x.start).toLocaleString([], {weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(x.timeZone?' ('+x.timeZone+')':'')+'\n\n'+(x.lines||[]).map(l=>fmt(l.at)+'  '+(l.who==='u'?'You':'Reina')+': '+l.text).join('\n')+'\n'}
+function savedSessions(){let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess&&!all.some(x=>x.id===sess.id))all.push(sess);else if(sess)all=all.map(x=>x.id===sess.id?sess:x);return all}
+function dlFile(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain'}));a.download=name;document.body.append(a);a.click();a.remove()}
 async function recUI(){
  const box=document.getElementById('recList');if(!box)return;box.textContent='Loading…';
  const all=await idbAll().catch(()=>[]);const by={};for(const c of all){(by[c.sess]=by[c.sess]||[]).push(c)}
- box.textContent='';const ids=Object.keys(by).sort().reverse();if(!ids.length){box.textContent='No recordings yet.';return}
- for(const id of ids){const cs=by[id];const size=cs.reduce((a,c)=>a+c.blob.size,0);
-  const b=document.createElement('button');b.className='ib';b.type='button';b.style.margin='3px 0';
-  b.textContent=new Date(cs[0].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+(size/1048576).toFixed(1)+' MB';
-  b.addEventListener('click',()=>{const type=cs[0].type||'audio/mp4';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(cs.map(c=>c.blob),{type}));a.download='reina-'+id+(type.includes('webm')?'.webm':'.m4a');document.body.append(a);a.click();a.remove()});
-  box.append(b,document.createElement('br'))}
+ const chats={};for(const x of savedSessions())if(x.lines&&x.lines.length)chats[x.id]=x;
+ box.textContent='';const ids=[...new Set([...Object.keys(by),...Object.keys(chats)])].sort().reverse();if(!ids.length){box.textContent='Nothing saved yet.';return}
+ for(const id of ids){const cs=by[id],x=chats[id];
+  const row=document.createElement('div');row.className='row';row.style.cssText='margin:3px 0;align-items:center;gap:6px;flex-wrap:wrap';
+  const when=new Date(x?x.start:cs[0].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const lab=document.createElement('span');lab.textContent=when+(x?' · '+x.lines.length+' lines':'');lab.style.minWidth='9em';row.append(lab);
+  if(x){const t=document.createElement('button');t.className='ib';t.type='button';t.textContent='Text';t.addEventListener('click',()=>dlFile('reina-'+id+'.txt',transcriptTxt(x)));row.append(t)}
+  if(cs){const size=cs.reduce((a,c)=>a+c.blob.size,0);const b=document.createElement('button');b.className='ib';b.type='button';b.textContent='Audio · '+(size/1048576).toFixed(1)+' MB';
+   b.addEventListener('click',()=>{const type=cs[0].type||'audio/mp4';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(cs.map(c=>c.blob),{type}));a.download='reina-'+id+(type.includes('webm')?'.webm':'.m4a');document.body.append(a);a.click();a.remove()});row.append(b)}
+  box.append(row)}
 }
 function micHelp(){
  const ua=navigator.userAgent,app=/CriOS/.test(ua)?'Chrome':/FxiOS/.test(ua)?'Firefox':/EdgiOS/.test(ua)?'Edge':'Safari';
@@ -2043,7 +2051,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224064642',pct);
+  return unlock('./models/reina.vrm.enc?v=20261224065057',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2060,7 +2068,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224064642')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224065057')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2076,7 +2084,7 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  Promise.all([import('./avatar.js?v=20261224064642'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  Promise.all([import('./avatar.js?v=20261224065057'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2085,7 +2093,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224064642').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+import('./rooms.js?v=20261224065057').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
@@ -2120,6 +2128,7 @@ const emo=$('emo');S.emo=S.emo||7;emo.value=S.emo;$('emoV').textContent=S.emo;
 function applyEmo(){$('emoV').textContent=S.emo;avatar?.setIntensity?.(0.55+S.emo*0.07)}
 emo.addEventListener('input',()=>{S.emo=+emo.value;save();applyEmo()});
 $('recBox').addEventListener('toggle',()=>{if($('recBox').open)recUI()});
+$('trDl2').addEventListener('click',()=>{const t=savedSessions().filter(x=>x.lines&&x.lines.length).sort((a,b)=>a.start-b.start).map(transcriptTxt).join('\n----------\n\n')||'No chats saved yet.\n';dlFile('reina-chats.txt',t)});
 $('trDl').addEventListener('click',()=>{let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess)all.push(sess);
  const md=all.filter(x=>x.lines&&x.lines.length).map(transcriptMd).join('\n---\n\n')||'No transcripts yet.\n';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='reina-transcripts.md';document.body.append(a);a.click();a.remove()});
