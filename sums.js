@@ -13,6 +13,7 @@ export function dateNote(t,now){
  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),next=f=>{const d=f(today.getFullYear());return d<today?f(today.getFullYear()+1):d};
  const out=[],add=(name,d)=>{const n=Math.round((d-today)/DAY);lastDay=[name,d];out.push(`${name} is ${DAYS[d.getDay()]}, ${MON[d.getMonth()][0].toUpperCase()+MON[d.getMonth()].slice(1)} ${d.getDate()}, ${n?`${n} day${n===1?'':'s'} from today`:'today'}`)};
  for(const[re,name,f]of HOL)if(re.test(t))add(name,next(f));
+ if(/\btomorrow\b/i.test(t)){const d=new Date(today);d.setDate(d.getDate()+1);const h=HOL.find(([,,f])=>+f(d.getFullYear())===+d);add('Tomorrow'+(h?` (${h[1]})`:''),d)}
  const m=t.match(new RegExp('\\b('+MON.join('|')+')\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b','i'));
  if(m&&+m[2]>0&&+m[2]<32)add(m[0],next(y=>new Date(y,MON.indexOf(m[1].toLowerCase()),+m[2])));
  if(!out.length&&lastDay&&/\b(that|it)\b/i.test(t))add(...lastDay);
