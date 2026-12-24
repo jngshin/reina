@@ -11,14 +11,15 @@ const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x *
    [knuckle, middle joint, end joint], apart [index, middle, ring, little sideways], thumbAt [base x, y, z, middle, end]. */
 // Light hands: the index leads, the middle and ring finger sink a little, the little finger floats, and they stay close together.
 const LOOSE = { curl: [0.15, 0.25, 0.32, 0.29], fan: 0.15, thumb: [0.2, 0.25, 0.2] };
-const OPEN = { curl: [0.06, 0.16, 0.22, 0.13], fan: 0.3, thumb: [0.15, 0.15, 0.15] };
+const OUT = [0.16, 0.14, 0.21, 0.07, 0.07]; // an open thumb, measured from a real spread hand: 42 degrees from the index finger, nearly straight
+const OPEN = { curl: [0.06, 0.16, 0.22, 0.13], fan: 0.3, thumb: [0, 0, 0], thumbAt: OUT };
 const FIST = [1.35, 1.1, 0.55];
 export const POSES = {
   // while she waits (habits.js times these)
   tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], shape: { curl: [0.36, 0.5, 0.56, 0.6], fan: 0, thumb: [0.4, 0.4, 0.25] } },
   yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], shape: { curl: [0.06, 0.08, 0.1, 0.14], fan: 0.1, thumb: [0.2, 0.2, 0.1] } },
   // reactions (reactions.js)
-  chin: { from: 'head', at: [-0.050, -0.118, 0.135], elbow: [-0.6, -1, 0.9], fingers: [0.42, 0.85, 0.05], palm: [0.5, 0.1, -0.85], shape: { curl: [0.42, 0.62, 0.68, 0.72], fan: 0, thumb: [0.3, 0.1, 0.2] } },
+  chin: { from: 'head', at: [-0.040, -0.105, 0.104], elbow: [-0.6, -1, 0.3], fingers: [0.31, 0.57, -0.14], palm: [0.95, 0.71, -0.85], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [0.64, 0.85, 0.6], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.06, -0.47, -0.2, -0.06, -0.47] } }, // the curled index under her chin, the thumb on the front of it
   lips: { from: 'head', at: [-0.055, -0.092, 0.165], elbow: [-0.65, -1, 0.8], fingers: [0.5, 0.85, -0.2], palm: [0.1, 0, -1], shape: { curl: [0.09, 0.17, 0.25, 0.22], fan: 0.1, thumb: [0.2, 0.25, 0.2] } },
   idea: { at: [-0.170, 0.065, 0.120], elbow: [-0.6, -1, -0.3], fingers: [0.05, 1, 0.1], palm: [0.6, 0, 0.75], shape: { curl: [0.02, 0.88, 0.92, 0.95], fan: 0, thumb: FIST } },
   // while she talks
@@ -30,10 +31,10 @@ export const POSES = {
   self: { at: [-0.062, 0.000, 0.150], elbow: [-0.8, -1, 0.35], fingers: [0.88, 0.42, -0.12], palm: [0.05, 0, -1], shape: { curl: [0.06, 0.14, 0.2, 0.13], fan: 0.2, thumb: [0.1, 0.15, 0.15] } },
   you: { at: [-0.140, -0.025, 0.190], elbow: [-0.5, -1, -0.2], fingers: [0.05, 0.55, 0.8], palm: [0.55, 0.6, -0.1], shape: OPEN },
   small: { at: [-0.150, 0.025, 0.170], elbow: [-0.7, -1, 0], fingers: [0.15, 1, 0.15], palm: [0.8, 0, 0.6], shape: { curl: [0.4, 0.24, 0.2, 0.1], index: [0.77, 0.52, 0.14], apart: [-0.05, 0, -0.1, -0.24], thumb: [0, 0, 0], thumbAt: [0.77, -0.07, 0.28, -0.14, -0.26] } },
-  wave: { at: [-0.178, 0.045, 0.115], elbow: [-0.6, -1, -0.2], fingers: [-0.08, 1, 0.1], palm: [0.15, 0, 1], shape: { curl: [0.04, 0.1, 0.16, 0.1], fan: 0.3, thumb: [0.1, 0.15, 0.1] } },
+  wave: { at: [-0.178, 0.045, 0.115], elbow: [-0.6, -1, -0.2], fingers: [-0.08, 1, 0.1], palm: [0.15, 0, 1], shape: { curl: [0.07, 0.1, 0.15, 0.17], apart: [0.13, 0.02, -0.06, -0.2], thumb: [0, 0, 0], thumbAt: OUT } },
   brush: { at: [-0.172, 0.005, 0.145], elbow: [-0.6, -1, -0.2], fingers: [-0.1, 0.9, 0.35], palm: [0.45, -0.1, 0.8], shape: { curl: [0.08, 0.18, 0.26, 0.2], fan: 0.2, thumb: [0.2, 0.2, 0.2] } },
   shrug: { at: [-0.150, -0.045, 0.115], elbow: [-0.4, -1, -0.4], fingers: [-0.5, 0.5, 0.55], palm: [0.3, 0.75, 0.3], shape: OPEN },
-  wide: { at: [-0.150, -0.005, 0.135], elbow: [-0.55, -1, -0.2], fingers: [-0.05, 0.85, 0.4], palm: [0.95, 0.1, 0.3], shape: { curl: [0.06, 0.15, 0.21, 0.12], fan: 0.35, thumb: [0.15, 0.15, 0.15] } },
+  wide: { at: [-0.150, -0.005, 0.135], elbow: [-0.55, -1, -0.2], fingers: [-0.05, 0.85, 0.4], palm: [0.95, 0.1, 0.3], shape: { curl: [0.06, 0.15, 0.21, 0.12], fan: 0.35, thumb: [0, 0, 0], thumbAt: OUT } },
 };
 
 /* ---------- bones ---------- */

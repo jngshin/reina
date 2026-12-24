@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224050105';
-import { makeHabits } from './habits.js?v=20261224050105';
-import { makeHands, makeTalk } from './hands.js?v=20261224050105';
-import { makeHair } from './hair.js?v=20261224050105';
-import { makeReactions } from './reactions.js?v=20261224050105';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224050105';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224050105';
+import { SHAPES } from './lipsync.js?v=20261224053548';
+import { makeHabits } from './habits.js?v=20261224053548';
+import { makeHands, makeTalk } from './hands.js?v=20261224053548';
+import { makeHair } from './hair.js?v=20261224053548';
+import { makeEyes } from './eyes.js?v=20261224053548';
+import { makeReactions } from './reactions.js?v=20261224053548';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224053548';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224053548';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -199,11 +200,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let pitch = 0, turn = 0, tilt = 0, asking = 0, brow = 0;
   let nodT = 9, nodSize = 0, lastNod = 9, nodded = false;
   let beatT = 9, beatSize = 0, beatTilt = 0, sinceBeat = 9, fast = 0, slow = 0, wasEnded = false;
-  let eyeX = 0, eyeY = 0, eyeGoalX = 0, eyeGoalY = 0, nextDart = 1, glance = 0;
+  let eyeX = 0, eyeY = 0, eyeGoalX = 0, eyeGoalY = 0;
   let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, closed = 0, moodSeen = 'neutral';
 
   // idle habits: see habits.js. idle is what they ask of her this frame, always all zeros while she talks or listens.
-  const habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => talk.play(name, o));
+  const eyes = makeEyes(), habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => talk.play(name, o));
   let move = reactions.update(0, {}); // the reaction she is acting out, if any
   let idle = habits.update(0, { free: false }), said = talk.update(0, {}), gone = 0;
   const away = () => { gone = gone || Date.now(); };
@@ -288,16 +289,17 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     nod += beat * beatSize;
     asking = ease(asking, sNow?.question ? 1 : 0, 0.22, dt);
     const ended = !!sNow?.ended;
-    if (ended && !wasEnded) { // a full stop: blink, settle, and often a quick look away before the next sentence
-      doBlink(); if (Math.random() < 0.45) glanceAway();
+    if (ended && !wasEnded) { // a full stop: blink and settle
+      doBlink();
     }
     wasEnded = ended;
     brow = ease(brow, Math.min(0.75, beat * 0.32 + asking * 0.4 + (listening ? 0.08 : 0) + idle.brow + said.brow), 0.07, dt);
     setExpr('browRaise', Math.max(brow * (1 - move.stern), move.up));
 
     const calm = (talking ? 0.8 : listening ? 0.55 : 1) * (idle.size || 1);
+    const own0 = 1 - move.cover; // a reaction turns her head by itself
     const wantPitch = drift(8, 0.41) * 1.5 * DEG * calm + (thinking ? -4.5 * DEG : 0) - attend * 0.8 * DEG + (idle.pitch + said.pitch) * DEG;
-    const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25) * DEG;
+    const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25 * own0) * DEG;
     const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + (idle.tilt + said.tilt) * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
     const own = 1 - 0.6 * move.cover, x = pitch * own + nod + inhale * 0.5 * DEG + move.pitch * DEG, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG;
@@ -312,31 +314,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms); vrm.scene.rotation.y = spin;
   }
 
-  function glanceAway() {
-    glance = rand(0.35, 0.8);
-    eyeGoalX = (Math.random() < 0.5 ? -1 : 1) * rand(4, 7); eyeGoalY = rand(-3, 2.5); nextDart = glance;
-  }
-  // Eyes jump and then hold, the way real ones do. The numbers are degrees away from you.
+  // Eyes jump and then hold, the way real ones do. eyes.js decides where; the numbers are degrees away from you.
   const look = new THREE.Vector3();
   function moveEyes(dt) {
-    const thinking = shown === 'thinking', talking = talks, listening = scene_.you;
-    nextDart -= dt; glance -= dt;
-    const aim = move.gaze || idle.gaze;
-    if (aim) { // a habit is steering: go there, with the tiny jumps eyes never stop making
-      const off = Math.hypot(eyeGoalX - aim[0], eyeGoalY - aim[1]);
-      if (nextDart <= 0 || off > 2) {
-        if (off > 6 && !move.on && Math.random() < 0.5) doBlink();
-        eyeGoalX = aim[0] + rand(-0.9, 0.9); eyeGoalY = aim[1] + rand(-0.6, 0.6); nextDart = rand(0.7, 1.8);
-      }
-      glance = 0;
-    } else if (nextDart <= 0) {
-      const px = eyeGoalX, py = eyeGoalY;
-      if (thinking) { eyeGoalX = rand(5, 9); eyeGoalY = rand(8, 13); nextDart = rand(0.9, 2.4); }
-      else if (!talking && !listening && Math.random() < 0.14) glanceAway();
-      else { const r = listening ? 1 : 1.9; eyeGoalX = rand(-r, r); eyeGoalY = rand(-r * 0.7, r * 0.6); nextDart = rand(0.8, listening ? 3.4 : 2.8); }
-      if (Math.hypot(eyeGoalX - px, eyeGoalY - py) > 4.5 && Math.random() < 0.65) doBlink();
-    } else if (!thinking && glance <= 0 && Math.hypot(eyeGoalX, eyeGoalY) > 4) nextDart = 0; // finished thinking or glancing: back to you
-    eyeX = ease(eyeX, eyeGoalX, 0.014, dt); eyeY = ease(eyeY, eyeGoalY, 0.014, dt);
+    const e = eyes.update(dt, { talking: talks, listening: scene_.you, thinking: shown === 'thinking', mood: shown, ending: talks ? voice.left ?? null : null, aim: move.gaze || idle.gaze });
+    eyeX = e.x; eyeY = e.y; eyeGoalX = e.goalX; eyeGoalY = e.goalY;
+    if (e.blink) { doBlink(); nextBlink = Math.max(nextBlink, rand(1.4, 3.6)); }
     const la = vrm.lookAt; if (!la) return;
     const d = camera.position.z;
     look.set(Math.tan(eyeX * DEG) * d, camera.position.y + Math.tan(eyeY * DEG) * d, d);
@@ -363,7 +346,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     }
 
     sinceBlink += dt; nextBlink -= dt;
-    if (nextBlink <= 0) { doBlink(); nextBlink = shown === 'thinking' ? rand(4, 7.5) : rand(2.6, 6); again = Math.random() < 0.14; }
+    if (nextBlink <= 0) { doBlink(); nextBlink = talks ? rand(1.4, 3.6) : rand(2, 5.4); again = Math.random() < 0.14; }
     let shut = 0;
     if (blinkT >= 0) { // about 0.1 s to close, slower to open
       blinkT += dt;
@@ -371,11 +354,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       shut = shut * shut * (3 - 2 * shut);
       if (blinkT > 0.29) { blinkT = -1; if (again) { again = false; blinkT = 0; } }
     }
+    // about 26 blinks a minute in conversation, 17 at rest. The lids go up and down with her eyes.
     lid = ease(lid, shown === 'smug' || shown === 'annoyed' || shown === 'neutral' ? 0.25 + idle.lid : 0, idle.lid ? 0.4 : 0.1, dt);
     closed = ease(closed, idle.shut, 0.06, dt);
     // a happy face already half closes her eyes, so a blink has less far to go
-    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), lid * (1 - move.cover), closed, move.shut));
-    setExpr('eyesWide', move.wide * (1 - move.shut)); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', move.stern);
+    setExpr('blink', Math.max(shut * (1 - 0.8 * weights.happy), Math.max(0, lid * (1 - move.cover) - Math.max(0, eyeY) * 0.018 + Math.max(0, -eyeY) * 0.014), closed, move.shut));
+    setExpr('eyesWide', Math.max(move.wide, Math.min(0.1, Math.max(0, eyeY - 6) * 0.01)) * (1 - Math.max(shut, move.shut))); setExpr('eyesShock', move.shock * (1 - move.shut)); setExpr('browStern', move.stern);
   }
 
   // Lips: the letters choose the shape, her loudness decides how far it opens.

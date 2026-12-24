@@ -13,7 +13,8 @@
      degrees: turn (+ her left), pitch (+ down), tilt, lean, back (chest leaning away from you), lift (shoulders)
      0 to 1:  cover (how far her mood's face steps aside), wide (eyes), shock (small pupils), up / stern (brows), shut (eyes),
               smile, pout, small, oh (mouth)
-     gaze:    [second, [sideways, up]] where she looks, in degrees from your eyes; null = back to normal
+     gaze:    [second, [sideways, up]] where she looks, in degrees from your eyes; null = back to normal;
+              {think: [side, 1 up or -1 down]} = looking for a thought there (eyes.js)
      hand:    {at, name (a pose in hands.js), len, both}
      hold:    while she is still thinking, the take waits at this second */
 export const LIBRARY = {
@@ -40,15 +41,15 @@ export const LIBRARY = {
       { len: 3, hit: 0.45, hold: 1.9, // knuckle under her chin, eyes up and away
         tilt: [[0, 0], [0.7, 5], [2.1, 6], [3, 0]], turn: [[0, 0], [0.6, -6], [2.1, -5], [3, 0]], pitch: [[0, 0], [0.7, -1.5], [2.1, -2], [3, 0]],
         cover: [[0, 0], [0.4, 0.85], [2.2, 0.85], [3, 0]], small: [[0, 0], [0.5, 0.8], [2.2, 0.8], [2.7, 0]], up: [[0, 0], [0.6, 0.35], [2.2, 0.35], [3, 0]],
-        gaze: [[0.05, [-9, 9]], [1.4, [-7, 11]], [2.3, null]], hand: { at: 0, name: 'chin', len: 2 } },
+        gaze: [[0.05, { think: [-1, 1] }], [2.3, null]], hand: { at: 0, name: 'chin', len: 2 } },
       { len: 2.6, hit: 0.4, hold: 1.7, // looks up, no hands
         tilt: [[0, 0], [0.8, -5], [1.9, -4], [2.6, 0]], turn: [[0, 0], [0.7, 8], [1.9, 7], [2.6, 0]], pitch: [[0, 0], [0.7, -5], [1.9, -4], [2.6, 0]],
         cover: [[0, 0], [0.4, 0.8], [2, 0.8], [2.6, 0]], small: [[0, 0], [0.6, 1], [1.9, 0.9], [2.4, 0]], stern: [[0, 0], [0.6, 0.45], [1.9, 0.4], [2.6, 0]],
-        gaze: [[0.05, [9, 11]], [1.1, [6, 13]], [2, null]] },
-      { len: 3, hit: 0.5, hold: 1.9, // eyes down, thinking it over
-        tilt: [[0, 0], [0.8, 4], [2.1, 4.5], [3, 0]], turn: [[0, 0], [0.7, 6], [2.1, 5], [3, 0]], pitch: [[0, 0], [0.8, 6], [2.1, 5.5], [3, 0]],
-        cover: [[0, 0], [0.4, 0.7], [2.2, 0.7], [3, 0]], stern: [[0, 0], [0.6, 0.6], [2.1, 0.5], [3, 0]], small: [[0, 0], [0.6, 0.6], [2.2, 0.6], [2.7, 0]], shut: [[0, 0], [0.6, 0.25], [2.1, 0.25], [2.8, 0]],
-        gaze: [[0.05, [7, -8]], [1.5, [4, -9]], [2.3, null]], hand: { at: 0.05, name: 'chin', len: 2 } },
+        gaze: [[0.05, { think: [1, 1] }], [2, null]] },
+      { len: 3.2, hit: 0.5, hold: 2.1, // chin in her hand: down for a moment, then up and to the side as it starts to come
+        tilt: [[0, 0], [0.8, 4], [2.3, 5], [3.2, 0]], turn: [[0, 0], [0.7, 5], [2.3, 6], [3.2, 0]], pitch: [[0, 0], [0.6, 2.5], [1.1, 1], [1.7, -2.5], [2.3, -2.5], [3.2, 0]],
+        cover: [[0, 0], [0.4, 0.8], [2.4, 0.8], [3.2, 0]], stern: [[0, 0], [0.6, 0.55], [1.5, 0.3], [2.3, 0.25], [3.2, 0]], small: [[0, 0], [0.6, 0.7], [2.4, 0.7], [2.9, 0]],
+        gaze: [[0.05, { think: [1, -1] }], [1.05, { think: [1, 1] }], [2.5, null]], hand: { at: 0, name: 'chin', len: 2.3 } },
     ],
   },
   aha: {
@@ -172,7 +173,7 @@ export function makeReactions(play = () => {}, rnd = Math.random) {
     if (act.t >= a.len || gain <= 0) { act = null; return (last = out); }
     out.on = true; const g = smooth(gain);
     for (const k in a) if (k in NONE && k !== 'gaze' && k !== 'on') out[k] = at(a[k], act.t) * g * (MIRROR.has(k) ? act.s * act.k : k === 'pitch' || k === 'back' || k === 'lift' ? act.k : 1);
-    if (a.gaze && !c.stop) { let v = null; for (const [t, x] of a.gaze) if (act.t >= t) v = x; out.gaze = v && [v[0] * act.s, v[1]]; }
+    if (a.gaze && !c.stop) { let v = null; for (const [t, x] of a.gaze) if (act.t >= t) v = x; out.gaze = v && (v.think ? v['think' + act.s] ??= { think: [v.think[0] * act.s, v.think[1]] } : [v[0] * act.s, v[1]]); }
     if (mix < 1) { mix = Math.min(1, mix + dt / 0.3); for (const k in out) if (typeof out[k] === 'number') out[k] = from[k] + (out[k] - from[k]) * smooth(mix); }
     return (last = out);
   }

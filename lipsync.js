@@ -130,7 +130,9 @@ export function makeLips() {
     }
     return out;
   }
-  return { add, clear, sample, speech, next };
+  // seconds of speech still to come, as far as the letters are known; null without timings
+  const left = (t) => (q.length ? Math.max(0, endOf(q.length - 1) - t) : null);
+  return { add, clear, sample, speech, next, left };
 }
 export const lips = makeLips();
 
