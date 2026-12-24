@@ -3,16 +3,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224095028';
-import { makeHabits } from './habits.js?v=20261224095028';
-import { makeHands, makeTalk } from './hands.js?v=20261224095028';
-import { makeHair } from './hair.js?v=20261224095028';
-import { makeTie } from './tie.js?v=20261224095028';
-import { makeStance, STAND } from './stance.js?v=20261224095028';
-import { makeEyes } from './eyes.js?v=20261224095028';
-import { makeReactions } from './reactions.js?v=20261224095028';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224095028';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224095028';
+import { SHAPES } from './lipsync.js?v=20261224170320';
+import { makeHabits } from './habits.js?v=20261224170320';
+import { makeHands, makeTalk } from './hands.js?v=20261224170320';
+import { makeCreases } from './creases.js?v=20261224170320';
+import { makeLayers } from './layers.js?v=20261224170320';
+import { makeHair } from './hair.js?v=20261224170320';
+import { makeTie } from './tie.js?v=20261224170320';
+import { makeStance, STAND } from './stance.js?v=20261224170320';
+import { makeEyes } from './eyes.js?v=20261224170320';
+import { makeReactions } from './reactions.js?v=20261224170320';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224170320';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224170320';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -129,6 +131,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     padChest();
     hair = makeHair(vrm); tie = makeTie(vrm, { light: lamps.key });
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
+    for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     restPose(); stance = makeStance(THREE, bone);
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
