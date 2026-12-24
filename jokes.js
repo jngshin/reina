@@ -35,16 +35,15 @@ const JOKES=[
 ['skeleton halloween ghost','Why didn\'t the skeleton go to the party? He had no body to go with.'],
 ['boomerang','I couldn\'t remember how to throw a boomerang. Then it came back to me.']];
 const ASK=/\b(tell|give|got|know|have|do|say|make|try|hear|want|need|hit)\b[^.?!]{0,30}\b(jokes?|puns?)\b(?! about (me|you|him|her|us|that|this|my|your)\b)|\bmake me laugh\b|^\W*(another |one more )?(joke|pun)s?( please)?\W*$/i;
-const NOT=/\b(don'?t|stop|no more|enough)\b[^.?!]{0,20}\bjok/i,MINE=/\bmy turn\b|\b(i('| ha)ve got|i got|i have|here'?s|let me tell|i'?ll tell|wanna hear|want to hear)\b[^.?!]{0,20}\b(a|one|my|this)\b/i;
-const MORE=/\b(another|one more|next one|try again|do (one|better|another)|a (better|new|different|good|real) one|something new|again|just do one|(one|something) about|(make it|give me|do|want|try) (a |an )?[a-z]+ one)\b/i,REPEAT=/\b(say|tell|do|throw|run) (it|that|that one)( to me)? (again|slower)\b|\brepeat\b|\bslower\b|\bsay again\b/i;
+const NOT=/\b(don'?t|stop|no more|enough)\b[^.?!]{0,20}\bjok/i,MINE=/\b(i('| ha)ve got|i got|i have|here'?s|let me tell|i'?ll tell|wanna hear|want to hear)\b[^.?!]{0,20}\b(a|one|my|this)\b/i;
+const MORE=/\b(another|one more|next one|try again|do (one|better|another)|a (better|new|different|good|real) one|something new|again|just do one)\b/i;
 // returns the note for this turn; S.joke counts the messages since the last one
 export function jokeNote(t,S){
  const on=S.joke&&Date.now()-S.joke.at<6*60e3&&++S.joke.n<=3;
- if(on&&REPEAT.test(t)&&S.joke.text){S.joke.n=0;S.joke.say=S.joke.text;return ' They want to hear your last joke again. It is read out right after your words. Say at most three words and don\'t tell or explain it yourself.'}
  if(NOT.test(t)||MINE.test(t)||!(ASK.test(t)||on&&MORE.test(t))){if(!on)S.joke=null;return on?' You told them a joke a moment ago. Don\'t make up another one unless they ask.':''}
  const used=S.jokesTold||[],w=t.toLowerCase().match(/[a-z]+/g)||[],about=t.match(/\babout (?:a |an |the |something |my )*([a-z]+)/i);
  let pool=JOKES.map((x,i)=>[i,...x]).filter(x=>!used.includes(x[0]));if(!pool.length){S.jokesTold=[];pool=JOKES.map((x,i)=>[i,...x])}
  const fit=pool.filter(x=>x[1].split(' ').some(y=>w.includes(y)&&!['time','home','night'].includes(y)));
  if(about&&!fit.length&&!/^(anything|whatever|something|normal|new|else)$/i.test(about[1]))return ` They want a joke about ${about[1]}. Tell one short one with a real punchline, a play on words, that makes sense the first time you hear it.`;
- const p=fit.length?fit:pool,j=p[Math.floor(Math.random()*p.length)];S.jokesTold=[...(S.jokesTold||[]),j[0]].slice(-30);S.joke={at:Date.now(),n:0,text:j[2],say:j[2]};S.again=S.mini=null;
- return ` They want a joke. One is read out right after your words, so tell none yourself, and don't say what it's about. Your part is one tiny lead-in, under 8 words, such as "Fine. Brace yourself."`}
+ const p=fit.length?fit:pool,j=p[Math.floor(Math.random()*p.length)];S.jokesTold=[...(S.jokesTold||[]),j[0]].slice(-30);S.joke={at:Date.now(),n:0};S.again=S.mini=null;
+ return ` They want a joke. Tell this one, with these words, and make up none of your own: "${j[2]}" At most a few words before it, and nothing after the punchline: don't explain it.`}
