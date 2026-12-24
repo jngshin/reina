@@ -154,7 +154,7 @@ export function makeTie(vrm, { power = 'medium', light = null } = {}) {
     }
     sg.setAttribute('position', sp); sg.setAttribute('color', sc); sg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); sg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); sg.setIndex(idx);
   }
-  const shadow = new THREE.SkinnedMesh(sg, new THREE.MeshBasicMaterial({ name: 'Reina_TieShadow', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  const shadow = new THREE.SkinnedMesh(sg, new THREE.MeshBasicMaterial({ name: 'Reina_TieShadow', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40,
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   shadow.name = 'Reina_TieShadow'; shadow.frustumCulled = false; shadow.renderOrder = -1;
   tie.parent.add(shadow); shadow.position.copy(tie.position); shadow.quaternion.copy(tie.quaternion); shadow.scale.copy(tie.scale); shadow.updateMatrixWorld(true);

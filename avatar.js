@@ -3,15 +3,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224062611';
-import { makeHabits } from './habits.js?v=20261224062611';
-import { makeHands, makeTalk } from './hands.js?v=20261224062611';
-import { makeHair } from './hair.js?v=20261224062611';
-import { makeTie } from './tie.js?v=20261224062611';
-import { makeEyes } from './eyes.js?v=20261224062611';
-import { makeReactions } from './reactions.js?v=20261224062611';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224062611';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224062611';
+import { SHAPES } from './lipsync.js?v=20261224063117';
+import { makeHabits } from './habits.js?v=20261224063117';
+import { makeHands, makeTalk } from './hands.js?v=20261224063117';
+import { makeHair } from './hair.js?v=20261224063117';
+import { makeTie } from './tie.js?v=20261224063117';
+import { makeEyes } from './eyes.js?v=20261224063117';
+import { makeReactions } from './reactions.js?v=20261224063117';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261224063117';
+import { PLAIN_LIGHT } from './rooms.js?v=20261224063117';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
