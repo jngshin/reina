@@ -8,31 +8,35 @@ const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x *
    Written for her right hand; the left one is a mirror image. x: toward her left, y: up, z: toward you.
    shape: how far index, middle, ring and little finger curl (0 straight, 1 fist), how far they fan out, and the thumb
    (out in front of the palm, across it, bent). Where that is too rough, exact angles in radians can be given instead: index
-   [knuckle, middle joint, end joint], apart [index, middle, ring, little sideways], thumbAt [base x, y, z, middle, end]. */
+   [knuckle, middle joint, end joint], apart [index, middle, ring, little sideways], thumbAt [base x, y, z, middle, end],
+   bend [[knuckle, middle joint, end joint] or null for each finger], lean [each finger rolled toward its neighbours]. */
 // Light hands: the index leads, the middle and ring finger sink a little, the little finger floats, and they stay close together.
 const LOOSE = { curl: [0.15, 0.25, 0.32, 0.29], fan: 0.15, thumb: [0.2, 0.25, 0.2] };
 const OUT = [0.16, 0.14, 0.21, 0.07, 0.16]; // an open thumb, measured from a real spread hand: 40 degrees from the index finger, nearly straight
 const OPEN = { curl: [0.06, 0.16, 0.22, 0.13], fan: 0.3, thumb: [0, 0, 0], thumbAt: OUT };
 const FIST = [1.35, 1.1, 0.55];
+// One finger up, matched to photos of real pointing hands: the other three closed into the palm, leaning in so that they lie
+// against each other, and the thumb across them.
+const POINT = { curl: [0.03, 1, 1, 1], bend: [null, [1.4, 2.05, 1], [1.5, 2.1, 1], [1.6, 2.1, 1]], lean: [0, 0.15, 0.03, -0.12], fan: 0, thumb: FIST, thumbAt: [0.85, -0.6, 0.7, -0.9, -0.7] };
 export const POSES = {
   // while she waits (habits.js times these)
-  tie: { from: 'upperChest', at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], shape: { curl: [0.36, 0.5, 0.56, 0.6], fan: 0, thumb: [0.4, 0.4, 0.25] } },
+  tie: { from: 'upperChest', swing: 0.12, at: [-0.052, 0.058, 0.158], elbow: [-0.75, -1, 1.2], fingers: [0.75, 0.62, -0.62], palm: [0.25, 0, -1], shape: { curl: [0.36, 0.5, 0.56, 0.6], fan: 0, thumb: [0.4, 0.4, 0.25] } },
   stretch: { free: true, shape: { curl: [0.04, 0.07, 0.1, 0.12], fan: 0.8, thumb: [0, 0, 0], thumbAt: OUT } }, // the arms are moved in avatar.js
-  yawn: { from: 'head', at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], shape: { curl: [0.06, 0.08, 0.1, 0.14], fan: 0.1, thumb: [0.2, 0.2, 0.1] } },
+  yawn: { from: 'head', swing: 0.09, at: [-0.056, -0.043, 0.235], elbow: [-0.7, -1, 0.3], fingers: [0.9, 0.42, -0.65], palm: [0, 0.05, -1], shape: { curl: [0.06, 0.08, 0.1, 0.14], fan: 0.1, thumb: [0.2, 0.2, 0.1] } },
   // reactions (reactions.js)
-  chin: { from: 'head', at: [-0.042, -0.089, 0.109], elbow: [-0.6, -1, 0.3], fingers: [0.532, 0.548, -0.145], palm: [0.901, 0.697, -0.735], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [1.116, 0.932, 0.728], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.155, -0.346, 0.061, -0.045, -0.326] } }, // the curled index under her chin, the thumb on the front of it
-  lips: { from: 'head', at: [-0.055, -0.092, 0.165], elbow: [-0.65, -1, 0.8], fingers: [0.5, 0.85, -0.2], palm: [0.1, 0, -1], shape: { curl: [0.09, 0.17, 0.25, 0.22], fan: 0.1, thumb: [0.2, 0.25, 0.2] } },
-  idea: { at: [-0.170, 0.065, 0.120], elbow: [-0.6, -1, -0.3], fingers: [0.05, 1, 0.1], palm: [0.6, 0, 0.75], shape: { curl: [0.02, 0.88, 0.92, 0.95], fan: 0, thumb: FIST } },
+  chin: { from: 'head', swing: 0.14, at: [-0.042, -0.089, 0.109], elbow: [-0.9, -1, 0.6], fingers: [0.532, 0.548, -0.145], palm: [0.901, 0.697, -0.735], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [1.116, 0.932, 0.728], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.155, -0.346, 0.061, -0.045, -0.326] } }, // the curled index under her chin, the thumb on the front of it
+  lips: { from: 'head', swing: 0.09, at: [-0.055, -0.092, 0.165], elbow: [-0.65, -1, 0.8], fingers: [0.5, 0.85, -0.2], palm: [0.1, 0, -1], shape: { curl: [0.09, 0.17, 0.25, 0.22], fan: 0.1, thumb: [0.2, 0.25, 0.2] } },
+  idea: { at: [-0.170, 0.065, 0.120], elbow: [-0.35, -1, -0.15], fingers: [0.02, 1, 0.18], palm: [0.6, 0, 0.75], shape: POINT },
   // while she talks
   offer: { at: [-0.170, -0.030, 0.150], elbow: [-0.45, -1, -0.3], fingers: [-0.3, 0.6, 0.65], palm: [0.3, 0.6, 0.45], shape: OPEN },
   beat: { at: [-0.125, -0.015, 0.190], elbow: [-0.7, -1, 0], fingers: [0.3, 0.8, 0.45], palm: [0.85, -0.25, 0.2], shape: { curl: [0.1, 0.24, 0.33, 0.26], fan: 0.15, thumb: [0.25, 0.2, 0.2] } },
-  one: { at: [-0.172, 0.030, 0.125], elbow: [-0.6, -1, -0.3], fingers: [0.1, 1, 0.12], palm: [0.55, 0, 0.8], shape: { curl: [0.03, 0.88, 0.92, 0.95], fan: 0, thumb: FIST } },
-  two: { at: [-0.172, 0.030, 0.125], elbow: [-0.6, -1, -0.3], fingers: [0.05, 1, 0.1], palm: [0.2, 0, 1], shape: { curl: [0.02, 0.04, 0.92, 0.95], apart: [0.2, -0.16, 0, 0], thumb: FIST, thumbAt: [0.58, -0.45, 0.45, -0.77, -0.49] } },
-  three: { at: [-0.172, 0.030, 0.125], elbow: [-0.6, -1, -0.3], fingers: [0.08, 1, 0.1], palm: [0.3, 0, 0.95], shape: { curl: [0.03, 0.05, 0.1, 0.9], fan: 0.5, thumb: FIST } },
+  one: { at: [-0.172, 0.030, 0.125], elbow: [-0.35, -1, -0.15], fingers: [0.06, 1, 0.2], palm: [0.55, 0, 0.8], shape: POINT },
+  two: { at: [-0.172, 0.030, 0.125], elbow: [-0.35, -1, -0.15], fingers: [0.02, 1, 0.18], palm: [0.2, 0, 1], shape: { curl: [0.02, 0.04, 1, 1], bend: [null, null, [1.5, 2.1, 1], [1.48, 2.1, 1]], lean: [0, 0, 0.05, -0.1], apart: [0.2, -0.16, 0, 0], thumb: FIST, thumbAt: [0.8, -0.42, 0.62, -0.85, -0.85] } },
+  three: { at: [-0.172, 0.030, 0.125], elbow: [-0.35, -1, -0.15], fingers: [0.04, 1, 0.18], palm: [0.3, 0, 0.95], shape: { curl: [0.03, 0.05, 0.1, 1], bend: [null, null, null, [1.5, 2, 1]], lean: [0, 0, 0, -0.1], fan: 0.5, thumb: FIST, thumbAt: [0.85, -0.6, 0.75, -0.95, -0.55] } },
   self: { at: [-0.062, 0.000, 0.150], elbow: [-0.8, -1, 0.35], fingers: [0.88, 0.42, -0.12], palm: [0.05, 0, -1], shape: { curl: [0.06, 0.14, 0.2, 0.13], fan: 0.2, thumb: [0.1, 0.15, 0.15] } },
   you: { at: [-0.140, -0.025, 0.190], elbow: [-0.5, -1, -0.2], fingers: [0.05, 0.55, 0.8], palm: [0.55, 0.6, -0.1], shape: OPEN },
   small: { at: [-0.150, 0.025, 0.170], elbow: [-0.7, -1, 0], fingers: [0.15, 1, 0.15], palm: [0.8, 0, 0.6], shape: { curl: [0.4, 0.24, 0.2, 0.1], index: [0.77, 0.52, 0.14], apart: [-0.05, 0, -0.1, -0.24], thumb: [0, 0, 0], thumbAt: [0.77, -0.07, 0.28, -0.14, -0.26] } },
-  wave: { at: [-0.178, 0.045, 0.115], elbow: [-0.6, -1, -0.2], fingers: [-0.08, 1, 0.1], palm: [0.15, 0, 1], shape: { curl: [0.07, 0.1, 0.15, 0.17], apart: [0.13, 0.02, -0.06, -0.2], thumb: [0, 0, 0], thumbAt: OUT } },
+  wave: { at: [-0.178, 0.045, 0.115], elbow: [-0.35, -1, -0.15], fingers: [-0.08, 1, 0.18], palm: [0.15, 0, 1], shape: { curl: [0.07, 0.1, 0.15, 0.17], apart: [0.13, 0.02, -0.06, -0.2], thumb: [0, 0, 0], thumbAt: OUT } },
   brush: { at: [-0.172, 0.005, 0.145], elbow: [-0.6, -1, -0.2], fingers: [-0.1, 0.9, 0.35], palm: [0.45, -0.1, 0.8], shape: { curl: [0.08, 0.18, 0.26, 0.2], fan: 0.2, thumb: [0.2, 0.2, 0.2] } },
   shrug: { at: [-0.150, -0.045, 0.115], elbow: [-0.4, -1, -0.4], fingers: [-0.5, 0.5, 0.55], palm: [0.3, 0.75, 0.3], shape: OPEN },
   wide: { at: [-0.150, -0.005, 0.135], elbow: [-0.55, -1, -0.2], fingers: [-0.05, 0.85, 0.4], palm: [0.95, 0.1, 0.3], shape: { curl: [0.06, 0.15, 0.21, 0.12], fan: 0.35, thumb: [0, 0, 0], thumbAt: OUT } },
@@ -41,6 +45,7 @@ export const POSES = {
 /* ---------- bones ---------- */
 const BEND = 0.75;
 const FINGERS = ['Index', 'Middle', 'Ring', 'Little'], FAN = [0.16, 0.03, -0.1, -0.24];
+const CLOSE = [-0.02, 0, 0.115, 0.215]; // her slim fingers start far apart, so without a spread they turn in a little and nearly touch, as real ones do
 export function makeHands(THREE, bone) {
   const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), M = new THREE.Matrix4();
   const basis = (x, y) => { const X = x.clone().normalize(), Y = y.clone().addScaledVector(X, -y.dot(X)).normalize(); return Q().setFromRotationMatrix(M.makeBasis(X, Y, V().crossVectors(X, Y))); };
@@ -50,8 +55,8 @@ export function makeHands(THREE, bone) {
   // a shape as one flat list of angles, so shapes can be mixed: 3 bends and 1 sideways for each finger, then 5 for the thumb
   const flat = (h) => {
     const [front, over, bend] = h.thumb, out = [];
-    h.curl.forEach((c, i) => out.push(...(i === 0 && h.index || bends(c)), h.apart ? h.apart[i] : FAN[i] * h.fan * (1 - Math.min(1, c * 1.2))));
-    return [...out, ...(h.thumbAt || [front * 0.5, -over * 0.5, front * 0.5, -(over * 0.45 + bend * 0.5), -bend * 1.1])];
+    h.curl.forEach((c, i) => out.push(...(h.bend?.[i] || i === 0 && h.index || bends(c)), h.apart ? h.apart[i] : (FAN[i] * h.fan + CLOSE[i] * (1 - h.fan)) * (1 - Math.min(1, c * 1.2))));
+    return [...out, ...(h.thumbAt || [front * 0.5, -over * 0.5, front * 0.5, -(over * 0.45 + bend * 0.5), -bend * 1.1]), ...(h.lean || [0, 0, 0, 0])];
   };
   const bends = (c) => [c * 1.35, c * 1.75, c * Math.min(1.05, 0.45 + c)]; // the ends stay long until the finger really curls
   const loose = flat(LOOSE);
@@ -76,11 +81,11 @@ export function makeHands(THREE, bone) {
       const own = (Math.sin(t * 0.55 + phase[i0 + i]) + 0.6 * Math.sin(t * 0.93 + phase[i0 + i] * 2)) * 0.02 * life;
       const d = Math.abs(i - st.f), flick = st.x < 1.1 ? Math.sin(st.x / 1.1 * Math.PI) ** 2 * st.size * [1, 0.45, 0.12, 0][d] * life : 0; // neighbours follow a little
       const [k, m, e, out] = a.slice(i * 4), more = own + flick + drag * (0.5 + i * 0.25) * (1 - Math.min(1, m / 1.75)), f = side + FINGERS[i];
-      bone(f + 'Proximal')?.rotation.set(0, -s * out, -s * Math.max(0, k + more * 1.35));
+      bone(f + 'Proximal')?.rotation.set(a[21 + i], -s * out, -s * Math.max(0, k + more * 1.35));
       bone(f + 'Intermediate')?.rotation.set(0, 0, -s * Math.max(0, m + more * 1.75));
       bone(f + 'Distal')?.rotation.set(0, 0, -s * Math.max(0, e + more * 0.6));
     }
-    const [x, y, z, mid, end] = a.slice(16);
+    const [x, y, z, mid, end] = a.slice(16, 21);
     bone(side + 'ThumbMetacarpal')?.rotation.set(x, -s * (y + Math.sin(wave) * 0.02 * life), -s * z);
     bone(side + 'ThumbProximal')?.rotation.set(0, -s * mid, 0);
     bone(side + 'ThumbDistal')?.rotation.set(0, -s * end, 0);
@@ -94,7 +99,7 @@ export function makeHands(THREE, bone) {
 
   // call with the body facing forward (no spin) and its pose for this frame already set
   // p: {at, elbow, fingers, palm} as vectors in space, w: how far into the gesture
-  function reach(root, side, p, w, free) {
+  function reach(root, side, p, w, free, swing = 0.05) {
     const right = side === 'right', s = right ? -1 : 1, up = bone(side + 'UpperArm'), lo = bone(side + 'LowerArm'), hd = bone(side + 'Hand');
     if (!up || !lo || !hd) return;
     const sh = bone(side + 'Shoulder'); if (sh) sh.rotation.y = -s * 0.3 * w; // the shoulder comes forward too, or the sleeve pinches at the armpit
@@ -102,7 +107,8 @@ export function makeHands(THREE, bone) {
     const A = up.getWorldPosition(V()), a = lo.position.length(), b = hd.position.length();
     // The hand travels from her side in a shallow arc in front of her; mixing the joints' angles instead would swing the arm out sideways.
     const from = hd.getWorldPosition(V()), was = hd.getWorldQuaternion(Q());
-    const way = from.lerp(p.at, w); way.z += Math.sin(Math.min(1, w) * Math.PI) * 0.05;
+    const way = from.lerp(p.at, w); way.z += Math.sin(Math.min(1, w) * Math.PI) * swing; // further out for hands that end up close to her, so that the arm clears her jacket on the way
+    way.x += s * Math.sin(Math.min(1, w * 2.2) * Math.PI) * 0.025; // and a little out to the side as it passes her hip
     const d = way.sub(A), len = Math.min(d.length(), (a + b) * 0.995); d.normalize();
     const x = (a * a - b * b + len * len) / (2 * len), y = Math.sqrt(Math.max(0, a * a - x * x));
     const pole = V(-0.25 * -s, -0.2, -1).lerp(p.elbow, w); pole.addScaledVector(d, -pole.dot(d)).normalize();
@@ -159,7 +165,7 @@ export function makeHands(THREE, bone) {
         if (a.bend) { q.fingers.applyAxisAngle(over, a.bend); q.palm.applyAxisAngle(over, a.bend); }
         if (a.twist) q.fingers.applyAxisAngle(q.palm.clone().normalize(), a.twist * s);
         q.fingers.addScaledVector(flow[side].v, -0.6).normalize();
-        reach(root, side, q, a.w, !!pose.from);
+        reach(root, side, q, a.w, !!pose.from, pose.swing);
         bone(side + 'Hand')?.updateMatrixWorld(true); if (dt) follow(side, dt);
       } else { held[side] = null; flow[side].p = null; flow[side].v.set(0, 0, 0); flow[side].a.set(0, 0, 0); }
       fingers(side, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
