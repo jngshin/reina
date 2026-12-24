@@ -61,11 +61,13 @@ const MORE_NOT=/\b(no|not|don'?t|do not|never|nah|maybe) [^.!?,]{0,18}\b(rematch
 export const wantsMore=t=>MORE.test(t)&&!MORE_NOT.test(t);
 const NO=/\b(no|nah|nope|not now|i'?m (good|done)|enough|later)\b/i;
 
-export function createMini({S,save,ask,err=()=>{}}){
+export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
  const s=()=>S,put=g=>{S.game={at:Date.now(),...g};save()};
- const over=(kind,fin='')=>{S.game=null;S.mini={kind,at:Date.now(),fin,turns:0};save()};
+ const over=(kind,fin='')=>{keep(S.game);S.game=null;S.mini={kind,at:Date.now(),fin,turns:0};save()};
  const OPEN=' Your part is one short lead-in, under 12 words.';
  const line=(cue,tail,len='short',ban=null)=>({cue,tail,len,ban});
+ // a result she'd only muddle by reacting to it: the app says all of it
+ const flat=(tail)=>({cue:' The game goes on, and the app says this turn\'s line for you. Say nothing.',tail,len:'short',ban:null,mute:true});
  let after=''; // what she has to know in the few messages after a game ended
  // they got talking about something else: the game waits with its score, and she doesn't play it on her own
  function paused(g){if(g.idle>9)S.game=null;else after=` The ${NAMES[g.kind]} is on hold while you talk, and it goes on as soon as they make a move. Don't play it yourself: no throw, riddle, letter, animal, score or winner of your own.`;save();return null}
@@ -78,18 +80,18 @@ export function createMini({S,save,ask,err=()=>{}}){
  async function hang(g,t){
   let j={kind:'other',letter:'',word:''};
   try{j=await ask(`Hangman, spoken out loud. The player guesses letters or the whole word. They said (speech recognition, may mishear): "${t}"\nkind: "letter" if they guess a letter ("is there an R", "is it S", "how about e", a second or another E), "word" if they guess a whole word, "hint" if they ask for a hint, "repeat" if they ask how the word looks now, how many tries are left or which letters they tried, "give_up" if they want to be told the word, "other" for anything else.\nletter: the one letter they settled on (if they changed their mind, the last one). word: the word they settled on, or empty.`,obj({kind:{type:'string',enum:['letter','word','hint','repeat','give_up','other']},letter:str,word:str}))}catch(e){err(e)}
-  const c=(j.letter||'').toLowerCase().replace(/[^a-z]/g,'').slice(0,1),w=norm(j.word).trim(),won=()=>{over('hang');return line(' Hangman: they got the word and WIN. Be a sore loser in under 8 words. The word is read out right after your words, so don\'t say it.',`It's ${g.word}. Another round?`,'short',HANG_BAN)},
-   missed=o=>{g.miss++;if(g.miss>=HANG_LIVES){over('hang');return line(' Hangman: that was their last wrong guess, so you WIN. Gloat in under 8 words. The word is read out right after your words, so don\'t say it.',`${o} That's ${N[HANG_LIVES]} wrong. It was ${g.word}. Another round?`,'short',HANG_BAN)}
-    save();return line(' Hangman: a wrong guess. React in under 6 words, with no letters, no numbers and no word. The result is read out right after your words.',`${o} ${lives(g)}`,'short',HANG_BAN)};
+  const c=(j.letter||'').toLowerCase().replace(/[^a-z]/g,'').slice(0,1),w=norm(j.word).trim(),won=()=>{over('hang');return flat(`${pick(['Ugh, fine.','Lucky.','Okay, you win.','Show-off.'])} It's ${g.word}. Another round?`)},
+   missed=o=>{g.miss++;if(g.miss>=HANG_LIVES){over('hang');return flat(`${o} That's ${N[HANG_LIVES]} wrong. It was ${g.word}. Another round?`,'short',HANG_BAN)}
+    save();return flat(`${pick(['','','Ha. ','Oh dear. ','Tragic. '])}${o} ${lives(g)}`)};
   if(j.kind==='letter'&&c){g.idle=0;const C=c.toUpperCase();
-   if(g.hit.includes(c)||g.bad.includes(c))return line(' Hangman: they already tried that letter, so it doesn\'t count. Tease them in under 6 words. The rest is read out right after your words.',`You already tried ${C}. ${g.hit.includes(c)?`Every ${C} is up there: `:''}${shown(g)}`,'short',HANG_BAN);
+   if(g.hit.includes(c)||g.bad.includes(c))return flat(`You already tried ${C}, so that one's free. ${g.hit.includes(c)?`Every ${C} is up there: `:''}${shown(g)}`);
    if(g.word.includes(c)){g.hit.push(c);if([...g.word].every(x=>g.hit.includes(x)))return won();save();
-    const at=[...g.word].map((x,i)=>x===c?NTH[i]:'').filter(Boolean);return line(' Hangman: a good guess. React in under 6 words, with no letters, no numbers and no word. The result is read out right after your words.',`Yes, ${C}, ${list(at)} letter. So: ${shown(g)}`,'short',HANG_BAN)}
+    const at=[...g.word].map((x,i)=>x===c?NTH[i]:'').filter(Boolean);return flat(`${pick(['Yes','Hm, yes','Fine, yes','Yes, annoyingly'])}. ${C}, ${list(at)} letter. So: ${shown(g)}`)}
    g.bad.push(c);return missed(`No ${C}.`)}
   if(j.kind==='word'&&w){g.idle=0;return w===g.word||w===g.word+'s'?won():missed(`Not ${w}.`)}
   if(j.kind==='hint')return line(' Hangman: they want a hint. Sigh about it in under 6 words. The hint is read out right after your words, so give none yourself.',g.hint+'.','short',HANG_BAN);
-  if(j.kind==='give_up'){over('hang');return line(' Hangman: they give up, so you win. Gloat in under 8 words. The word is read out right after your words, so don\'t say it.',`It was ${g.word}. Another round?`,'short',HANG_BAN)}
-  if(j.kind==='repeat')return line(' Hangman: they want to know where things stand. That is read out right after your words. Your part is under 6 words.',`${shown(g)} ${lives(g)}${g.bad.length?` You tried ${list(g.bad.map(x=>x.toUpperCase()))}.`:''}`,'short',HANG_BAN);
+  if(j.kind==='give_up'){over('hang');return flat(`${pick(['Fair enough.','All right.','Okay.'])} It was ${g.word}. Another round?`)}
+  if(j.kind==='repeat')return flat(`${shown(g)} ${lives(g)}${g.bad.length?` You tried ${list(g.bad.map(x=>x.toUpperCase()))}.`:''}`);
   if(++g.idle>2)return paused(g);save();
   return line(' Hangman is on, and they said something that isn\'t a guess. Answer it in a sentence. You don\'t know the word, so say nothing about its letters or how many tries are left.','')}
  function newRiddle(first){
@@ -172,6 +174,5 @@ export function createMini({S,save,ask,err=()=>{}}){
   if(START.mine.test(t)&&MINE.test(t)&&g?.kind!=='mine'){put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}
   g=S.game;if(!g)return null;g.at=Date.now();
   return g.kind==='riddle'?(START.riddle.test(t)?newRiddle():riddle(g,t)):g.kind==='rps'?rps(g,t):g.kind==='chain'?chain(g,t):g.kind==='hang'?hang(g,t):mine(g,t)}
- const stop=g=>g.kind==='riddle'?` They give up on your riddle: "${g.q}" Gloat in a few words. The answer is read out right after your words.`:g.kind==='hang'?' They are ending hangman. Gloat in a few words. The word is read out right after your words, so don\'t say it.':g.kind==='rps'?` They are ending rock paper scissors before the match was over, so nobody won it. Score so far: them ${N[g.you]}, you ${N[g.me]}. Say so in a line.`:' They are ending the game. Wrap it up in a line, in character.';
- return{prep,stop,stopTail:g=>g.kind==='riddle'?`It's ${g.a}.`:g.kind==='hang'?`It was ${g.word}.`:'',
+ return{prep,stopTail:g=>g.kind==='riddle'?`It's ${g.a}.`:g.kind==='hang'?`It was ${g.word}.`:'',
   ended:(kind,fin)=>{S.mini={kind,at:Date.now(),fin,turns:0};save()},get after(){return after}}}
