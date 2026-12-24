@@ -48,7 +48,7 @@ const chainBan=said=>new RegExp('\\b('+ANIMALS.filter(x=>x!==said).join('|')+')s
 const str={type:'string'},bool={type:'boolean'},obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
 const NAMES={riddle:'riddle',rps:'rock paper scissors match',chain:'animal game',hang:'hangman round',mine:'round of two truths and a lie',trivia:'trivia duel'};
 const START={
- riddle:/\b(give|tell|hit|ask|got|have|know|do|try|another|want)\b[^.?!]{0,20}\briddles?\b|\briddle me\b|^\W*(a )?riddle\W*$/i,
+ riddle:/\b(give|tell|hit|ask|got|have|know|do|try|another|want|play|let'?s|how about)\b[^.?!]{0,20}\briddles?\b|\briddle me\b|^\W*(a )?riddle\W*$/i,
  rps:/\brock,? ?paper,? ?(and |or )?scissors?\b/i,
  chain:/\b(animal|word) (game|chain)\b[^?]*|\blast letter\b[^.?!]*\b(first|next|starts?|becomes?)\b/i,
  hang:/\bhang ?man\b/i,

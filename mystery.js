@@ -360,7 +360,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
 
  function open(g){
   g.last=['opening'];
-  out={cue:frame(g,` The case begins now. ${exact(g.c.opening,'one short line to set the mood')}`,30),cap:30};tail+=` The suspects: ${people(g)}. Do you want to talk to one of them, or look around ${g.c.places[0].name} first?`;
+  out={cue:frame(g,` The case begins now. ${exact(g.c.opening,'one short line to set the mood')}`,30),cap:30};tail+=` The suspects: ${people(g)}. ${(S().mysteryRules||0)<2?'You question the suspects and search the rooms, ask me for a hint if you get stuck, and when you\'re sure, name the killer. You get two tries. ':''}Do you want to talk to one of them, or look around ${g.c.places[0].name} first?`;S().mysteryRules=(S().mysteryRules||0)+1;
  }
  // finds that prove this suspect's first story false
  const breaks=s=>!s.crack?[]:s.crackBy==='suspicion'?['find:suspicion','find:proof']:['find:'+s.crackBy];
@@ -462,7 +462,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    inv.next=Date.now()+10*DAY}
   // she was talking about a mystery with no case open, and they went along with it: open a real one
   if(!g||g.stage==='done'){const lastR=[...s.msgs].reverse().find(m=>m.role==='assistant'),l=D.plain(lastR?.content||'');
-   if(!g&&/\b(murder mystery|detective|suspects?|the body|the case|the victim)\b/i.test(l)&&!NOT_PLAY.test(t)&&((YES.test(t)&&/\?/.test(l)&&wordsOf(t)<8)||/\b(set (up )?the scene|describe the scene|the (scene|body|case|victim|suspects?)|let'?s (start|begin|play))\b/i.test(t)))return await start(tk)}
+   if(!g&&/\b(murder mystery|detective|suspects?|the body|the case|the victim)\b/i.test(l)&&!/\b(What sounds good|Which one)\?/.test(l)&&!/\b(riddles?|hangman|rock|scissors|word chain|animal|two truths|trivia|who am i|questions)\b/i.test(t)&&!NOT_PLAY.test(t)&&((YES.test(t)&&/\?/.test(l)&&wordsOf(t)<8)||/\b(set (up )?the scene|describe the scene|the (scene|body|case|victim|suspects?)|let'?s (start|begin|play))\b/i.test(t)))return await start(tk)}
   if(!g){return invite(t)}
   if(g.stage==='writing'){out={cue:' The murder mystery you promised is still being put together, and you know nothing about it yet. Answer them normally. Don\'t start it, set a scene, or describe any case, body, clue or suspect. If they ask, it needs a little longer and you\'ll say when it\'s ready.',plain:1};return true}
   if(g.stage==='ready'){
@@ -479,6 +479,8 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    else{if(!g.nudged&&Date.now()-g.at>HOUR&&wordsOf(t)<8&&!/\?/.test(t)&&!HEAVY.test(t)){g.nudged=1;out={cue:` You two left a murder mystery unfinished ("${g.c.title}"). After you've answered them, you can mention once, in a few words, that it's still open. Don't push it.`,plain:1};return true}
     return false}
   }
+  // "something else", "that's enough", "I give up": the case ends and the answer comes out, no hint-or-answer question
+  if(D.leaving&&D.leaving(t)&&!/\bhint\b/i.test(t)){g.off=0;finish(g,false,'gave up');return true}
   let r;const early=g.stage==='confirm'||g.stage==='quit';
   try{r=await read(g,t)}catch(e){D.err(e);r=early?{intent:YES.test(t)?'yes':NO.test(t)?'no':'chat',suspect:'',place:'',topic:'other',clues:[]}:guess(g,t)}
   if(tk!==seq)return true; // a newer message took over while this one was being read
@@ -519,7 +521,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
    case'places':g.told=1;say(g,` They want to know where they can look: <<<${g.c.places.map(p=>p.name+(p.finds.every(f=>has(g,'find:'+f))?' (done)':'')).join(', ')}>>>`,[],40);break;
    case'repeat':{const f=g.last.filter(x=>x!=='opening');if(!f.length){open(g);break}say(g,` They want to hear that again: <<<${f.map(x=>factLine(g,x)).join(' ')}>>>`,f,70);break}
    case'rules':say(g,` They asked how this works. <<<Talk to anyone, search anywhere, and put what you find to people. What you find is always true. Innocent people may hide something about themselves, but they don't lie about anyone else. The killer lies about whatever they like. Two tries to name the killer, and hints if you ask.>>>`,[],75);break;
-   case'give_up':g.stage='quit';say(g,' They want to give up. Ask, once, if they really want to hear the answer or would rather have a hint.',[],30);break;
+   case'give_up':if(/\bhint\b/i.test(t)){g.stage='quit';say(g,' They sound ready to give up. Ask, once, if they want the answer or a hint.',[],30)}else finish(g,false,'gave up');break;
    case'pause':g.paused=1;g.nudged=1;say(g,' They want to stop for now. Say the case will keep, and that they can say "back to the case" whenever they like.',[],30);break;
    default:say(g,` It isn't clear what they want to do in the case. Ask, in a few words: question someone, search somewhere, or name the killer?`,[],30);
   }
@@ -595,7 +597,7 @@ clues: ids of the findings they mention, for confront, accuse, yes and think. Em
   api.cue=out.cue;api.tail=tail;api.tailStop=tailStop;api.cap=tail&&!out.keep?Math.min(out.cap||95,55):out.cap||95;api.turn=!out.plain;D.save();return true;
  };
  // public: called once her reply is complete
- api.after=text=>{const v=S().mysteryInvite;if(v&&v.trying){v.trying=0;v.open=/\b(murder|mystery|body|corpse|case|killer|detective|dead)\b/i.test(text)?1:0;D.save()}ui()};
+ api.after=text=>{const v=S().mysteryInvite;if(v&&v.trying){v.trying=0;v.open=/\b(murder|mystery|body|corpse|case|killer|detective|dead)\b/i.test(text)&&!/\b(20 questions|trivia duel|Who Am I)\b/i.test(text)?1:0;D.save()}ui()};
  // public: a line for the note-taker, so nothing from a case is remembered as the user's real life
  api.memoryNote=()=>{const g=G();return g&&g.c?`\nThey have been playing a made-up murder mystery game. Ignore everything from it: ${[g.c.victim.name,...g.c.sus.map(s=>s.name)].join(', ')} are invented characters, and accusations, alibis and crimes in it are not real. At most note that they enjoy these games.`:''};
  // public: short answers like a suspect's name, right after she said that name, are the player and not her echo
