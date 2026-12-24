@@ -56,7 +56,7 @@ const START={
 const MINE=/\b(you guess|you have to guess|guess mine|i('| wi)ll (do|go|tell|give|say)|i('| ha)ve got|my turn|i go first)\b/i;
 const AGAIN=/\brematch\b|\banother (one|round)\b|^\W*(?:(?:um|uh|ha|okay|ok|well)\W+)*(yes|yeah|yep|sure|again|another|one more|next|go again|rematch|let'?s go|play again)\b/i;
 // "ha, sure. Okay, hit me with another one, a good one": a clear ask, however long the sentence around it
-const MORE=/\brematch\b|\banother (one|round|riddle|game|word)\b|\bone more\b(?! (thing|question|time i|day|week|minute|sec))|\b(play|go) again\b|\b(harder|easier|tougher|better|new) (one|riddle|round|word)\b|\b(next|new) (riddle|round|game|word)\b/i;
+const MORE=/\brematch\b|\banother (one|round|riddle|game|word)\b|\bone more\b(?! (thing|question|time i|day|week|minute|sec))|\b(play|go) again\b|\b(harder|easier|tougher|better|new|next) (one|riddle|round|word)\b|\b(next|new) (riddle|round|game|word)\b/i;
 const MORE_NOT=/\b(no|not|don'?t|do not|never|nah|maybe) [^.!?,]{0,18}\b(rematch|another|one more|again|harder|easier|next)\b|\b(rematch|another one|another round|one more|again)\b[^.!?]{0,20}\b(later|tomorrow|next time|another (day|time)|some ?time)\b/i;
 // clause by clause: "one more, but harder, I'm not gonna get that again" is a yes
 export const wantsMore=t=>String(t||'').split(/[.!?,;]+/).some(c=>MORE.test(c)&&!MORE_NOT.test(c));
