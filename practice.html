@@ -33,7 +33,7 @@ button{margin-top:18px;width:100%;padding:16px;border:0;border-radius:12px;backg
    storage and an adjustable clock, so prompts, memory, games and trimming are exactly the app's. Only the microphone and
    voice are left out. Plans come from, and results go to, the BRANCH of the private log repo. */
 const CAP=20; // dollars, all practice together (the user's limit, 2026-12-23), last night's $2.59 included
-const PAGE=4; // a plan that needs a newer page makes this one reload itself
+const PAGE=5; // a plan that needs a newer page makes this one reload itself
 const REPO='jngshin/reina',LOGS='jngshin/reina-logs',BRANCH='claude/project-thread-yfhakn',LANES=4;
 const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-sonnet-5-6':[2,10]},SEARCH=0.01;
 const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -51,7 +51,7 @@ const capped=()=>{stopWhy='Reached tonight\'s limit of $'+limit.toFixed(2)+' in 
 /* Every call to Claude, hers and ours, goes through here. The most it could cost is set aside before it starts, so calls
    running side by side can't pass the limit together; the real cost is read off the answer itself, whatever the app does with it. */
 let held=0,flying=0;
-async function paid(f,url,o){
+async function paid(f,url,o,meter){ // meter: what this conversation cost, by model
  let b={};try{b=JSON.parse(o?.body||'{}')}catch(e){}
  if(!b.model)return f(url,o); // not a message (a key check)
  const [pi,po]=PRICE[b.model]||[4,20],inTok=(o.body.length)/3,most=(inTok*pi*1.25+(b.max_tokens||4000)*po)/1e6+(b.tools||[]).filter(t=>/^web_search/.test(t.type||'')).reduce((n,t)=>n+(t.max_uses||5)*SEARCH,0);
@@ -59,7 +59,7 @@ async function paid(f,url,o){
  if(stopWhy)throw new TypeError('practice stopped');
  held+=most;flying++;const t0=Date.now();let open=true;
  const done=u=>{if(!open)return;open=false;held-=most;flying--;
-  if(u)charge(b.model,u)};
+  if(u){const s=spent;charge(b.model,u);if(meter)meter[b.model]=+((meter[b.model]||0)+spent-s).toFixed(6)}};
  const guess=u=>({input_tokens:inTok,...u,output_tokens:Math.max(u?.output_tokens||0,Math.min(b.max_tokens||4000,(Date.now()-t0)*0.15))}); // cut off part way: still billed, so count what could have been written
  let r;try{r=await f(url,o)}catch(e){done(e?.name==='AbortError'?guess():null);throw e}
  if(!r.ok){done(null);return r}
@@ -108,12 +108,12 @@ function build(sha){return builds[sha]=builds[sha]||(async()=>{
  return html.replace('<head>',()=>'<head>'+shim);
 })()}
 window.__practice={};let seq=0;
-async function openApp(sha,c){
+async function openApp(sha,c,meter){
  const html=await build(sha),id='p'+(++seq),fr=document.createElement('iframe');fr.className='fr';fr.name=id;
  const seed={msgs:[],notes:'',level:1,chats:1,last:0,userCount:0,voice:true,micWhileTalking:true,emo:7,talkMs:0,...(c.seed||{})};
  const start=Date.parse(c.start||'')||Date.now();if(seed.agoH){seed.last=start-seed.agoH*3600e3;delete seed.agoH}
  let ok;const ready=new Promise(r=>ok=r);
- window.__practice[id]={start,store:[['reina.v1',JSON.stringify(seed)],['reina.apikey',ls('reina.apikey')],['reina.fixNotes1','1'],['reina.newsReset2','1']],bill:()=>{},paid,ready:ok,check:()=>{if(stopWhy)throw new TypeError('practice stopped')}};
+ window.__practice[id]={start,store:[['reina.v1',JSON.stringify(seed)],['reina.apikey',ls('reina.apikey')],['reina.fixNotes1','1'],['reina.newsReset2','1']],bill:()=>{},paid:(f,u,o)=>paid(f,u,o,meter),ready:ok,check:()=>{if(stopWhy)throw new TypeError('practice stopped')}};
  fr.srcdoc=html;document.body.append(fr);
  const r=await Promise.race([ready.then(()=>1),sleep(30000).then(()=>0)]);if(!r){fr.remove();throw new Error('app did not start')}
  return{w:fr.contentWindow,close(){fr.remove();delete window.__practice[id]}}}
@@ -134,7 +134,7 @@ async function personOnce(c,turns,now){
  const j=await r.json();return(j.content.find(b=>b.type==='text')?.text||'').trim().replace(/^You:\s*/,'').replace(/^"|"$/g,'')}
 
 async function runOne(plan,c){
- const out={id:c.id,held:!!c.held,turns:[]},app=await openApp(plan.sha,c),w=app.w;
+ const out={id:c.id,held:!!c.held,turns:[],cost:{}},app=await openApp(plan.sha,c,out.cost),w=app.w; // her side only: not the player or the reader
  try{
   const steps=c.steps.flatMap(s=>s&&s.ai?Array.from({length:s.ai},()=>({say:1})):[s]);
   for(const s of steps){
