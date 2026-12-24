@@ -62,6 +62,10 @@ const MORE_NOT=/\b(no|not|don'?t|do not|never|nah|maybe) [^.!?,]{0,18}\b(rematch
 export const wantsMore=t=>String(t||'').split(/[.!?,;]+/).some(c=>MORE.test(c)&&!MORE_NOT.test(c));
 // riddles that take some thought, for "a hard one"
 const HARD=['silence','your word','the letter M','a stamp','a candle','darkness','your name','a hole','your age'];
+// "I'm not doing another round" is a no, although it has "another round" in it
+// a game's name in talk about the last one ("who picks a vacuum for twenty questions?", "did we do a riddle?") doesn't start it
+export const ABOUT_LAST=/\bwho (?:even |the hell )?(?:picks|chooses|does|would (?:even )?(?:pick|choose))\b|\bdid (?:we|you|i)(?: just| even)? (?:do|play|have|finish|answer)\b|\b(?:didn'?t|never) (?:even )?(?:answer|finish) (?:the|that)\b/i;
+export const NO_MORE=/\b(?:i'?m not|i am not|not (?:doing|playing|up for|in the mood for)|don'?t (?:want|wanna|need|feel like)|do not want|no more|won'?t (?:do|play)|never (?:doing|playing)|done with)\b(?![^.!?,;]*\b(?:los\w+|fall\w*|get\w*)\b)[^.!?,;]{0,18}\b(?:another|rematch|rounds?|one more|games?|again)\b/i;
 const NO=/\b(no|nah|nope|not now|i'?m (good|done)|enough|later)\b/i;
 
 export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
@@ -167,17 +171,17 @@ export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
   const r=j.reply?ends(j.reply)+' ':'';
   if(j.result==='unclear'){if(++g.idle>3)return paused(g);save();return flat(`${r}${pick(['So, was I right?','Well? Did I get it?','Come on, was that the lie?'])}`)}
   g.lie=j.result==='right'?g.pick:j.lie>=1&&j.lie<=3&&j.lie!==g.pick?j.lie:0;g.won=j.result==='right';over('mine');
-  return flat(`${g.won?pick(['Knew it. That\'s my point.','Ha. Got you.','Of course I am.']):`${pick(['Ugh, you got me.','Damn. You fooled me.','Fine, you win that one.'])}${g.lie?` So number ${N[g.lie]} was the lie.`:''}`} ${r}${pick(['Want one from me, or tell me three more?','Your turn again, or mine?'])}`)}
+  return flat(`${g.won?pick(['Knew it. That\'s my point.','Ha. Got you.','Got it. That one\'s mine.']):`${pick(['Ugh, you got me.','Damn. You fooled me.','Fine, you win that one.'])}${g.lie?` So number ${N[g.lie]} was the lie.`:''}`} ${r}${pick(['Want one from me, or tell me three more?','Your turn again, or mine?'])}`)}
 
  // returns {cue,tail,len} when it handled the message
  async function prep(t){
   after='';let g=S.game;const kinds=['riddle','rps','chain','mine','hang'];
   if(g&&!kinds.includes(g.kind)){if(g.kind==='2t'&&!g.awaiting&&MINE.test(t)&&!/\byou go first\b|\bmy turn to (pick|guess|choose|answer)\b/i.test(t)&&(!wantsMore(t)||/\b(you guess|guess mine|tell you)\b/i.test(t))){put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}return null}
   const m=S.mini;if(m&&!g){
-   const n=m.turns=(m.turns||0)+1,fresh=Date.now()-m.at<5*60e3&&n<=6,about=/\b(told you|i'?d win|i won|you won|i win|(zero|one|two|three) (to|-) ?(zero|one|two|three))\b/i.test(t),more=fresh&&(wantsMore(t)||n===1&&!about&&AGAIN.test(t)&&!NO.test(t)&&t.split(/\s+/).length<10);
+   const n=m.turns=(m.turns||0)+1,fresh=Date.now()-m.at<5*60e3&&n<=6,about=/\b(told you|i'?d win|i won|you won|i win|(zero|one|two|three) (to|-) ?(zero|one|two|three))\b/i.test(t),more=fresh&&!NO_MORE.test(t)&&(wantsMore(t)||n===1&&!about&&AGAIN.test(t)&&!NO.test(t)&&t.split(/\s+/).length<10);
    if(!fresh)S.mini=null;
    else if(m.kind==='mine'&&!NO.test(t)&&(/\b(my turn|mine|i'?ll (go|tell|give|do)|you guess|three more|i('| ha)ve got|i got (another|one|some|three|two truths))\b/i.test(t)||/^\W*(okay|ok|um|uh)?\W*one,/i.test(t))&&!/\?|\b(wait|you (said|guessed)|so you)\b/i.test(t)&&!/\byour turn\b|\bfrom you\b/i.test(t)){S.mini=null;put({kind:'mine',stage:'wait',idle:0});return mine(S.game,t)}
-   else if(m.kind==='mine'&&(more||fresh&&n<4&&!NO.test(t)&&!/\b(you (said|guessed)|so you|did you)\b/i.test(t)&&/\b(your turn|from you|one from you|you go|do one|give me (one|another|three)|yours)\b/i.test(t))){S.mini=null;save();return{start:'two truths and a lie'}}
+   else if(m.kind==='mine'&&!NO_MORE.test(t)&&(more||fresh&&n<4&&!NO.test(t)&&!/\b(you (said|guessed)|so you|did you)\b/i.test(t)&&/\b(your turn|from you|one from you|you go|do one|give me (one|another|three)|yours)\b/i.test(t))){S.mini=null;save();return{start:'two truths and a lie'}}
    else if(more){S.mini=null;save();
     if(m.kind==='trivia'){S.again={kind:'trivia',at:Date.now(),turns:0,end:''};return null}
     return m.kind==='riddle'?newRiddle(false,t):m.kind==='hang'?newHang(t,true):m.kind==='rps'?(put({kind:'rps',best:3,you:0,me:0,idle:0}),rps(S.game,t,true)):m.kind==='chain'?(put({kind:'chain',used:[],need:'',idle:0}),chain(S.game,t,true)):null}
@@ -185,7 +189,7 @@ export function createMini({S,save,ask,err=()=>{},keep=()=>{}}){
     return m.kind==='trivia'?line(' The trivia duel was stopped early and it stays that way: nobody won it. Where it stopped is read out right after your words. React in under 10 words, with no score, and don\'t say anyone won.',m.fin,'short',/\b(won|win|winner|zero|one|two|three|four|five|scores?)\b/i)
      :line(' The match is over and the result stands, whatever they say: never say it isn\'t over or that it went another way. You never miscounted. The result is read out right after your words. React in under 10 words, with no throws and no score.',m.fin+' Rematch?','short',RPS_BAN)}
    else{save();after=` The ${NAMES[m.kind]} is over${m.fin?' and the result stands':''}. No game is running: don't start one, and give no new riddle, throw, word, question or score of your own. If they want another they only have to say so.`}}
-  if(START.riddle.test(t)&&g?.kind!=='riddle'&&!/\b(i have|i'?ve got|i got|here'?s|my)\b[^.?!]*\briddle/i.test(t))return newRiddle(true,t);
+  if(START.riddle.test(t)&&!ABOUT_LAST.test(t)&&g?.kind!=='riddle'&&!/\b(i have|i'?ve got|i got|here'?s|my)\b[^.?!]*\briddle/i.test(t))return newRiddle(true,t);
   if(START.rps.test(t)&&g?.kind!=='rps'){const b=norm(t).match(/ (?:best|first) (?:of|out of|to) (three|five|seven|3|5|7) /),n=b?({three:3,five:5,seven:7})[b[1]]||+b[1]:3;put({kind:'rps',best:n,you:0,me:0,idle:0});return rps(S.game,t,true)}
   if(START.hang.test(t)&&g?.kind!=='hang'&&/\b(play|let'?s|do|try|start|want|game|up for|how about)\b|^\W*hang ?man\W*$/i.test(t)&&!MINE.test(t)&&!/\b(played|yesterday|last (night|time|week)|don'?t|not)\b/i.test(t))return newHang(t);
   if(START.chain.test(t)&&g?.kind!=='chain'&&/\b(play|let'?s|do|try|start|want|game)\b/i.test(t)&&/\banimals?\b/i.test(t)){put({kind:'chain',used:[],need:'',idle:0});return chain(S.game,t,true)}
