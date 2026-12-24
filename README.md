@@ -29,6 +29,10 @@ The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed
 
 The photo and position come from a "source", described at the top of `tour.js`. `phoneSource` is the phone's; Ray-Ban glasses would be a second one with the same four functions. Street names come from OpenStreetMap's Nominatim, which is meant for light use, so a public release needs its own address service.
 
+## Glasses and filming
+
+`hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound. The conversation there is live; the view through the lens is simulated, and the recording is labelled that way.
+
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.
