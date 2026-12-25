@@ -352,13 +352,14 @@ export function startHud(app) {
   function sheet() { document.querySelector('.filmDone')?.close(); const box = el('dialog', '', 'filmDone'); document.body.append(box); return box; }
   async function list() { // every take still on this device
     const box = sheet(), rows = el('div', '', 'filmTakes'), close = el('button', 'Close', 'ib'); box.onclose = () => box.remove(); close.type = 'button'; close.onclick = () => box.close();
-    for (const t of await store.list()) { const b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (t.saved ? '' : ' · not saved yet'), 'ib'); b.type = 'button'; b.onclick = async () => { const v = await store.video(t); if (v.size) done(t, v); else { await store.drop(t.id); count(); list(); } }; rows.append(b); }
+    for (const t of await store.list()) { const b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (t.saved ? '' : ' · not saved yet'), 'ib'); b.type = 'button'; const open = async (send) => { const v = await store.video(t); if (v.size) done(t, v, send); else { await store.drop(t.id); count(); list(); } }; b.onclick = () => open(false);
+      const s = el('button', 'Send to Claude', 'ib'), line = el('div', '', 'filmTake'); s.type = 'button'; s.onclick = () => open(true); line.append(b, s); rows.append(line); }
     if (!rows.children.length) rows.append(el('p', 'No takes on this device.'));
     box.append(rows, close); box.showModal();
   }
-  function done(take, blob) {
+  function done(take, blob, send) { // send: start sending it at once
     const name = (ROOM ? 'reina-' : 'reina-glasses-') + take.id.slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
-    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', size(blob.size) + (take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.')), more = el('div', '', 'row');
+    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', size(blob.size) + (take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.')), more = el('div', '', 'row'), facts = el('p');
     v.src = url; v.controls = true; v.playsInline = true; say.setAttribute('role', 'status'); more.hidden = true;
     const mk = (to, t, f) => { const b = el('button', t, 'ib'); b.type = 'button'; b.onclick = () => f(b); to.append(b); return b; };
     const saved = () => { take.saved = true; if (!take.lost) store.put(take).catch(() => {}); };
@@ -376,12 +377,14 @@ export function startHud(app) {
     });
     const open = el('a', 'Open video', 'ib'); open.href = url; open.target = '_blank'; open.rel = 'noopener'; more.append(open);
     const down = el('a', 'Download', 'ib'); down.href = url; down.download = name; more.append(down);
-    mk(more, 'Send to Claude', async (b) => { // goes to the private log repository, with the key already saved in this browser
+    const bSend = mk(row, 'Send to Claude', async (b) => { // goes to the private log repository, with the key already saved in this browser
       b.disabled = true; try { await app.send(name, blob, (k) => { say.textContent = `Sending… ${Math.round(k * 100)}%. Keep this page open.`; }); saved(); say.textContent = 'Sent to your private log. Tell Claude “take sent” and it can give you the file.'; }
       catch (e) { app.note('send', e); say.textContent = `Sending failed (${e.message}). Your take is still here.`; } b.disabled = false; });
+    // the video's own size, so a copy that some app shrank on the way can be told from the take itself
+    v.onloadedmetadata = () => { if (v.videoWidth) facts.textContent = `${v.videoWidth} x ${v.videoHeight}`; };
     let sure = false; mk(row, 'Delete', async (b) => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } await store.drop(take.id).catch(() => {}); count(); box.close(); });
     mk(row, 'Close', () => box.close()); box.onclose = () => { box.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
-    box.append(v, say, row, more); box.showModal();
+    box.append(v, facts, say, row, more); box.showModal(); if (send) bSend.click();
   }
   setInterval(() => {
     const s = rec ? Math.floor((Date.now() - began) / 1000) : 0;
