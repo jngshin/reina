@@ -7,7 +7,7 @@
 //   ?studio=1  the filming page without a camera: only her, filling the frame in one of her rooms, as in ?clip=1.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261225221245';
+import { makeFire, flame } from './fire.js?v=20261225230819';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 export const FILM = ROOM || q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
@@ -225,14 +225,15 @@ export function startHud(app) {
   function display(t) { // her, her words and the light, as the glasses would add them to the view
     const a = layout(), { words: at, k } = a; words.width(at.width / k); where = a;
     g.globalCompositeOperation = FILM ? 'source-over' : 'lighter'; // in the film her picture carries how solid she is
-    if (worn) { g.save(); g.clip(holes); } g.drawImage(app.canvas, a.x, a.y, a.w, a.h); if (worn) g.restore(); g.globalCompositeOperation = 'lighter';
+    const lead = a.h * (app.canvas.lead || 0); // the glasses' model (lens/model.js) has room for her hand on that side
+    if (worn) { g.save(); g.clip(holes); } g.drawImage(app.canvas, a.x - lead, a.y, a.w + lead, a.h); if (worn) g.restore(); g.globalCompositeOperation = 'lighter';
     if (!app.ready()) { g.font = `500 ${22 * k}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', a.x + a.w / 2, a.y + a.h / 2); }
     light(t, a.light, k);
     const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking);
     if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina']; see = 0.8; }
     if (ls.length) { g.globalAlpha = see; g.font = `600 ${WORDS.size * k}px ${FONT}`; g.textAlign = at.align; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
       ls.forEach((l, i) => g.fillText(l, at.x, at.y - (ls.length - 1 - i) * WORDS.line * k)); g.globalAlpha = 1; }
-    if (!FILM && hintTill > t) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; g.fillText(hint.slice(0, 54), 20, 34); }
+    if (!FILM && hintTill > t) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; let l = '', y = 34; for (const w of hint.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > 560) { g.fillText(l, 20, y); y += 26; l = w; if (y > 90) break; } else l = n; } if (y <= 90) g.fillText(l, 20, y); }
     g.globalCompositeOperation = 'source-over';
   }
   function world(t) { // the camera or video, filling the frame; the lens darkens bright places the way tinted lenses do

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Link Reina to your glasses</title>
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#17101a;color:#f3e9e4;font:17px/1.5 system-ui,sans-serif}
+main{box-sizing:border-box;width:min(100vw,460px);padding:24px;text-align:center}h1{font-size:24px;margin:0 0 8px}p{margin:0 0 16px;color:#cdbfc4}
+button{font:600 18px system-ui;padding:14px 28px;border:0;border-radius:99px;background:#ffd68c;color:#2a1a10;min-height:48px;cursor:pointer}button:focus-visible{outline:3px solid #fff}
+canvas{width:100%;max-width:380px;aspect-ratio:1;background:#fff;border-radius:12px;image-rendering:pixelated}[hidden]{display:none}
+</style>
+</head>
+<body><main>
+<h1>Link Reina to your glasses</h1>
+<p id="say">This shows your Claude and ElevenLabs keys, and what she remembers about you, as a moving code. Only show it to your own glasses.</p>
+<canvas id="qr" hidden aria-label="Moving code for the glasses"></canvas>
+<p><button id="go" type="button">Show the code</button></p>
+</main>
+<script type="module">
+import { pieces } from './handover.js?v=20261225230819';
+import qrcode from './vendor/qrcode.js';
+const $ = (i) => document.getElementById(i), g = $('qr').getContext('2d'); let timer = 0, off = 0;
+function hide(text) { clearInterval(timer); clearTimeout(off); timer = 0; $('qr').hidden = true; g.clearRect(0, 0, $('qr').width, $('qr').height); $('go').textContent = 'Show the code'; if (text) $('say').textContent = text; }
+$('go').onclick = async () => {
+  if (timer) return hide('Hidden.');
+  const { list, missing } = await pieces();
+  if (missing.length) { $('say').textContent = `This browser has no ${missing.map((k) => (k === 'a' ? 'Claude' : 'ElevenLabs')).join(' or ')} key yet. Open this page in the same browser where you talk to Reina.`; return; }
+  const codes = list.map((t) => { const q = qrcode(0, 'L'); q.addData(t, 'Byte'); q.make(); return q; }); let i = 0;
+  const show = () => { const q = codes[i++ % codes.length], n = q.getModuleCount(), s = 10, m = 4; $('qr').width = $('qr').height = (n + 2 * m) * s; g.fillStyle = '#fff'; g.fillRect(0, 0, 9999, 9999); g.fillStyle = '#000'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + m) * s, (y + m) * s, s, s); };
+  $('qr').hidden = false; show(); timer = setInterval(show, 220); off = setTimeout(() => hide('Hidden after three minutes.'), 180000);
+  $('go').textContent = 'Hide'; $('say').textContent = 'On the glasses, pinch, then look at the code from about a forearm away until they say Linked.';
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && timer) hide('Hidden.'); });
+</script>
+</body>
+</html>

@@ -194,5 +194,5 @@ export function makeTie(vrm, { power = 'medium', light = null } = {}) {
     draw();
   }
   const tip = () => ({ outX: x[N * 3], outZ: x[N * 3 + 2] - under(x[N * 3], x[N * 3 + 1]) });
-  return { update, tip, rest: () => { at.array.set(rest); nor.array.set(restN); at.needsUpdate = nor.needsUpdate = true; shadow.visible = false; } };
+  return { update, tip, under, low, knot, rest: () => { at.array.set(rest); nor.array.set(restN); at.needsUpdate = nor.needsUpdate = true; shadow.visible = false; } };
 }
