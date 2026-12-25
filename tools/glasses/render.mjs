@@ -5,47 +5,10 @@
 //
 // Run it again whenever her look changes. SIZE is the picture's side in pixels (264 is also the largest square Meta allows
 // for a video sent from an iPhone app, so the same pictures fit that route).
-import { createRequire } from 'node:module';
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), out = path.resolve(process.argv[2] || path.join(root, 'lens/figure'));
-const NP = process.env.NP, KEY = fs.readFileSync(process.env.MODEL_KEY, 'utf8').trim(), SIZE = +(process.env.SIZE || 264), ONLY = process.env.ONLY || '';
-const LOOP = { seconds: 8, fps: 8 }, ACT_FPS = 12;
-
-// Changes made to avatar.js on its way to the browser: the clock is ours, her idle movement repeats exactly every LOOP.seconds,
-// and her eyes, lids and mouth go where we put them (window.R).
-function forFilm(src) {
-  const swap = (a, b) => { if (!src.includes(a)) throw new Error('avatar.js changed, update render.mjs: ' + a.slice(0, 60)); src = src.replace(a, b); };
-  swap(/const drift = .*\n/.exec(src)[0], `const drift = (n, speed) => { const w = 6.28318 / ${LOOP.seconds}; return 0.6 * (Math.sin(t * w + phase[n * 3]) + 0.45 * Math.sin(t * w * 2 + phase[n * 3 + 1])); };\n`);
-  swap('breathLen = rand(3.6, 5)', `breathLen = ${LOOP.seconds / 2}`); swap('breathLen = 4.2', `breathLen = ${LOOP.seconds / 2}`);
-  swap('if (nextLean <= 0)', 'if (false)');
-  swap('eyeX = e.x; eyeY = e.y; eyeGoalX = e.goalX; eyeGoalY = e.goalY;', 'if (R.eye) { [eyeX, eyeY] = R.eye; eyeGoalX = eyeGoalY = 0; } else { eyeX = e.x; eyeY = e.y; eyeGoalX = e.goalX; eyeGoalY = e.goalY; }');
-  swap('look.set(Math.tan(eyeX * DEG)', 'look.set(Math.tan((eyeX - 6) * DEG)'); // turned as she is here, her irises would otherwise sit in the corners of her eyes
-  swap('function doBlink() {', 'function doBlink() { if (R.eye) return;');
-  swap("setExpr('blink', Math.max(", "setExpr('blink', Math.max(R.shut || 0, ");
-  swap('voice = window.reinaVoice?.() || null;', 'voice = R.voice || null;');
-  swap('pickMood(dt); moveIdle(dt); moveBody(dt); moveFace(dt);', 'pickMood(dt); if (!R.still) { moveIdle(dt); moveBody(dt); } moveFace(dt);');
-  swap('hairDt += dt; hairTurn = !hairTurn;', 'if (!R.still) hairDt += dt; hairTurn = !hairTurn;');
-  swap('if (!thinHair || hairTurn) {', 'if (!R.still) {'); swap('tie?.update(dt,', 'if (!R.still) tie?.update(dt,');
-  swap('requestAnimationFrame(tick);\n    if', 'return;\n    if');
-  swap('  return { setMood(m)', '  window.R.film = { step, draw() { renderer.render(scene, camera); finish?.(); }, camera, THREE, get vrm() { return vrm; } };\n  return { setMood(m)');
-  return src;
-}
-const PAGE = `<!doctype html><body style="margin:0;background:#000"><div style="width:${SIZE * 2}px;height:${SIZE * 2}px"><canvas id="c"></canvas></div>
-<script type="importmap">{"imports":{"three":"/np/three/build/three.module.js","three/addons/":"/np/three/examples/jsm/","@pixiv/three-vrm":"/np/@pixiv/three-vrm/lib/three-vrm.module.min.js"}}</script>
-<script type="module">
-let seed = 7; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-window.R = {}; window.reinaScene = () => ({ phase: 'speaking', live: true, you: false, youMs: 0, quietMs: 0 }); // 'speaking' keeps her idle habits away
-const [{ view }, { startAvatar }] = await Promise.all([import('/hud.js'), import('/avatar.js')]);
-const b = new Uint8Array(await (await fetch('/models/reina.vrm.enc')).arrayBuffer()), raw = Uint8Array.from(atob(window.KEY.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - window.KEY.length % 4) % 4)), (c) => c.charCodeAt(0));
-const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), b.slice(12));
-R.av = startAvatar({ canvas: document.querySelector('#c'), data, view, onReady: () => { R.av?.setIntensity(1); R.ready = true; }, onFail: (e) => { R.failed = String(e); } });
-</script>`;
-const types = { '.js': 'text/javascript', '.html': 'text/html' };
-const server = http.createServer((q, s) => {
-  const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(PAGE);
-  fs.readFile(u.startsWith('/np/') ? path.join(NP, u.slice(4)) : path.join(root, u), (e, d) => { if (e) return s.writeHead(404).end(); if (u === '/avatar.js') d = forFilm(String(d)); s.writeHead(200, { 'content-type': types[path.extname(u)] || 'application/octet-stream' }).end(d); });
-}).listen(0);
+import fs from 'node:fs'; import path from 'node:path';
+import { onStage, root } from './stage.mjs';
+const out = path.resolve(process.argv[2] || path.join(root, 'lens/figure')), SIZE = +(process.env.SIZE || 264), ONLY = process.env.ONLY || '';
+const LOOP = { seconds: 8, fps: 8 }, ACT_FPS = 24;
 
 /* ---------- runs in the page ---------- */
 async function film({ SIZE, LOOP, ACT_FPS, ONLY }) {
@@ -100,23 +63,17 @@ async function film({ SIZE, LOOP, ACT_FPS, ONLY }) {
   if (!ONLY || ONLY === 'acts') {
     info.acts = {}; R.eye = null;
     for (const [name, take, len] of [['surprised', 0, 1.8], ['ponder', 1, 2.7], ['aha', 0, 2], ['hmph', 0, 3.1]]) {
-      run(2); const was = Math.random; Math.random = () => (name === 'aha' ? 0.49 : 0.5); // which side she plays it to, at its middle pace
+      run(2); R.luck = name === 'aha' ? 0.49 : 0.5; // which side she plays it to, at its middle pace
       av.perform(name, take); const pics = [], at = []; for (let i = 0; i < len * ACT_FPS; i++) { run(1 / ACT_FPS); shoot(); pics.push(copy()); at.push(marks()); }
-      Math.random = was; info.acts[name] = { fps: ACT_FPS, take, at }; sheets['act-' + name] = webp(sheet(pics, SIZE, SIZE, 6), 0.6);
+      R.luck = null; info.acts[name] = { fps: ACT_FPS, take, at }; sheets['act-' + name] = webp(sheet(pics, SIZE, SIZE, 6), 0.6);
     }
   }
   return { sheets, info };
 }
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-try {
-  const page = await browser.newPage({ viewport: { width: SIZE * 2, height: SIZE * 2 } });
-  page.on('pageerror', (e) => console.error('page:', e.message)); await page.addInitScript((k) => { window.KEY = k; }, KEY);
-  await page.goto(`http://localhost:${server.address().port}/?hud=1`);
-  await page.waitForFunction(() => window.R?.ready || window.R?.failed, null, { timeout: 120000, polling: 200 });
-  const failed = await page.evaluate(() => R.failed); if (failed) throw new Error(failed);
+await onStage({ size: SIZE, seconds: LOOP.seconds }, async (page) => {
   const { sheets, info } = await page.evaluate(film, { SIZE, LOOP, ACT_FPS, ONLY });
   fs.mkdirSync(out, { recursive: true });
   for (const [k, b] of Object.entries(sheets)) { const d = Buffer.from(b, 'base64'); fs.writeFileSync(path.join(out, k + '.webp'), d); console.log(k.padEnd(14), Math.round(d.length / 1024) + ' KB'); }
-  if (!ONLY) fs.writeFileSync(path.join(out, 'figure.json'), JSON.stringify(info) + '\n'); else console.log(JSON.stringify(info).slice(0, 700));
-} finally { await browser.close(); server.close(); }
+  const list = path.join(out, 'figure.json'); fs.writeFileSync(list, JSON.stringify(ONLY ? { ...JSON.parse(fs.readFileSync(list)), ...info } : info) + '\n');
+});

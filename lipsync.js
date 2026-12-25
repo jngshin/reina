@@ -1,7 +1,7 @@
 // What her mouth should be doing at any moment, worked out from the letter timings that come with her voice.
 // add() queues letters against the audio clock; sample() reads them back. No page or 3D code in here.
 
-import { CHANNELS, TARGET, isVowel, soundsOf } from './phones.js?v=20261225201036';
+import { CHANNELS, TARGET, isVowel, soundsOf } from './phones.js?v=20261225211030';
 
 const VOWELS = 'aeiouy';
 const isLetter = (c) => !!c && /\p{L}/u.test(c);
