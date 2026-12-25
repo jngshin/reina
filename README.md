@@ -23,7 +23,7 @@ Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
-The night study, kitchen, beach, apartment and cityscape are made the newer way, at real size for the upright recording pages: `scene.py` lays the room out in Blender with the camera she is filmed with and also saves how far away everything is, `jobs.py` and `paint.py` paint over it twice (small, then 1664 x 1344), and `lens.py` puts the far view softly out of focus (`clear=` keeps leaves and thin things in front of it sharp). In a light pool's `glow`, `air` is how much of it also spills over her.
+All of them are made the newer way, at real size for the upright recording pages: `scene.py` lays the room out in Blender with the camera she is filmed with and also saves how far away everything is, `jobs.py` and `paint.py` paint over it twice (small, then 1664 x 1344), and `lens.py` puts the far view softly out of focus (`clear=` keeps leaves and thin things in front of it sharp). `scene.py park-day` and `jobs.py park-day:small` do the same for daylight, with no lamps. In a light pool's `glow`, `air` is how much of it also spills over her.
 
 ## Tour guide
 
