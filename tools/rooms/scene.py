@@ -188,8 +188,8 @@ if L == 'study':
     desk(.2, 1.5, 4.55, 5.2); [box(.72, .96, 4.8, 4.96, .75+i*.034, .783+i*.034, COL[i*2], .003) for i in range(4)]; box(1.05, 1.35, 4.7, 4.92, .75, .77, PAPER)
     cyl(.43, 4.8, .75, .77, .06, BRASS); cyl(.43, 4.8, .77, 1.1, .009, BRASS); box(.33, .53, 4.795, 4.805, 1.09, 1.105, BRASS, .003); [candle(.43+d, 4.8, z) for d, z in ((-.095, 1.1), (0, 1.13), (.095, 1.1))]
     light(-1.6, 3.0, 2.4, 10, .4)
-if L == 'campfire': # seen from low down, as if sitting on the ground, so the flames stand beside her face
-    EYE = .80; skyplane([(-.03, (.045, .07, .15)), (.03, (.035, .06, .15)), (.12, (.014, .026, .085)), (.26, (.006, .010, .038))])
+if L == 'campfire': # seen from low down, as if sitting on the ground, so the fire stands beside her face; its flames are not here: flame.py makes them and fire.js plays them over the painting
+    EYE = .55; skyplane([(-.03, (.045, .07, .15)), (.03, (.035, .06, .15)), (.12, (.014, .026, .085)), (.26, (.006, .010, .038))])
     for _ in range(420): x, z = R.uniform(-150, 150), R.uniform(20, 78); ball(x, 296, z, R.choice([.12, .16, .2, .34]), mat((.75, .85, 1), 1, 3), 1, False)
     ro = mat((.018, .028, .055), 1); [cyl(x, 230, -5, h, w, ro, 1) for x, h, w in ((-62, 26, 50), (-20, 20, 44), (22, 33, 52), (64, 27, 50))] # far mountains
     gr = mat((.035, .045, .022), 1); box(-60, 60, -1, 30, -.3, 0, gr, 0); wa = mat((.02, .035, .07), .12); box(-90, 90, 30, 200, -.3, -.05, wa, 0)
@@ -197,19 +197,16 @@ if L == 'campfire': # seen from low down, as if sitting on the ground, so the fl
     def pine(x, y, h, w):
         tube([(x, y, 0), (x, y, h)], .035*h**.5+.02, bk, .01); n = 13
         for i in range(n): t = i/n; q = w*(1-t)**.85; cyl(x, y, h*(.16+.8*t), h*(.16+.8*t)+h*.13, q, R.choice(nd), q*.12); leaves(x, y, h*(.18+.8*t), q*.95, 260, R.choice(nd), .05+y*.003, .22)
-    [pine(x, y, h, h*.19) for x, y, h in ((-2.9, 9, 5.2), (-4.3, 12, 7), (-2.6, 15, 6.4), (-6, 18, 8), (3.6, 11, 6), (4.8, 15, 7.5), (2.95, 19, 6), (-1.7, 24, 5.6), (6.5, 22, 8), (1.5, 27, 4.6), (-.2, 28, 4.2))]
+    [pine(x, y, h, h*.19) for x, y, h in ((-3.6, 11, 5.6), (-4.3, 12, 7), (-2.6, 15, 6.4), (-6, 18, 8), (3.6, 11, 6), (4.8, 15, 7.5), (2.95, 19, 6), (-1.7, 24, 5.6), (6.5, 22, 8), (1.5, 27, 4.6), (-.2, 28, 4.2))]
     tube([(-1.75, 6.6, -.1), (-1.72, 6.6, 1.6), (-1.8, 6.6, 4)], .17, bk, .13); tube([(1.95, 7.6, -.1), (1.98, 7.6, 1.6), (1.9, 7.6, 4)], .15, bk, .12) # two big trunks catching the light
-    X, Y = -.56, 5.5; [ball(X+math.cos(a)*.36, Y+math.sin(a)*.36, .05, R.uniform(.075, .11), mat((.15, .13, .12), .95), .75) for a in [i*6.283/12 for i in range(12)]]
-    lg = mat((.09, .045, .02), .9); [tube([(X+math.cos(a)*.27, Y+math.sin(a)*.27, .06), (X-math.cos(a)*.03, Y-math.sin(a)*.03, .50)], .042, lg, .034) for a in [i*6.283/7+.3 for i in range(7)]]
-    for i in range(30): # tongues of flame, pale inside and orange outside
-        a, q = R.uniform(0, 6.283), R.uniform(0, .17); h = R.uniform(.45, 1.12)*(1-q*2.4); x, y = X+math.cos(a)*q, Y+math.sin(a)*q; w = R.uniform(-.05, .05); c = (1, .50, .10) if q < .07 else (1, .20, .015)
-        tube([(x, y, .12), (x+w*.4, y, .12+h*.35), (x-w*.5, y, .12+h*.7), (x+w*.7, y, .12+h)], .062, mat(c, 1, 2.6 if q < .07 else 1.5), .003); bpy.context.scene.collection.objects[-1].visible_shadow = False
-    [ball(X+R.gauss(0, .16)+z*.05, Y+R.uniform(-.2, .2), .9+z, .007, mat((1, .5, .14), 1, 14), 1, False) for z in [R.uniform(.1, 1.3) for _ in range(38)]]
-    light(X, Y-.05, .62, 120, .16, (1, .47, .16)); light(X, Y-.5, .9, 45, .3, (1, .47, .16))
-    cv = mat((.42, .33, .20), .95); V = [(.42, 7.0, 0), (2.0, 7.4, 0), (1.12, 7.1, 1.36), (.75, 9.2, 0), (2.4, 9.4, 0), (1.5, 9.3, 1.36)]; me = bpy.data.meshes.new('t'); me.from_pydata(V, [], [(0, 2, 5, 3), (1, 4, 5, 2), (3, 5, 4), (0, 1, 2)]); o = bpy.data.objects.new('t', me); S.collection.objects.link(o); me.materials.append(cv)
-    dk = mat((.03, .02, .018), 1); me = bpy.data.meshes.new('d'); me.from_pydata([(.92, 6.98, 0), (1.42, 7.1, 0), (1.13, 7.02, 1.02)], [], [(0, 1, 2)]); o = bpy.data.objects.new('d', me); S.collection.objects.link(o); me.materials.append(dk) # its open door
-    tube([(.35, 5.9, .17), (1.35, 6.2, .17)], .15, bk, .14); tube([(-1.55, 5.7, .16), (-1.1, 6.5, .16)], .14, bk, .13) # logs to sit on
-    [leaves(R.uniform(-3, 3), R.uniform(4, 9), .03, .2, 30, R.choice(nd), .05, .5) for _ in range(90)]; box(.62, .92, 5.95, 6.25, .31, .36, mat((.30, .07, .05), 1), .02); cyl(.50, 5.93, .32, .41, .04, mat((.35, .40, .42), .4))
+    X, Y = -.93, 9.0; [ball(X+math.cos(a)*.36, Y+math.sin(a)*.36, .05, R.uniform(.075, .11), mat((.15, .13, .12), .95), .75) for a in [i*6.283/12 for i in range(12)]]
+    lg = mat((.09, .045, .02), .9); [tube([(X+math.cos(a)*.27, Y+math.sin(a)*.27, .06), (X-math.cos(a)*.03, Y-math.sin(a)*.03, .20)], .038, lg, .034) for a in [i*6.283/7+.3 for i in range(7)]]
+    [ball(X+R.gauss(0, .11), Y+R.gauss(0, .09), .07+R.uniform(0, .05), R.uniform(.02, .035), mat((1, .22, .02), 1, 2.5), .8, False) for _ in range(26)] # glowing coals
+    light(X, Y-.05, .55, 130, .16, (1, .47, .16)); light(X, Y-.6, .8, 50, .3, (1, .47, .16))
+    cv = mat((.42, .33, .20), .95); V = [(.75, 10.4, 0), (2.4, 10.8, 0), (1.5, 10.5, 1.36), (1.1, 12.6, 0), (2.8, 12.8, 0), (1.9, 12.7, 1.36)]; me = bpy.data.meshes.new('t'); me.from_pydata(V, [], [(0, 2, 5, 3), (1, 4, 5, 2), (3, 5, 4), (0, 1, 2)]); o = bpy.data.objects.new('t', me); S.collection.objects.link(o); me.materials.append(cv)
+    dk = mat((.03, .02, .018), 1); me = bpy.data.meshes.new('d'); me.from_pydata([(1.27, 10.38, 0), (1.8, 10.5, 0), (1.51, 10.42, 1.02)], [], [(0, 1, 2)]); o = bpy.data.objects.new('d', me); S.collection.objects.link(o); me.materials.append(dk) # its open door
+    tube([(.15, 8.9, .17), (1.2, 9.3, .17)], .15, bk, .14); tube([(-2.3, 8.9, .16), (-1.75, 9.8, .16)], .14, bk, .13) # logs to sit on
+    [leaves(R.uniform(-3, 3), R.uniform(4, 11), .03, .2, 30, R.choice(nd), .05, .5) for _ in range(130)]; box(.5, .85, 8.95, 9.25, .31, .36, mat((.30, .07, .05), 1), .02); cyl(.36, 8.95, .32, .41, .04, mat((.35, .40, .42), .4))
 S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.62, .72, .88, 1) if DAY else (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = dict(park=1, kitchen=.6, apartment=.4)[L] if DAY else .9 if L == 'park' else .5 if L == 'campfire' else .22
 if ref: person()
 cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, 0, EYE); cam.rotation_euler = (math.pi/2, 0, 0); cd.sensor_fit = 'VERTICAL'; cd.angle = 2*math.atan(.2275); cd.clip_end = 900

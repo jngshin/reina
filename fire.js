@@ -1,34 +1,26 @@
-// A painted campfire that moves. The flames in the picture are drawn again in thin rows that sway more the higher they
-// are, inside a soft-edged patch, with a few embers rising out of them. It is one small canvas, so it costs very little.
-// where: x, y, w, h = the patch around the flames in percent of the picture, its lower edge where the flames start.
+// The campfire. Its flames are a real simulation (tools/rooms/flame.py) kept as one sheet of small see-through pictures,
+// three seconds that loop, played over a painting that has only glowing coals. A few embers rise out of it.
+// where: x = middle and y = foot of the flames, w = width of the sheet's pictures, all in percent of the room's picture.
+const COLS = 9, FRAMES = 72, FPS = 24, UP = 1.7; // UP: how far above the flames the embers may go
+// how much light the flames give in each picture, 100 = average (tools/rooms/flames.py prints this)
+const LIGHT = [85, 84, 84, 84, 85, 85, 85, 87, 90, 93, 96, 99, 100, 100, 98, 96, 93, 91, 91, 91, 93, 96, 98, 99, 98, 96, 95, 95, 97, 101, 106, 113, 119, 124, 127, 128, 127, 124, 122, 121, 120, 118, 118, 118, 119, 118, 117, 114, 110, 107, 105, 104, 105, 107, 108, 108, 105, 101, 94, 87, 81, 77, 75, 76, 79, 85, 89, 93, 94, 92, 89, 87];
 
-// How bright the fire is at a moment, around 1. rooms.js, hud.js and roomlight.js all use it, so the glow and the light on her move together.
-export const flame = (s) => 1 + 0.45 * Math.sin(s * 2.3) + 0.3 * Math.sin(s * 5.9 + 1.3) + 0.25 * Math.sin(s * 11.3 + 4);
+// How bright the fire is at a moment, around 1. The glow in rooms.js and hud.js and the light on her in roomlight.js all follow it.
+export function flame(s) { const f = s * FPS, i = Math.floor(f), at = (n) => LIGHT[n % LIGHT.length]; return (at(i) + (at(i + 1) - at(i)) * (f - i)) / 100; }
 
-export function makeFire(img, where) {
-  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-  const x = Math.round(where.x / 100 * W), y = Math.round(where.y / 100 * H), w = Math.round(where.w / 100 * W), h = Math.round(where.h / 100 * H);
-  const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), soft = document.createElement('canvas'), m = soft.getContext('2d');
-  canvas.width = soft.width = w; canvas.height = soft.height = h;
-  // the soft edge: clear at the sides and the top, and at the bottom, where the logs must stay still
-  m.fillStyle = '#000'; m.filter = 'none'; m.fillRect(0, 0, w, h); m.globalCompositeOperation = 'destination-in';
-  const fade = (x1, y1, a, b) => { const f = m.createLinearGradient(0, 0, x1, y1); f.addColorStop(0, '#0000'); f.addColorStop(a, '#000'); f.addColorStop(b, '#000'); f.addColorStop(1, '#0000'); m.fillStyle = f; m.fillRect(0, 0, w, h); };
-  fade(w, 0, 0.2, 0.8); fade(0, h, 0.14, 0.84);
-  const embers = Array.from({ length: 16 }, (_, i) => ({ at: (i * 0.618) % 1, from: 0.5 + (((i * 0.377) % 1) - 0.5) * 0.3, lean: ((i * 0.733) % 1) - 0.45, pace: 0.16 + ((i * 0.291) % 1) * 0.16, size: 0.8 + ((i * 0.533) % 1) * 0.9 }));
-
+export async function makeFire(where, version) {
+  const sheet = new Image(); sheet.src = `./rooms/fire.webp?r=${version}`; await sheet.decode();
+  const w = sheet.naturalWidth / COLS, h = sheet.naturalHeight / (FRAMES / COLS), H = Math.round(h * UP);
+  const canvas = document.createElement('canvas'), g = canvas.getContext('2d'); canvas.width = w; canvas.height = H;
+  const embers = Array.from({ length: 9 }, (_, i) => ({ at: (i * 0.618) % 1, from: 0.5 + (((i * 0.377) % 1) - 0.5) * 0.25, lean: ((i * 0.733) % 1) - 0.4, pace: 0.2 + ((i * 0.291) % 1) * 0.2, size: 0.5 + ((i * 0.533) % 1) * 0.5 }));
   function draw(s) {
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
-    for (let r = 0; r < h; r += 2) {
-      const up = 1 - r / h, sway = up * w * (0.045 * Math.sin(up * 8 - s * 5.2) + 0.028 * Math.sin(up * 17 - s * 8.1 + 1));
-      const lift = up * h * 0.018 * Math.sin(s * 6.1 + up * 5);
-      g.drawImage(img, x, Math.max(0, y + r + lift), w, 2, sway, r, w, 2.5);
-    }
-    g.globalCompositeOperation = 'destination-in'; g.drawImage(soft, 0, 0);
-    g.globalCompositeOperation = 'lighter';
-    for (const e of embers) {
-      const p = (s * e.pace + e.at) % 1, ex = (e.from + e.lean * 0.45 * p + 0.035 * Math.sin(p * 9 + e.at * 20)) * w, ey = h * (0.62 - 0.6 * p);
-      g.globalAlpha = Math.sin(p * Math.PI) * 0.85; g.fillStyle = p < 0.5 ? '#ffc067' : '#ff8a3a'; g.beginPath(); g.arc(ex, ey, e.size * (1.2 - 0.5 * p), 0, 7); g.fill();
+    const f = Math.floor(s * FPS) % FRAMES; g.globalAlpha = 1; g.clearRect(0, 0, w, H);
+    g.drawImage(sheet, (f % COLS) * w, Math.floor(f / COLS) * h, w, h, 0, H - h, w, h);
+    g.fillStyle = '#ff9a4a';
+    for (const e of embers) { // each one lives a few seconds, drifts, and dims as it cools
+      const p = (s * e.pace + e.at) % 1; g.globalAlpha = Math.min(1, p * 6) * (1 - p) ** 1.5 * (0.7 + 0.3 * Math.sin(s * 9 + e.at * 40));
+      g.beginPath(); g.arc((e.from + e.lean * 0.6 * p * p + 0.03 * Math.sin(p * 8 + e.at * 20)) * w, H - h * 0.25 - (H - h * 0.27) * p, e.size, 0, 7); g.fill();
     }
   }
-  return { canvas, draw, x: x / W, y: y / H, w: w / W, h: h / H };
+  return { canvas, draw, x: where.x - where.w / 2, y: where.y, w: where.w }; // y is the foot: each page works out the height from its own picture
 }

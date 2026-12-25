@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261225204643';
-import { makeHabits } from './habits.js?v=20261225204643';
-import { makeHands, makeTalk } from './hands.js?v=20261225204643';
-import { makeCreases } from './creases.js?v=20261225204643';
-import { makeMouth, EXTRA } from './mouth.js?v=20261225204643';
-import { makeLayers } from './layers.js?v=20261225204643';
-import { makeRoomLight } from './roomlight.js?v=20261225204643';
-import { makeHair } from './hair.js?v=20261225204643';
-import { makeTie } from './tie.js?v=20261225204643';
-import { makeStance, STAND } from './stance.js?v=20261225204643';
-import { makeEyes } from './eyes.js?v=20261225204643';
-import { makeReactions } from './reactions.js?v=20261225204643';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261225204643';
-import { PLAIN_LIGHT } from './rooms.js?v=20261225204643';
+import { SHAPES } from './lipsync.js?v=20261225221245';
+import { makeHabits } from './habits.js?v=20261225221245';
+import { makeHands, makeTalk } from './hands.js?v=20261225221245';
+import { makeCreases } from './creases.js?v=20261225221245';
+import { makeMouth, EXTRA } from './mouth.js?v=20261225221245';
+import { makeLayers } from './layers.js?v=20261225221245';
+import { makeRoomLight } from './roomlight.js?v=20261225221245';
+import { makeHair } from './hair.js?v=20261225221245';
+import { makeTie } from './tie.js?v=20261225221245';
+import { makeStance, STAND } from './stance.js?v=20261225221245';
+import { makeEyes } from './eyes.js?v=20261225221245';
+import { makeReactions } from './reactions.js?v=20261225221245';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261225221245';
+import { PLAIN_LIGHT } from './rooms.js?v=20261225221245';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
