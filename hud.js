@@ -28,7 +28,7 @@ export const view = HUD ? { zoom: 0.8, yaw: -0.22, finish } : null; // turned ab
 const WIDE = 0.95 / 0.65; // her picture is 0.95 m wide, so a raised hand never hits its edge
 const PLACE = 'reina.film.place';
 // x: her middle; y: where she ends at the bottom; u: size, as pixels per 0.65 m of her; body: as view.zoom. All in the 1080 x 1920 film.
-const START = { x: 743, y: 1460, u: 528, body: 0.8 };
+const START = { x: 715, y: 1680, u: 640, body: 1.2 }, CHEST = { x: 743, y: 1460, u: 528, body: 0.8 }; // Shin picked waist up as the start
 const SAFE = { bottom: 1580, left: 56, right: 950 }; // what TikTok, Reels and Shorts leave uncovered, roughly
 const place = { ...START };
 const FEET = 2.55; // the body value that reaches her shoes
@@ -256,7 +256,7 @@ export function startHud(app) {
   const say = document.createElement('p'); say.textContent = 'Drag her on the picture. Pinch to resize.'; panel.append(say);
   slide('u', 'Size', 260, 1500, 'small to big'); slide('body', 'Body', 0.5, 2.7, 'face to feet');
   const row2 = document.createElement('div'); row2.className = 'row'; const small = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = t; b.onclick = () => { f(); b.blur(); }; row2.append(b); return b; };
-  small('Chest up', () => move({ ...START })); small('Waist up', () => move({ x: 715, y: 1680, u: 640, body: 1.2 })); small('Full body', () => move({ x: 745, y: 1700, u: 560, body: 2.6 })); small('Done', () => arrange(false)).classList.add('done'); panel.append(row2);
+  small('Chest up', () => move({ ...CHEST })); small('Waist up', () => move({ ...START })); small('Full body', () => move({ x: 745, y: 1700, u: 560, body: 2.6 })); small('Done', () => arrange(false)).classList.add('done'); panel.append(row2);
   function arrange(on) { panel.hidden = zones.hidden = !on; bar.hidden = on; if (on) { show(); outline(); } }
   function outline() { const r = out.getBoundingClientRect(); Object.assign(zones.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); }
   addEventListener('resize', () => { if (!zones.hidden) outline(); });
