@@ -28,6 +28,18 @@ body.clip.clipL .callbar,body.clip.clipL .clipHint,body.clip.clipL .clipTake,bod
 body.clip .call{min-height:40px;padding:0 16px;font-size:14px}
 body.clip .clipHint{position:fixed;left:12px;bottom:66px;font:12px/1.4 system-ui,sans-serif;color:#777;max-width:calc((100vw - 100dvh*9/16)/2 - 24px)}
 @media (max-aspect-ratio:12/16){body.clip .clipHint,body.clip .callbar{display:none}}
+/* glasses page (?hud=1) and filming page (?film=1): hud.js draws everything, the normal page sits hidden behind it */
+#hudView{position:fixed;inset:0;margin:auto;max-width:100vw;max-height:100dvh;z-index:4;background:#000}
+body.hud:not(.film) #hudView{width:min(100vw,100dvh);height:min(100vw,100dvh)}
+body.film #hudView{height:min(100dvh,100vw*16/9);aspect-ratio:9/16}
+body.hud{background:#000!important}body.hud .chat,body.hud .callbar,body.hud .nameplate,body.hud .mood,body.hud .tourPlace,body.hud .rooms{visibility:hidden!important}
+body.hud .app{display:block}body.hud .stage{position:fixed;inset:0;background:#000}body.hud .stage::before{display:none}
+body.hud #her,body.hud.tour #her{inset:0 auto auto 0;width:var(--her,264px);height:var(--her,264px);-webkit-mask-image:none;mask-image:none}body.hud #diag{display:none!important}
+.filmBar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 10px}
+.filmBar .ib{background:#1a0c14d9;border-color:#ffffff40;color:#fff}.filmBar .ib[aria-pressed=true]{background:var(--gold);color:#2a0f1c}.filmBar .filmRec{background:#c22f45;border-color:#c22f45;font-weight:600;min-width:96px;font-variant-numeric:tabular-nums}.filmBar .filmRec.on{background:#fff;color:#a01c30}
+.filmNote{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:calc(env(safe-area-inset-top) + 10px);z-index:5;max-width:min(92vw,460px);font-size:14px;line-height:1.4;text-align:center;color:#fff;background:#1a0c14e6;border-radius:12px;padding:8px 12px}.filmNote:empty{display:none}
+.filmDone{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:14px}.filmDone::backdrop{background:#000b}.filmDone video{display:block;height:min(68dvh,640px);max-width:100%;border-radius:10px;margin:0 auto 12px}.filmDone .row{justify-content:center}
+@media(min-aspect-ratio:1/1){.filmBar{left:auto;right:16px;bottom:16px;flex-direction:column;align-items:stretch;width:130px;padding:0}}
 .app{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);height:calc(100dvh - env(safe-area-inset-top))}
 .stage{position:relative;background:radial-gradient(120% 90% at 50% 30%,#4b2236 0%,#2c1220 55%,var(--deep) 100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}
 .stage::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 79px,#ffffff08 79px 80px),repeating-linear-gradient(0deg,transparent 0 79px,#ffffff08 79px 80px);pointer-events:none}
@@ -151,6 +163,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 </style>
 </head>
 <body>
+<script>{const q=new URLSearchParams(location.search),f=q.get('film')==='1';if(f||q.get('hud')==='1')document.body.classList.add('hud',...(f?['film']:[]))}</script>
 <script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space: talk on or off. R: fresh take (first hello of the day). + and -: zoom in or out, 0 resets. Left and Right arrows: move her frame to the left, middle or right. Record only her frame.';document.body.appendChild(h)})}</script>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
@@ -327,18 +340,18 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261224215034';
-import {lips,timedReader} from './lipsync.js?v=20261224215034';
-import {fetchBook} from './phones.js?v=20261224215034';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261224215034';
-import {createMystery,wantsMystery} from './mystery.js?v=20261224215034';
-import {createTour,phoneSource} from './tour.js?v=20261224215034';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261224215034';
-const APP_VERSION='20261224215034';
-import {createFollowups,HEAVY} from './followups.js?v=20261224215034';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261224215034';
-import {jokeNote} from './jokes.js?v=20261224215034';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261224215034';
+import Anthropic from './anthropic-sdk.js?v=20261225010851';
+import {lips,timedReader} from './lipsync.js?v=20261225010851';
+import {fetchBook} from './phones.js?v=20261225010851';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225010851';
+import {createMystery,wantsMystery} from './mystery.js?v=20261225010851';
+import {createTour,phoneSource} from './tour.js?v=20261225010851';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261225010851';
+const APP_VERSION='20261225010851';
+import {createFollowups,HEAVY} from './followups.js?v=20261225010851';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225010851';
+import {jokeNote} from './jokes.js?v=20261225010851';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261225010851';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -381,7 +394,7 @@ function makeClient(k){client=k?new Anthropic({apiKey:k,dangerouslyAllowBrowser:
 makeClient(getKey());
 
 /* ---------- face + log ---------- */
-let avatar=null,rooms=null;
+let avatar=null,rooms=null,hud=null;
 function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;badge();avatar?.setMood(m)}
 // the badge shows what she's doing while listening or thinking, and her mood otherwise
 function badge(){let t=MOODS[face.dataset.mood]||'composed';try{if(live&&phase==='listening')t='listening';else if(phase==='thinking')t='thinking…'}catch(e){}moodTag.textContent=t}
@@ -753,7 +766,7 @@ function diag(){const d=document.getElementById('diag'),f=document.getElementByI
 function noteErr(where,e){lastErr=where+': '+(e&&(e.name||'')+' '+(e.message||e.status||''))+' @'+new Date().toLocaleTimeString();diag()}
 setInterval(()=>{try{diag()}catch(e){}},1000);
 addEventListener('error',e=>noteErr('page',e.error||{message:e.message}));addEventListener('unhandledrejection',e=>noteErr('page',e.reason));
-function sys(t){const d=document.createElement('div');d.className='m sys';d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight}
+function sys(t){hud?.tell(t);const d=document.createElement('div');d.className='m sys';d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight}
 function setStatus(t){status.textContent=t}
 
 /* ---------- prompt ---------- */
@@ -1055,7 +1068,8 @@ async function elOpen(text,signal,prev){
  return plain();
 }
 function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
-function elSay(t,onStart){
+function elSay(t,shown){
+ const onStart=x=>{hud?.say(x);shown?.(x)}; // the glasses show each phrase as it starts to sound
  const prev=spoken.trim(); // earlier sentences of this reply, so each sentence continues the same intonation
  spoken+=' '+t;said.push({at:Date.now(),t});speakingCount++;
  if(!S.micWhileTalking)pauseMic();
@@ -1151,7 +1165,7 @@ window.reinaSigh={
  at(){const s=sighNow;if(!s||s.gen!==elGen)return null;return actx.currentTime-outLag()-s.at},
  stop(){const s=sighNow;sighNow=null;if(!s||s.gen!==elGen)return;s.off=true;try{s.src.stop()}catch(e){}if(elT===s.end)elT=actx.currentTime;elFinishOne()}
 };
-function hush(){if(speakingCount)lastSpeakEnd=Date.now();elStop();if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
+function hush(){hud?.clear();if(speakingCount)lastSpeakEnd=Date.now();elStop();if(SY)SY.cancel();speakingCount=0;face.classList.remove('talk');resumeMic()}
 function isSpeaking(){return speakingCount>0||(SY&&SY.speaking)}
 
 
@@ -1732,7 +1746,11 @@ function interrupt(){
 }
 /* ---------- tour guide ---------- */
 const TOUR_MODEL='claude-opus-5-6'; // one careful look per question (about 1.5 cents); she still talks with the usual model
-const tour=createTour({source:phoneSource($('tourView')),onError:(w,e)=>noteErr('tour '+w,e),
+const phoneEyes=phoneSource($('tourView'));let filmed=null; // filming page: a chosen video can stand in for the camera
+const eyes={start:async()=>{if(!filmed)return phoneEyes.start();const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
+ photo:()=>phoneEyes.photo(),where:()=>filmed?null:phoneEyes.where(),
+ stop(){phoneEyes.stop();const v=$('tourView');if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}filmed=null}};
+const tour=createTour({source:eyes,onError:(w,e)=>noteErr('tour '+w,e),
  onPlace:t=>{const p=$('tourPlace');p.textContent=t;if(t){const c=document.createElement('small');c.textContent='© OpenStreetMap';p.append(c)}},
  ask:async({prompt,photo,shape})=>{
   const r=await client.messages.create({model:TOUR_MODEL,max_tokens:3000,output_config:{effort:'low',format:{type:'json_schema',schema:shape}},
@@ -1751,7 +1769,7 @@ $('tourBtn').addEventListener('click',async()=>{
  ensureAudio();const b=$('tourBtn');b.disabled=true; // sound has to be unlocked inside the tap
  try{await tour.start()}catch(e){noteErr('camera',e);sys(e?.name==='NotAllowedError'?'The tour needs your camera. Allow it for this page in your browser’s settings, then tap Tour again.':'The camera didn’t start ('+(e?.name||e?.message)+'). Tap Tour again.')}
  b.disabled=false;tourUI();if(!tour.on)return;
- sys('Tour on. Point your camera at something and ask her, or tap “What’s that?”. Photos go to Claude when you talk, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.');
+ sys(filmed?'Video ready. She sees it too, so you can ask about it.':hud?'Camera on. She sees what you see. Photos go to Claude when you talk, and your location to Wikipedia and OpenStreetMap.':'Tour on. Point your camera at something and ask her, or tap “What’s that?”. Photos go to Claude when you talk, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.');
  if(!live)startLive();
 });
 $('tourAsk').addEventListener('click',()=>{ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};tourForce=true;send('What’s that?',live)});
@@ -2234,7 +2252,16 @@ function endLive(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
 // recording view: space starts or stops talking (not while typing)
-if(document.body.classList.contains('clip')){document.addEventListener('keydown',e=>{if(e.repeat||/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||''))return;if(e.code==='Space'){e.preventDefault();call.click()}else if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(live)endLive();freshTake()}});
+if(document.body.classList.contains('hud')){
+ import('./hud.js?v=20261225010851').then(({startHud})=>{
+  const cut=()=>{ensureAudio();interrupt()};
+  hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,
+   look:()=>{if(tour.on)$('tourAsk').click();else $('tourBtn').click()},
+   camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)$('tourBtn').click();else openSetup()},
+   fresh:()=>{if(live)endLive();freshTake()}});
+ }).catch(e=>noteErr('hud',e));
+ if(!document.body.classList.contains('film'))endTakes();
+}else if(document.body.classList.contains('clip')){document.addEventListener('keydown',e=>{if(e.repeat||/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||''))return;if(e.code==='Space'){e.preventDefault();call.click()}else if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(live)endLive();freshTake()}});
  // zoom and side, remembered between visits
  const CK='reina.clip';let cs={z:1,side:'c'};try{Object.assign(cs,JSON.parse(localStorage.getItem(CK)||'{}'))}catch(e){}
  const clipApply=()=>{document.body.classList.toggle('clipL',cs.side==='l');document.body.classList.toggle('clipR',cs.side==='r');try{const z=avatar?.setClipZoom?.(cs.z);if(z)cs.z=z}catch(e){}try{localStorage.setItem(CK,JSON.stringify(cs))}catch(e){}window.dispatchEvent(new Event('resize'))};
@@ -2323,7 +2350,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261224215034',pct);
+  return unlock('./models/reina.vrm.enc?v=20261225010851',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2340,7 +2367,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261224215034')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225010851')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2357,8 +2384,8 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  fetchBook('./pronounce.txt?v=20261224215034'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261224215034'),loadModel()]).then(async([{startAvatar},data])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,onFrame:(yaw,zoom,t)=>rooms?.move(yaw,zoom,t),
+  fetchBook('./pronounce.txt?v=20261225010851'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261225010851'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225010851'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2367,7 +2394,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-import('./rooms.js?v=20261224215034').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225010851').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};

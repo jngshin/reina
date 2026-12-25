@@ -3,19 +3,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261224215034';
-import { makeHabits } from './habits.js?v=20261224215034';
-import { makeHands, makeTalk } from './hands.js?v=20261224215034';
-import { makeCreases } from './creases.js?v=20261224215034';
-import { makeMouth, EXTRA } from './mouth.js?v=20261224215034';
-import { makeLayers } from './layers.js?v=20261224215034';
-import { makeHair } from './hair.js?v=20261224215034';
-import { makeTie } from './tie.js?v=20261224215034';
-import { makeStance, STAND } from './stance.js?v=20261224215034';
-import { makeEyes } from './eyes.js?v=20261224215034';
-import { makeReactions } from './reactions.js?v=20261224215034';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261224215034';
-import { PLAIN_LIGHT } from './rooms.js?v=20261224215034';
+import { SHAPES } from './lipsync.js?v=20261225010851';
+import { makeHabits } from './habits.js?v=20261225010851';
+import { makeHands, makeTalk } from './hands.js?v=20261225010851';
+import { makeCreases } from './creases.js?v=20261225010851';
+import { makeMouth, EXTRA } from './mouth.js?v=20261225010851';
+import { makeLayers } from './layers.js?v=20261225010851';
+import { makeHair } from './hair.js?v=20261225010851';
+import { makeTie } from './tie.js?v=20261225010851';
+import { makeStance, STAND } from './stance.js?v=20261225010851';
+import { makeEyes } from './eyes.js?v=20261225010851';
+import { makeReactions } from './reactions.js?v=20261225010851';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261225010851';
+import { PLAIN_LIGHT } from './rooms.js?v=20261225010851';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -32,7 +32,7 @@ const MOOD_FACE = { happy: 'Joy', angry: 'Angry', sad: 'Sorrow', relaxed: 'Fun',
 const PARTS = { eyesWide: 'EYE_Spread', eyesShock: 'EYE_Surprised', eyesSharp: 'EYE_Angry', browStern: 'BRW_Angry', mouthSmile: 'MTH_Fun', mouthPout: 'MTH_Angry', mouthSmall: 'MTH_Small' };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
-export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin, onFrame }) {
+export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin, onFrame, view }) { // view: how the glasses show her (hud.js)
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -104,14 +104,15 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     camera.aspect = w / h;
     // frame head and shoulders: about 0.62 m tall and 0.56 m wide, whichever needs more room
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const need = CLIP ? 0.65 * clipZ : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
+    const need = CLIP || view ? 0.65 * clipZ : Math.max(0.62, 0.56 / camera.aspect); // recording view: just above her head to the waist
     baseDist = need / (2 * half);
     camera.updateProjectionMatrix();
     place();
   }
   let baseDist = 1;
-  const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
-  function place() { const cy = CLIP ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
+  const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = view ? view.zoom : 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
+  function place() { const cy = CLIP || view ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
+  const finish = view?.finish(THREE, renderer);
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);
 
@@ -484,6 +485,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const dt = Math.min(clock.getDelta(), 0.1);
     step(dt);
     renderer.render(scene, camera);
+    finish?.();
     onFrame?.(yaw, zoom, t);
     quality(performance.now() - t0, since, wants60);
   }
@@ -501,7 +503,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
         if (Math.abs(camTilt) < 0.0005 && Math.abs(tiltVel) < 0.002) { camTilt = 0; tiltVel = 0; } place(); }
     }
     if (!spun && !pinch && gestTurn > 1.4) { spun = true; try { onSpin?.(); } catch (_) {} }
-    vrm.scene.rotation.y = yaw;
+    vrm.scene.rotation.y = yaw + (view?.yaw || 0);
 
     if ((specsT += dt) > 5) { specsT = 0; specs.show(glassesOn()); }
     pickMood(dt); moveIdle(dt); moveBody(dt); moveFace(dt); moveMouth(dt);
