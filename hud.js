@@ -7,6 +7,7 @@
 //   ?studio=1  the filming page without a camera: only her, filling the frame in one of her rooms, as in ?clip=1.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
+import { makeFire, flame } from './fire.js?v=20261225204643';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 export const FILM = ROOM || q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
@@ -190,15 +191,16 @@ export function startHud(app) {
     const turn = ++asked, img = new Image();
     if (next.src) { img.src = next.src; try { await img.decode(); } catch (e) { app.note('room', e); if (turn === asked) api.tell('That room couldn’t load. Check your connection and try again.'); return; } if (turn !== asked) return; }
     const glow = (next.glow || []).map((l) => { const c = document.createElement('canvas'), n = c.getContext('2d'); c.width = c.height = 256; const f = n.createRadialGradient(128, 128, 0, 128, 128, 128); f.addColorStop(0, `rgba(${l.color},.26)`); f.addColorStop(0.45, `rgba(${l.color},.09)`); f.addColorStop(1, `rgba(${l.color},0)`); n.fillStyle = f; n.fillRect(0, 0, 256, 256); return { ...l, c }; });
-    room = { ...next, img: next.src ? img : null, glow }; app.light(next.light); if (keepIt) next.keep(); marks();
+    room = { ...next, img: next.src ? img : null, glow, fire: next.fire && !calm ? makeFire(img, next.fire) : null }; app.light(next.light); if (keepIt) next.keep(); marks();
   }
-  const spot = { x: 0, y: 0, w: 0, h: 0 }, waver = (l, s) => calm ? 1 : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); // where the room's picture was last drawn, and how bright a lamp is now
+  const spot = { x: 0, y: 0, w: 0, h: 0 }, waver = (l, s) => calm ? 1 : l.flame ? 0.84 + 0.16 * flame(s) : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); // where the room's picture was last drawn, and how bright a lamp is now
   function studio(t) {
     const s = t / 1000; g.fillStyle = '#2c1220'; g.fillRect(0, 0, W, H);
     if (!room?.img) { const f = g.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, H * 0.75); f.addColorStop(0, '#4b2236'); f.addColorStop(0.55, '#2c1220'); f.addColorStop(1, '#1a0c14'); g.fillStyle = f; g.fillRect(0, 0, W, H); return; }
     const { img, focus = 50 } = room, k = 1.07 * Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k, spare = Math.max(0, (w - W * 1.07) / 2);
     const drift = calm ? 0 : (Math.sin(s * 0.27) + 0.6 * Math.sin(s * 0.43 + 1)) * 0.002 * w, x = (W - w) / 2 + clamp((50 - focus) / 100 * w, -spare, spare) + drift, y = (H - h) / 2;
     Object.assign(spot, { x, y, w, h }); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, h);
+    if (room.fire) { const f = room.fire; f.draw(s); g.drawImage(f.canvas, x + f.x * w, y + f.y * h, f.w * w, f.h * h); }
     for (const l of room.glow) { const d = l.size / 100 * w; g.globalAlpha = waver(l, s); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
   }
   function air(t) { // lamplight in front of her, where rooms.js says it spills over her
