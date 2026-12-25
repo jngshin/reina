@@ -29,6 +29,8 @@ Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
+The night study, kitchen, beach, apartment and cityscape are made the newer way, at real size for the upright recording pages: `scene.py` lays the room out in Blender with the camera she is filmed with and also saves how far away everything is, `jobs.py` and `paint.py` paint over it twice (small, then 1664 x 1344), and `lens.py` puts the far view softly out of focus (`clear=` keeps leaves and thin things in front of it sharp). In a light pool's `glow`, `air` is how much of it also spills over her.
+
 ## Tour guide
 
 `tour.js` lets her see through a camera. The Tour button opens the phone's back camera and position, puts the view behind her and moves her to the corner. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look.
@@ -37,7 +39,7 @@ The photo and position come from a "source", described at the top of `tour.js`. 
 
 ## Glasses and filming
 
-`hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound; "Through glasses" adds a plain dark frame around the lens. Takes are kept in the browser (IndexedDB `reina-takes`) until deleted. The conversation there is live; the view through the lens is simulated (she is drawn more solid than a real display could make her, see `SOLID`), and the recording is labelled that way.
+`hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound; "Through glasses" adds a plain dark frame around the lens. "Move her" sets where she stands, her size and how much of her body shows (drag, pinch, sliders or presets), remembered in the browser. Takes are kept in the browser (IndexedDB `reina-takes`) until deleted. `?studio=1` is the same recorder without a camera: only her, filling the frame in one of her rooms (the phone version of `?clip=1`), with a "Room" button. The conversation there is live; the view through the lens is simulated (she is drawn more solid than a real display could make her, see `SOLID`).
 
 ## Updating
 

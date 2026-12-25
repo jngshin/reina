@@ -3,11 +3,13 @@
 //   ?hud=1   the glasses page: a square, black page (black is clear glass on these displays) with her, her words and a
 //            small listening light. Made for the 600 x 600 display of the Meta Ray-Ban Display. Enter (a pinch) talks.
 //   ?film=1  the filming page: the same picture added over a camera or a video, in a 9:16 frame with a Record button.
-//            Everything she says is live; only the "through the lens" part is simulated, and the video says so.
+//            Everything she says is live; only the "through the lens" part is simulated.
+//   ?studio=1  the filming page without a camera: only her, filling the frame in one of her rooms, as in ?clip=1.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
 const q = new URLSearchParams(location.search);
-export const FILM = q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
+const ROOM = q.get('studio') === '1';
+export const FILM = ROOM || q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
 
 // Her glasses look (the user's settings from the see-through tuner): brightness, lifted darks, edge glow, bottom fade.
 const LOOK = { gain: 1, lift: 0.5, glow: 0.75, fade: 0.22 };
@@ -21,21 +23,46 @@ const W = 1080, H = 1920, BOX = { x: 20, y: 500, s: 960 };
 const FONT = 'Inter, system-ui, sans-serif';
 
 /* ---------- how avatar.js draws her for the glasses ---------- */
-export const view = HUD ? { zoom: 0.8, yaw: -0.22, finish } : null; // head to mid-chest, turned about 13 degrees towards the middle
+// zoom: how much of her shows, counted down from just above her head (0.8 = mid-chest); 1 is 0.65 m of her
+// in her room she faces the viewer and is drawn as on the normal page; else turned about 13 degrees towards the middle
+export const view = HUD ? (ROOM ? { zoom: 1, yaw: 0 } : { zoom: 0.8, yaw: -0.22, finish }) : null;
+
+/* ---------- where she stands in the film, set in the "Move her" panel and remembered ---------- */
+const WIDE = 0.95 / 0.65; // her picture is 0.95 m wide, so a raised hand never hits its edge
+const PLACE = ROOM ? 'reina.studio.place' : 'reina.film.place';
+// x: her middle; y: where she ends at the bottom; u: size, as pixels per 0.65 m of her; body: as view.zoom. All in the 1080 x 1920 film.
+// In her room y is where her picture starts at the top, and she always reaches the bottom of the frame.
+const START = ROOM ? { x: 540, y: 0, u: 1920, body: 1 } : { x: 715, y: 1680, u: 640, body: 1.2 }, CHEST = { x: 743, y: 1460, u: 528, body: 0.8 }; // Shin picked waist up as the start
+const SAFE = { bottom: 1580, left: 56, right: 950 }; // what TikTok, Reels and Shorts leave uncovered, roughly
+const place = { ...START };
+const FEET = 2.55; // the body value that reaches her shoes
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function settle() { // keep her in the picture, whatever is stored or dragged
+  for (const k in START) if (!Number.isFinite(place[k])) place[k] = START[k];
+  if (ROOM) {
+    place.x = clamp(place.x, 90, W - 90); place.y = clamp(place.y, -300, 800); place.u = clamp(place.u, Math.max(870, (H - place.y) / 2.2), 3200); // 2.2: to her knees, as far as a room picture looks right
+    place.body = (H - place.y) / place.u; view.zoom = place.body; view.aspect = Math.min(WIDE, (W + 2 * Math.abs(place.x - W / 2)) / place.u) / place.body; return; // no wider than the frame needs
+  }
+  place.body = clamp(place.body, 0.5, 2.7); place.u = clamp(place.u, 260, Math.min(1500, 1700 / place.body));
+  place.x = clamp(place.x, 90, W - 90); place.y = clamp(place.y, Math.max(420, place.u * place.body * 0.6), H + place.u * place.body * 0.5);
+  if (FILM) { view.zoom = place.body; view.aspect = WIDE / place.body; }
+}
+if (FILM) { try { Object.assign(place, JSON.parse(localStorage.getItem(PLACE) || '{}')); } catch (_) {} settle(); }
+const keep = () => { try { localStorage.setItem(PLACE, JSON.stringify(place)); } catch (_) {} };
 
 // Runs after each frame: lifts her darks, adds a warm edge glow and fades out the bottom. Returns the step to call.
 function finish(THREE, renderer) {
   const size = new THREE.Vector2(); let tex = null;
   const mat = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
-    uniforms: { t: { value: null }, look: { value: new THREE.Vector4(LOOK.gain, 1 - LOOK.lift * 0.45, LOOK.glow, LOOK.fade) }, solid: { value: FILM ? SOLID : 1 }, film: { value: FILM } },
+    uniforms: { t: { value: null }, look: { value: new THREE.Vector4(LOOK.gain, 1 - LOOK.lift * 0.45, LOOK.glow, LOOK.fade) }, solid: { value: FILM ? SOLID : 1 }, shape: { value: new THREE.Vector2(1, 1) }, film: { value: FILM } },
     vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `uniform sampler2D t; uniform vec4 look; uniform float solid; uniform bool film; varying vec2 u;
+    fragmentShader: `uniform sampler2D t; uniform vec4 look; uniform float solid; uniform vec2 shape; uniform bool film; varying vec2 u;
       void main(){
         vec4 c = texture2D(t, u);
         vec3 lit = c.a > .002 ? pow(clamp(c.rgb / c.a, 0., 1.), vec3(look.y)) * c.a : vec3(0.);
         float near = 0., wide = 0.;
-        for (int i = 0; i < 12; i++) { float a = float(i) * .5236; vec2 d = vec2(cos(a), sin(a)); near += texture2D(t, u + d * .011).a; wide += texture2D(t, u + d * .03).a; }
+        for (int i = 0; i < 12; i++) { float a = float(i) * .5236; vec2 d = vec2(cos(a), sin(a)) * shape; near += texture2D(t, u + d * .011).a; wide += texture2D(t, u + d * .03).a; }
         near /= 12.; wide /= 12.;
         float rim = c.a * (1. - near) * 1.1 + (1. - c.a) * wide * .3;
         float low = smoothstep(0., look.w, u.y);
@@ -46,6 +73,9 @@ function finish(THREE, renderer) {
   quad.frustumCulled = false; scene.add(quad);
   return () => {
     renderer.getDrawingBufferSize(size);
+    if (FILM) { // the glow and the fade keep their size on her, however much of her shows; standing on her feet, she doesn't fade
+      const v = mat.uniforms, z = view.zoom; v.shape.value.set(0.8 / WIDE, 0.8 / z); v.look.value.w = Math.max(0.001, LOOK.fade * 0.8 / z * clamp((FEET - z) / 0.25, 0, 1));
+    }
     if (!tex || tex.image.width !== size.x || tex.image.height !== size.y) { tex?.dispose(); tex = new THREE.FramebufferTexture(size.x, size.y); mat.uniforms.t.value = tex; }
     renderer.copyFramebufferToTexture(tex);
     renderer.render(scene, cam);
@@ -84,11 +114,11 @@ function drawFrame() { // drawn once. It sits a finger's width from the eye, so 
 
 /* ---------- her words, a few lines at a time ---------- */
 function makeWords() {
-  let pages = [], from = 0, over = 0;
+  let pages = [], from = 0, over = 0, width = WORDS.width;
   const pen = document.createElement('canvas').getContext('2d');
   function lines(t) {
     pen.font = `600 ${WORDS.size}px ${FONT}`; const out = []; let l = '';
-    for (const w of t.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && pen.measureText(n).width > WORDS.width) { out.push(l); l = w; } else l = n; }
+    for (const w of t.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && pen.measureText(n).width > width) { out.push(l); l = w; } else l = n; }
     if (l) out.push(l); return out;
   }
   return {
@@ -97,6 +127,7 @@ function makeWords() {
       const n = Math.ceil(all.length / WORDS.max), per = Math.ceil(all.length / n);
       for (let i = 0; i < all.length; i += per) { const p = all.slice(i, i + per); pages.push({ at, p }); at += p.join(' ').length * 62; }
     },
+    width(w) { width = w; }, // in the display's units; used from the next phrase on
     clear() { pages = []; },
     now(speaking) { // [lines, how visible]
       if (!pages.length) return [[], 0]; const t = performance.now();
@@ -124,31 +155,81 @@ const store = (() => {
   };
 })();
 
-// app: { canvas, phase(), live(), talk(), look(), interrupt(), fresh(), sound() , ready(), camera(file or null), video, send(name, blob, progress), note(where, error) }
+// app: { rooms(), light(l), canvas, phase(), live(), talk(), look(), interrupt(), fresh(), sound() , ready(), camera(file or null), video, send(name, blob, progress), note(where, error) }
 export function startHud(app) {
   const words = makeWords(), out = document.createElement('canvas'), g = out.getContext('2d', { alpha: false });
   out.id = 'hudView'; out.width = FILM ? W : D; out.height = FILM ? H : D; document.body.append(out);
   // she is drawn at the size she's shown, plus some for smooth edges, whatever the screen's own sharpness is
-  document.body.style.setProperty('--her', (FILM ? 640 : 396) / Math.min(window.devicePixelRatio || 1, 2) + 'px');
-  let hint = '', hintTill = 0, dim = 0.8, dimAt = 0;
+  const px = (n) => n / Math.min(window.devicePixelRatio || 1, 2) + 'px', css = document.body.style;
+  function fitHer() { // called when her size or how much of her shows changes
+    settle(); if (!FILM) { css.setProperty('--her', px(396)); return; }
+    const h = ROOM ? clamp(H - place.y, 420, H) : clamp(place.u * place.body * 1.3, 420, 1500); css.setProperty('--her', px(h * view.aspect)); css.setProperty('--herh', px(h)); view.refit?.();
+  }
+  fitHer();
+  let where = null, hint = '', hintTill = 0, dim = 0.8, dimAt = 0;
   const tiny = document.createElement('canvas'); tiny.width = tiny.height = 16; const tg = tiny.getContext('2d', { willReadFrequently: true });
 
-  function light(t) { // listening: a steady dot that breathes; thinking: a turning arc; speaking: three moving bars
-    const p = app.live() || app.phase() === 'speaking' || app.phase() === 'thinking' ? app.phase() : 'off', x = 562, y = 352;
-    g.strokeStyle = g.fillStyle = 'rgb(255,214,140)'; g.lineWidth = 3; g.lineCap = 'round';
-    if (p === 'listening') { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.globalAlpha = 0.35 + 0.35 * Math.sin(t / 420); g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); g.globalAlpha = 1; }
-    else if (p === 'thinking') { const a = t / 260; g.beginPath(); g.arc(x, y, 10, a, a + 4); g.stroke(); }
-    else if (p === 'speaking') for (let i = -1; i < 2; i++) { const h = 4 + 5 * Math.abs(Math.sin(t / 130 + i * 1.3)); g.beginPath(); g.moveTo(x + i * 8, y - h); g.lineTo(x + i * 8, y + h); g.stroke(); }
+  // where everything goes: her picture, her words and the small light. The glasses page keeps the display's own 600 x 600 layout.
+  function layout() {
+    if (!FILM) return { x: HER.x, y: HER.y, w: HER.s, h: HER.s, k: 1, light: [562, 352], words: { align: 'right', x: WORDS.right, y: WORDS.bottom - 60, width: WORDS.width } };
+    let { x, y, u, body } = place, k = BOX.s / D;
+    if (worn) { const m = INLENS.s / BOX.s, h0 = u * m * body; k *= m; u *= m; x = INLENS.x + (x - BOX.x) * m; y = INLENS.y + (y - BOX.y) * m; // the same spot, seen inside the lens
+      const f = Math.min(1, (LENS.h - 90) / h0); u *= f; x = clamp(x, LENS.x + 0.3 * u, LENS.x + LENS.w - 0.5 * u); y = clamp(y, LENS.y + 60 + u * body, LENS.y + LENS.h - 24); }
+    const h = u * body, w = u * WIDE, top = y - h, half = u * (body > 1 ? 0.35 : 0.3), L = worn ? LENS.x + 70 : SAFE.left, R = worn ? LENS.x + LENS.w - 60 : SAFE.right, gap = 26 * k / 1.6;
+    const left = x - half - gap - L, right = R - (x + half + gap), full = WORDS.width * k, need = 210 * k, rows = WORDS.max * WORDS.line * k;
+    // beside her where there's room, below where she raises a hand; else under her, else over her head
+    const words = Math.max(left, right) >= need ? (left >= right || left >= full
+      ? { align: 'right', x: x - half - gap, width: Math.min(full, left) } : { align: 'left', x: x + half + gap, width: Math.min(full, right) }) : { align: 'center', x: clamp(x, L + full / 2, R - full / 2), width: Math.min(full * 1.5, R - L) };
+    words.y = words.align !== 'center' ? Math.min(top + Math.max(u * clamp(body - 0.16, 0.5, 1.1), rows + 10 * k), (worn ? LENS.y + LENS.h - 60 : SAFE.bottom)) : y + rows + 20 < (worn ? LENS.y + LENS.h - 40 : SAFE.bottom) ? y + rows : top - 14 * k;
+    words.over = words.align === 'center';
+    return { x: x - w / 2, y: top, w, h, k, light: [x + u * 0.27, top + u * 0.03], words };
   }
-  function display(t) { // what the glasses show, in the display's own 600 x 600 units
+  /* her room: the picture, its slow drift and its wavering lamps, as rooms.js shows them on the normal page */
+  let room = null, asked = 0;
+  async function enter(next, keepIt) {
+    const turn = ++asked, img = new Image();
+    if (next.src) { img.src = next.src; try { await img.decode(); } catch (e) { app.note('room', e); if (turn === asked) api.tell('That room couldn’t load. Check your connection and try again.'); return; } if (turn !== asked) return; }
+    const glow = (next.glow || []).map((l) => { const c = document.createElement('canvas'), n = c.getContext('2d'); c.width = c.height = 256; const f = n.createRadialGradient(128, 128, 0, 128, 128, 128); f.addColorStop(0, `rgba(${l.color},.26)`); f.addColorStop(0.45, `rgba(${l.color},.09)`); f.addColorStop(1, `rgba(${l.color},0)`); n.fillStyle = f; n.fillRect(0, 0, 256, 256); return { ...l, c }; });
+    room = { ...next, img: next.src ? img : null, glow }; app.light(next.light); if (keepIt) next.keep(); marks();
+  }
+  const spot = { x: 0, y: 0, w: 0, h: 0 }, waver = (l, s) => calm ? 1 : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); // where the room's picture was last drawn, and how bright a lamp is now
+  function studio(t) {
+    const s = t / 1000; g.fillStyle = '#2c1220'; g.fillRect(0, 0, W, H);
+    if (!room?.img) { const f = g.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, H * 0.75); f.addColorStop(0, '#4b2236'); f.addColorStop(0.55, '#2c1220'); f.addColorStop(1, '#1a0c14'); g.fillStyle = f; g.fillRect(0, 0, W, H); return; }
+    const { img, focus = 50 } = room, k = 1.07 * Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k, spare = Math.max(0, (w - W * 1.07) / 2);
+    const drift = calm ? 0 : (Math.sin(s * 0.27) + 0.6 * Math.sin(s * 0.43 + 1)) * 0.002 * w, x = (W - w) / 2 + clamp((50 - focus) / 100 * w, -spare, spare) + drift, y = (H - h) / 2;
+    Object.assign(spot, { x, y, w, h }); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, h);
+    for (const l of room.glow) { const d = l.size / 100 * w; g.globalAlpha = waver(l, s); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
+  }
+  function air(t) { // lamplight in front of her, where rooms.js says it spills over her
+    if (!room?.img || !room.glow.some((l) => l.air)) return; const s = t / 1000, { w, h, x, y } = spot;
+    for (const l of room.glow) if (l.air) { const d = l.size / 100 * w; g.globalAlpha = l.air * waver(l, s); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
+  }
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let marks = () => {}, shade = null;
+  function inRoom(t) { // nothing but her and the room: no words, no light
+    studio(t);
+    if (!app.ready()) { g.font = `500 40px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', W / 2, H / 2); return; }
+    const w = place.u * place.body * view.aspect; g.drawImage(app.canvas, place.x - w / 2, place.y, w, H - place.y); air(t);
+    if (room?.img) { if (!shade) { shade = g.createLinearGradient(0, 0, 0, H * 0.24); shade.addColorStop(0, 'rgba(0,0,0,.467)'); shade.addColorStop(1, 'rgba(0,0,0,0)'); } g.fillStyle = shade; g.fillRect(0, 0, W, H * 0.24); }
+  }
+  function light(t, [x, y], k) { // listening: a steady dot that breathes; thinking: a turning arc; speaking: three moving bars
+    const p = app.live() || app.phase() === 'speaking' || app.phase() === 'thinking' ? app.phase() : 'off';
+    g.save(); g.translate(x, y); g.scale(k, k); g.strokeStyle = g.fillStyle = 'rgb(255,214,140)'; g.lineWidth = 3; g.lineCap = 'round';
+    if (p === 'listening') { g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.globalAlpha = 0.35 + 0.35 * Math.sin(t / 420); g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); }
+    else if (p === 'thinking') { const a = t / 260; g.beginPath(); g.arc(0, 0, 10, a, a + 4); g.stroke(); }
+    else if (p === 'speaking') for (let i = -1; i < 2; i++) { const h = 4 + 5 * Math.abs(Math.sin(t / 130 + i * 1.3)); g.beginPath(); g.moveTo(i * 8, -h); g.lineTo(i * 8, h); g.stroke(); }
+    g.restore();
+  }
+  function display(t) { // her, her words and the light, as the glasses would add them to the view
+    const a = layout(), { words: at, k } = a; words.width(at.width / k); where = a;
     g.globalCompositeOperation = FILM ? 'source-over' : 'lighter'; // in the film her picture carries how solid she is
-    g.drawImage(app.canvas, HER.x, HER.y, HER.s, HER.s); g.globalCompositeOperation = 'lighter';
-    if (!app.ready()) { g.font = `500 22px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', HER.x + HER.s / 2, HER.y + HER.s / 2); }
-    light(t);
-    const speaking = app.phase() === 'speaking'; let [ls, a] = words.now(speaking);
-    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina']; a = 0.8; }
-    if (ls.length) { g.globalAlpha = a; g.font = `600 ${WORDS.size}px ${FONT}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
-      ls.forEach((l, i) => g.fillText(l, WORDS.right, WORDS.bottom - 60 - (ls.length - 1 - i) * WORDS.line)); g.globalAlpha = 1; }
+    if (worn) { g.save(); g.clip(holes); } g.drawImage(app.canvas, a.x, a.y, a.w, a.h); if (worn) g.restore(); g.globalCompositeOperation = 'lighter';
+    if (!app.ready()) { g.font = `500 ${22 * k}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', a.x + a.w / 2, a.y + a.h / 2); }
+    light(t, a.light, k);
+    const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking);
+    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina']; see = 0.8; }
+    if (ls.length) { g.globalAlpha = see; g.font = `600 ${WORDS.size * k}px ${FONT}`; g.textAlign = at.align; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+      ls.forEach((l, i) => g.fillText(l, at.x, at.y - (ls.length - 1 - i) * WORDS.line * k)); g.globalAlpha = 1; }
     if (!FILM && hintTill > t) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; g.fillText(hint.slice(0, 54), 20, 34); }
     g.globalCompositeOperation = 'source-over';
   }
@@ -156,11 +237,11 @@ export function startHud(app) {
     const v = app.video, vw = v.videoWidth, vh = v.videoHeight;
     if (!vw || v.readyState < 2) { g.fillStyle = '#15110f'; g.fillRect(0, 0, W, H); g.fillStyle = '#b9aea4'; g.font = `500 40px ${FONT}`; g.textAlign = 'center'; g.fillText('Turn on the camera or pick a video', W / 2, 420); return; }
     const k = Math.max(W / vw, H / vh), w = W / k, h = H / k, sx = (vw - w) / 2, sy = (vh - h) / 2;
-    if (t - dimAt > 400) { dimAt = t; tg.drawImage(v, sx + w * 0.45, sy + h * 0.5, w * 0.5, h * 0.27, 0, 0, 16, 16); const p = tg.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < p.length; i += 4) s += 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]; dim += (Math.min(0.92, Math.max(0.5, 0.38 / (s / 65280 + 0.01))) - dim) * 0.3; }
+    if (t - dimAt > 400) { dimAt = t; const b = where || { x: 480, y: 960, w: 540, h: 520 }, bx = clamp(b.x, 0, W - 100), by = clamp(b.y, 0, H - 100); tg.drawImage(v, sx + bx / k, sy + by / k, Math.min(b.w, W - bx) / k, Math.min(b.h, H - by) / k, 0, 0, 16, 16); const p = tg.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < p.length; i += 4) s += 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]; dim += (Math.min(0.92, Math.max(0.5, 0.38 / (s / 65280 + 0.01))) - dim) * 0.3; }
     g.drawImage(v, sx, sy, w, h, 0, 0, W, H); g.fillStyle = `rgba(0,0,0,${1 - dim})`; g.fillRect(0, 0, W, H);
   }
   let drawn = 0;
-  let worn = false, rim = null, holes = null; try { worn = FILM && localStorage.getItem(WORN) === '1'; } catch (_) {}
+  let worn = false, rim = null, holes = null; try { worn = FILM && !ROOM && localStorage.getItem(WORN) === '1'; } catch (_) {}
   const far = document.createElement('canvas'), farther = document.createElement('canvas'); far.width = W / 8; far.height = H / 8; farther.width = W / 24; farther.height = H / 24;
   function glasses() { // called with the plain view already drawn: soften what's outside the lenses, keep the inside sharp, add the frame
     if (!rim) { rim = drawFrame(); holes = new Path2D(); lens(holes, 1, 2); lens(holes, -1, 2); }
@@ -174,13 +255,13 @@ export function startHud(app) {
   function draw() {
     const t = drawn = performance.now(); g.setTransform(1, 0, 0, 1, 0, 0);
     if (!FILM) { g.fillStyle = '#000'; g.fillRect(0, 0, D, D); display(t); return; }
-    world(t); if (worn) glasses(); const at = worn ? INLENS : BOX, k = at.s / D; g.setTransform(k, 0, 0, k, at.x, at.y); display(t); g.setTransform(1, 0, 0, 1, 0, 0);
-    g.font = `500 26px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.85)'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.fillText('simulated view', 48, 190); g.shadowBlur = 0;
+    if (ROOM) { inRoom(t); return; }
+    world(t); if (worn) glasses(); display(t);
   }
 
   const api = { busy: () => false, draw, say: words.say, clear: words.clear, tell(t) { hint = t; hintTill = performance.now() + 6000; if (note) { note.textContent = t; clearTimeout(api.nt); api.nt = setTimeout(() => { note.textContent = ''; }, 9000); } } };
-  let note = null;
-  setInterval(() => { if (!document.hidden && performance.now() - drawn > 400) draw(); }, 200); // until her model is in, she isn't drawing frames yet
+  let note = null, bPlace = null;
+  setInterval(() => { if (!document.hidden && performance.now() - drawn > (app.ready() ? 3000 : 400)) draw(); }, 200); // until her model is in, she isn't drawing frames yet
   const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || '');
   const busy = () => app.phase() === 'thinking' || app.phase() === 'speaking';
 
@@ -202,8 +283,46 @@ export function startHud(app) {
   const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bWorn = button('Through glasses', () => { worn = !worn; try { localStorage.setItem(WORN, worn ? '1' : '0'); } catch (_) {} }), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', list); bTakes.hidden = true;
   const count = () => store.list().then((l) => { bTakes.textContent = `Takes (${l.length})`; bTakes.dataset.n = l.length; }).catch((e) => app.note('takes', e)); count();
   bRec.classList.add('filmRec');
+  /* ---------- the "Move her" panel: drag her on the picture, pinch or slide for size, and how much of her shows ---------- */
+  const panel = document.createElement('div'); panel.className = 'filmPlace'; panel.hidden = true; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Move Reina');
+  const zones = document.createElement('div'); zones.className = 'filmZones'; zones.hidden = true; zones.innerHTML = '<i></i><b></b><span>apps cover this</span>';
+  const sliders = {}, slide = (key, text, min, max, ends) => { const l = document.createElement('label'), i = document.createElement('input'), n = document.createElement('span'); n.textContent = text; i.type = 'range'; i.min = min; i.max = max; i.step = max > 10 ? 5 : 0.05; i.setAttribute('aria-label', text);
+    const e = document.createElement('small'); e.textContent = ends; i.oninput = () => { move({ [key]: +i.value }); }; l.append(n, i, e); panel.append(l); sliders[key] = i; };
+  const show = () => { for (const k in sliders) sliders[k].value = place[k]; };
+  function move(p) { Object.assign(place, p); fitHer(); show(); keep(); }
+  const say = document.createElement('p'); say.textContent = 'Drag her on the picture. Pinch to resize.'; panel.append(say);
+  slide('u', 'Size', ROOM ? 870 : 260, ROOM ? 3200 : 1500, 'small to big'); if (!ROOM) slide('body', 'Body', 0.5, 2.7, 'face to feet');
+  const row2 = document.createElement('div'); row2.className = 'row'; const small = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = t; b.onclick = () => { f(); b.blur(); }; row2.append(b); return b; };
+  const presets = ROOM ? { 'Close up': { x: 540, y: 0, u: 2700 }, Normal: START, 'More body': { x: 540, y: 60, u: 1150 } } : { 'Chest up': CHEST, 'Waist up': START, 'Full body': { x: 745, y: 1700, u: 560, body: 2.6 } };
+  for (const n in presets) small(n, () => move({ ...presets[n] })); small('Done', () => arrange(false)).classList.add('done'); panel.append(row2);
+  function arrange(on) { panel.hidden = zones.hidden = !on; bar.hidden = on; if (on) { show(); outline(); } }
+  function outline() { const r = out.getBoundingClientRect(); Object.assign(zones.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); }
+  addEventListener('resize', () => { if (!zones.hidden) outline(); });
+  bPlace = button('Move her', () => arrange(true));
+  const fingers = new Map(); let grip = null;
+  const spread = () => { const [a, b] = [...fingers.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  const regrip = () => { const l = [...fingers.values()], s = W / out.getBoundingClientRect().width; grip = l.length ? { mx: l.reduce((n, f) => n + f.x, 0) / l.length, my: l.reduce((n, f) => n + f.y, 0) / l.length, d: spread(), s: s * (worn ? BOX.s / INLENS.s : 1), ...place } : null; };
+  out.style.touchAction = 'none';
+  out.addEventListener('pointerdown', (e) => { if (panel.hidden || fingers.size > 1) return; e.preventDefault(); try { out.setPointerCapture(e.pointerId); } catch (_) {} fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); regrip(); });
+  out.addEventListener('pointermove', (e) => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); const l = [...fingers.values()], mx = l.reduce((n, f) => n + f.x, 0) / l.length, my = l.reduce((n, f) => n + f.y, 0) / l.length;
+    move({ x: grip.x + (mx - grip.mx) * grip.s, y: grip.y + (my - grip.my) * grip.s, u: grip.d > 20 ? grip.u * spread() / grip.d : grip.u }); });
+  for (const n of ['pointerup', 'pointercancel']) out.addEventListener(n, (e) => { if (fingers.delete(e.pointerId)) regrip(); });
+  out.addEventListener('wheel', (e) => { if (panel.hidden) return; e.preventDefault(); move({ u: place.u * Math.exp(-e.deltaY * 0.0015) }); }, { passive: false });
   pick.onchange = () => { const f = pick.files[0]; pick.value = ''; if (f) app.camera(f); };
-  document.body.append(bar, note, pick);
+  document.body.append(bar, note, pick, zones, panel);
+  let bRoom = null;
+  if (ROOM) { // no camera here; instead, a choice of her rooms
+    bCam.remove(); bVid.remove(); bWorn.remove();
+    const box = document.createElement('div'); box.className = 'filmPlace filmRooms'; box.hidden = true; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Rooms');
+    const pickRoom = (on) => { box.hidden = !on; bar.hidden = on; }, row = document.createElement('div'); row.className = 'row'; box.append(row); document.body.append(box);
+    bRoom = button('Room', () => pickRoom(true));
+    app.rooms().then(({ list, now }) => {
+      for (const r of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = r.name; b.dataset.room = r.id; b.onclick = () => { enter(r, true); b.blur(); }; row.append(b); }
+      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ib done'; ok.textContent = 'Done'; ok.onclick = () => pickRoom(false); row.append(ok);
+      marks = () => { for (const b of row.children) if (b.dataset.room) b.setAttribute('aria-pressed', b.dataset.room === room?.id); };
+      enter(now);
+    }).catch((e) => app.note('room', e));
+  }
 
   let rec = null, began = 0, wanted = false;
   api.busy = () => !!rec || wanted || !!document.querySelector('.filmDone'); // no page refresh in the middle of a take or a save
@@ -233,13 +352,14 @@ export function startHud(app) {
   function sheet() { document.querySelector('.filmDone')?.close(); const box = el('dialog', '', 'filmDone'); document.body.append(box); return box; }
   async function list() { // every take still on this device
     const box = sheet(), rows = el('div', '', 'filmTakes'), close = el('button', 'Close', 'ib'); box.onclose = () => box.remove(); close.type = 'button'; close.onclick = () => box.close();
-    for (const t of await store.list()) { const b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (t.saved ? '' : ' · not saved yet'), 'ib'); b.type = 'button'; b.onclick = async () => { const v = await store.video(t); if (v.size) done(t, v); else { await store.drop(t.id); count(); list(); } }; rows.append(b); }
+    for (const t of await store.list()) { const b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (t.saved ? '' : ' · not saved yet'), 'ib'); b.type = 'button'; const open = async (send) => { const v = await store.video(t); if (v.size) done(t, v, send); else { await store.drop(t.id); count(); list(); } }; b.onclick = () => open(false);
+      const s = el('button', 'Send to Claude', 'ib'), line = el('div', '', 'filmTake'); s.type = 'button'; s.onclick = () => open(true); line.append(b, s); rows.append(line); }
     if (!rows.children.length) rows.append(el('p', 'No takes on this device.'));
     box.append(rows, close); box.showModal();
   }
-  function done(take, blob) {
-    const name = 'reina-glasses-' + take.id.slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
-    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', size(blob.size) + (take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.')), more = el('div', '', 'row');
+  function done(take, blob, send) { // send: start sending it at once
+    const name = (ROOM ? 'reina-' : 'reina-glasses-') + take.id.slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
+    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', size(blob.size) + (take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.')), more = el('div', '', 'row'), facts = el('p');
     v.src = url; v.controls = true; v.playsInline = true; say.setAttribute('role', 'status'); more.hidden = true;
     const mk = (to, t, f) => { const b = el('button', t, 'ib'); b.type = 'button'; b.onclick = () => f(b); to.append(b); return b; };
     const saved = () => { take.saved = true; if (!take.lost) store.put(take).catch(() => {}); };
@@ -257,24 +377,26 @@ export function startHud(app) {
     });
     const open = el('a', 'Open video', 'ib'); open.href = url; open.target = '_blank'; open.rel = 'noopener'; more.append(open);
     const down = el('a', 'Download', 'ib'); down.href = url; down.download = name; more.append(down);
-    mk(more, 'Send to Claude', async (b) => { // goes to the private log repository, with the key already saved in this browser
+    const bSend = mk(row, 'Send to Claude', async (b) => { // goes to the private log repository, with the key already saved in this browser
       b.disabled = true; try { await app.send(name, blob, (k) => { say.textContent = `Sending… ${Math.round(k * 100)}%. Keep this page open.`; }); saved(); say.textContent = 'Sent to your private log. Tell Claude “take sent” and it can give you the file.'; }
       catch (e) { app.note('send', e); say.textContent = `Sending failed (${e.message}). Your take is still here.`; } b.disabled = false; });
+    // the video's own size, so a copy that some app shrank on the way can be told from the take itself
+    v.onloadedmetadata = () => { if (v.videoWidth) facts.textContent = `${v.videoWidth} x ${v.videoHeight}`; };
     let sure = false; mk(row, 'Delete', async (b) => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } await store.drop(take.id).catch(() => {}); count(); box.close(); });
     mk(row, 'Close', () => box.close()); box.onclose = () => { box.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
-    box.append(v, say, row, more); box.showModal();
+    box.append(v, facts, say, row, more); box.showModal(); if (send) bSend.click();
   }
   setInterval(() => {
     const s = rec ? Math.floor((Date.now() - began) / 1000) : 0;
     bRec.textContent = rec ? `Stop ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : wanted ? 'Starting…' : 'Record'; bRec.classList.toggle('on', !!rec);
     const p = app.phase(); bTalk.textContent = busy() ? 'Cut in' : app.live() ? (p === 'listening' ? 'Listening' : 'Talking') : 'Talk'; bTalk.setAttribute('aria-pressed', app.live());
     bWorn.setAttribute('aria-pressed', worn); bWorn.hidden = !!rec;
-    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
+    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (bRoom) bRoom.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
   }, 200);
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) rec.stop(); }); // keep what was filmed
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || typing() || document.querySelector('.filmDone')) return;
-    if (e.code === 'Space') { e.preventDefault(); if (busy()) app.interrupt(); else app.talk(); } else if (e.code === 'KeyR') toggle(); else if (e.code === 'KeyF' && !rec) app.fresh(); else if (e.code === 'KeyG' && !rec) bWorn.click();
+    if (e.code === 'Space') { e.preventDefault(); if (busy()) app.interrupt(); else app.talk(); } else if (e.code === 'KeyR') toggle(); else if (e.code === 'KeyF' && !rec) app.fresh(); else if (e.code === 'KeyG' && !rec && !ROOM) bWorn.click(); else if (e.code === 'KeyM' && !rec && (!bar.hidden || !panel.hidden)) arrange(panel.hidden);
   });
   return api;
 }
