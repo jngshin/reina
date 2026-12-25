@@ -27,7 +27,7 @@ All of them are made the newer way, at real size for the upright recording pages
 
 ## Modes
 
-She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. A mode ends after an hour's break, and a tour also when the page is reloaded.
+She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. Game mode also ends by itself when they turn down another round, stop a game, or talk about other things three messages in a row. A mode ends after an hour's break, and a tour also when the page is reloaded.
 
 Switches are saved in the session file (`modes`, and replies per mode in `modeTurns`) and marked in the transcript. `node tests/modes.mjs` checks which sentences switch what.
 
