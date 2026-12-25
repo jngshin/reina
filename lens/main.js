@@ -1,10 +1,10 @@
 // Reina's light page for the Meta Ray-Ban Display: her filmed pictures (figure.js) and the glasses layout (hud.js) come first,
 // so she is on screen within about a second. Then the phone app itself is opened out of sight (../?brain=1) to do the thinking,
 // the memory, the listening and the voice. There is one Reina: nothing about how she thinks lives in this folder.
-import { startHud } from '../hud.js?v=20261225204041';
-import { makeFigure } from './figure.js?v=20261225204041';
+import { startHud } from '../hud.js?v=20261225211030';
+import { makeFigure } from './figure.js?v=20261225211030';
 
-const V = '20261225204041', KEYS = ['reina.apikey', 'reina.elkey'];
+const V = '20261225211030', KEYS = ['reina.apikey', 'reina.elkey'];
 const has = (k) => { try { return !!localStorage.getItem(k); } catch (_) { return false; } };
 let brain = null, frame = null, wanted = false, linking = null, newer = '';
 
