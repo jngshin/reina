@@ -1,5 +1,6 @@
 // node tests/modes.mjs : what each sentence does to her mode, by the plain rules alone. '?' means the small model call decides.
-import { readSwitch, restOf, MODE_LIST } from '../modes.js';
+import { readSwitch, restOf, MODE_LIST, playDone, OFFERED } from '../modes.js';
+import { NO_MORE } from '../minigames.js';
 import { asksAround, asksToLook } from '../tour.js';
 const show = (r) => !r ? '-' : r.maybe ? '?' : r.ask || (r.to || 'off');
 const C = [ // sentence, mode that is on, what should happen
@@ -16,4 +17,9 @@ ok(restOf("game mode, and let's do trivia") === ", and let's do trivia", 'rest: 
 for (const t of ["what's around here?", 'where should we go next?', 'anything worth seeing nearby?', 'show me around']) ok(asksAround(t), 'around: ' + t);
 for (const t of ['any good restaurants nearby?', "what's that building?", 'when was it built']) ok(!asksAround(t), 'not around: ' + t);
 ok(asksToLook("what's that building?"), 'still looks'); ok(/tour guide mode and game mode/.test(MODE_LIST), MODE_LIST);
+// done playing? after "Another round?"
+const after = (t, her = 'You got it. It was Coconut, on question fourteen. Another round?') => playDone(t, { offered: OFFERED.test(her), noMore: NO_MORE });
+for (const t of ['No.', 'Nah, I\'m good.', 'no thanks', 'maybe later', "I'm done", 'not right now', "I don't want to play anymore", "I'm not doing another round", "okay that's enough for tonight", "no, let's just talk", 'I gotta go']) ok(after(t), 'done: ' + t);
+for (const t of ['yes', 'no, something else', 'no, a different game', 'nah, you pick', 'no way, that was not fair', 'wait, that was only twelve', 'what else have you got', 'not that one', 'no problem', 'sure, why not', 'I had pasta today']) ok(!after(t), 'not done: ' + t);
+ok(!after('No.', 'Coconuts are technically drupes, did you know that?'), 'a no to another question'); ok(after('No.', "There are more if you want. What'll it be?"), 'a no to the list');
 console.log(bad ? bad + ' FAILED' : 'PASS ' + C.length); process.exit(bad ? 1 : 0);
