@@ -19,7 +19,7 @@ Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays
 
 ## Backgrounds
 
-`rooms.js` puts a background behind her and sets the light she stands in. Each one is a painted picture in `rooms/` that slides slightly when she is spun, plus a soft glow over its lamps and a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default.
+`rooms.js` puts a background behind her and sets the light she stands in. Each one is a painted picture in `rooms/` that slides slightly when she is spun, plus a soft glow over its lamps and a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default. `roomlight.js` makes that light fall across her from its own side of the picture (`fall` in each room).
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
@@ -27,7 +27,7 @@ All of them are made the newer way, at real size for the upright recording pages
 
 ## Modes
 
-She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. Game mode also ends by itself when they turn down another round, stop a game, or talk about other things three messages in a row. A mode ends after an hour's break, and a tour also when the page is reloaded.
+She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. Game mode also ends by itself when they turn down another round, stop a game, or talk about other things three messages in a row. Tour guide mode ends, camera included, when they say they're done or heading home; a pause or another subject never ends it. A mode ends after an hour's break, and a tour also when the page is reloaded.
 
 Switches are saved in the session file (`modes`, and replies per mode in `modeTurns`) and marked in the transcript. `node tests/modes.mjs` checks which sentences switch what.
 
