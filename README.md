@@ -29,11 +29,17 @@ Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
-The night study, kitchen, beach, apartment and cityscape are made the newer way, at real size for the upright recording pages: `scene.py` lays the room out in Blender with the camera she is filmed with and also saves how far away everything is, `jobs.py` and `paint.py` paint over it twice (small, then 1664 x 1344), and `lens.py` puts the far view softly out of focus (`clear=` keeps leaves and thin things in front of it sharp). In a light pool's `glow`, `air` is how much of it also spills over her.
+All of them are made the newer way, at real size for the upright recording pages: `scene.py` lays the room out in Blender with the camera she is filmed with and also saves how far away everything is, `jobs.py` and `paint.py` paint over it twice (small, then 1664 x 1344), and `lens.py` puts the far view softly out of focus (`clear=` keeps leaves and thin things in front of it sharp). `scene.py park-day` and `jobs.py park-day:small` do the same for daylight, with no lamps. In a light pool's `glow`, `air` is how much of it also spills over her.
+
+## Modes
+
+She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. A mode ends after an hour's break, and a tour also when the page is reloaded.
+
+Switches are saved in the session file (`modes`, and replies per mode in `modeTurns`) and marked in the transcript. `node tests/modes.mjs` checks which sentences switch what.
 
 ## Tour guide
 
-`tour.js` lets her see through a camera. The Tour button opens the phone's back camera and position, puts the view behind her and moves her to the corner. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look.
+`tour.js` lets her see through a camera. Tour guide mode opens the phone's back camera and position, puts the view behind her and moves her to the corner. Without a camera the mode still works from what you tell her. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look. "What's around here?" and places nearby asked for by name are answered from Wikipedia alone, without a photo.
 
 The photo and position come from a "source", described at the top of `tour.js`. `phoneSource` is the phone's; Ray-Ban glasses would be a second one with the same four functions. Street names come from OpenStreetMap's Nominatim, which is meant for light use, so a public release needs its own address service.
 

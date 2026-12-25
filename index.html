@@ -140,6 +140,10 @@ body.vrm #vrm{display:block}.nameplate,.mood{z-index:2}body.vrm #face{visibility
 #her{position:absolute;inset:0;pointer-events:none}#her canvas{pointer-events:auto}
 #tourView{display:none}
 .tourBtn{min-height:56px;padding:0 20px;border-radius:999px;border:1px solid #ffffff40;background:#00000066;color:var(--ink);font-weight:600;cursor:pointer}.tourBtn:disabled{opacity:.6}
+.tourBtn.on{background:var(--gold);border-color:var(--gold);color:#2a0f1c}
+.modeMenu{position:absolute;left:0;right:0;bottom:96px;margin:0 auto;width:min(340px,calc(100% - 28px));max-height:calc(100% - 110px);overflow:auto;z-index:4;display:grid;gap:6px;padding:8px;border-radius:18px;border:1px solid #ffffff30;background:#1a0c14f2}
+.modeMenu button{display:grid;gap:1px;min-height:52px;padding:8px 14px;border-radius:12px;border:1px solid transparent;background:#ffffff0f;color:#fff;text-align:left;cursor:pointer;font-weight:600;line-height:1.3}.modeMenu button small{font-weight:400;font-size:13px;color:#e3d2da}
+.modeMenu button[aria-pressed=true]{border-color:var(--gold)}.modeMenu button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .tourBtn:focus-visible,.tourAsk:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .tourAsk,.tourPlace{display:none}
 /* on a tour the camera fills the picture and she moves to the corner, the way she will sit in the glasses */
@@ -154,7 +158,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 .tourPlace small{display:block;font-size:10px;color:var(--mute)}
 @media(max-width:820px){
  body.tour .app{grid-template-rows:62dvh minmax(0,1fr)}.tourBtn{min-height:48px}
- .callbar{bottom:12px}.call,.hang{min-height:48px}
+ .callbar{bottom:12px}.modeMenu{bottom:72px}.call,.hang{min-height:48px}
  .app{grid-template-columns:1fr;grid-template-rows:38dvh minmax(0,1fr)}
  .chat{height:auto;border-left:0;border-top:1px solid var(--line)}
  .prefs:not([hidden]){position:fixed;left:0;right:0;top:0;bottom:0;max-height:none;z-index:8;background:var(--panel);padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 40px);touch-action:pan-y}
@@ -174,7 +178,8 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
   <div class="rooms air" id="roomsAir" aria-hidden="true"></div>
   <div class="nameplate"><h1>Reina</h1><p>Your roommate</p><small id="verTag" style="display:block;color:var(--mute);font-size:10px;opacity:.7"></small></div>
   <div class="mood" id="moodTag">composed</div>
-  <div class="callbar"><button class="tourAsk" id="tourAsk" type="button">What’s that?</button><button class="call" id="call" type="button"><span class="dot"></span><span id="callL">Talk to Reina</span></button><button class="hang" id="hang" type="button" aria-label="Stop talking">End</button><button class="tourBtn" id="tourBtn" type="button" aria-pressed="false">Tour</button></div>
+  <div class="callbar"><button class="tourAsk" id="tourAsk" type="button">What’s that?</button><button class="call" id="call" type="button"><span class="dot"></span><span id="callL">Talk to Reina</span></button><button class="hang" id="hang" type="button" aria-label="Stop talking">End</button><button class="tourBtn" id="modeBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="modeMenu">Modes</button></div>
+  <div class="modeMenu" id="modeMenu" role="group" aria-label="Modes" hidden></div>
   <video id="tourView" playsinline muted aria-label="What your camera sees"></video><div class="tourPlace" id="tourPlace"></div>
   <div id="her"><canvas id="vrm" aria-label="Reina, 3D model"></canvas></div>
   <div class="vrmload" id="vrmLoad">Loading Reina…</div>
@@ -345,19 +350,20 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261225174857';
-import {lips,timedReader} from './lipsync.js?v=20261225174857';
-import {fetchBook} from './phones.js?v=20261225174857';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225174857';
-import {createMystery,wantsMystery} from './mystery.js?v=20261225174857';
-import {createTour,phoneSource,asksToLook} from './tour.js?v=20261225174857';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261225174857';
-const APP_VERSION='20261225174857';
-import {createFollowups,HEAVY} from './followups.js?v=20261225174857';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225174857';
-import {jokeNote} from './jokes.js?v=20261225174857';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261225174857';
-import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy} from './lookups.js?v=20261225174857';
+import Anthropic from './anthropic-sdk.js?v=20261225191307';
+import {lips,timedReader} from './lipsync.js?v=20261225191307';
+import {fetchBook} from './phones.js?v=20261225191307';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225191307';
+import {createMystery,wantsMystery} from './mystery.js?v=20261225191307';
+import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261225191307';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,readSwitch,restOf,wantsPlay} from './modes.js?v=20261225191307';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261225191307';
+const APP_VERSION='20261225191307';
+import {createFollowups,HEAVY} from './followups.js?v=20261225191307';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225191307';
+import {jokeNote} from './jokes.js?v=20261225191307';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261225191307';
+import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy} from './lookups.js?v=20261225191307';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -464,7 +470,7 @@ function archiveSess(x){try{const all=JSON.parse(localStorage.getItem('reina.ses
 function saveSess(){try{localStorage.setItem('reina.sess',JSON.stringify(sess))}catch(e){}}
 function note(who,text){if(!text)return;const x=curSess();(x.lines=x.lines||[]).push({at:Date.now(),who,text});saveSess()}
 function transcriptMd(x){const fmt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
- return '# Conversation with Reina, '+new Date(x.start).toLocaleString([], {weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(x.timeZone?' ('+x.timeZone+')':'')+'\n\n'+(x.lines||[]).map(l=>'**'+fmt(l.at)+' '+(l.who==='u'?'You':'Reina')+':** '+l.text).join('\n\n')+'\n'}
+ return '# Conversation with Reina, '+new Date(x.start).toLocaleString([], {weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(x.timeZone?' ('+x.timeZone+')':'')+'\n\n'+(x.lines||[]).map(l=>'**'+fmt(l.at)+' '+(l.who==='m'?'['+l.text+']**':(l.who==='u'?'You':'Reina')+':** '+l.text)).join('\n\n')+'\n'}
 function bill(model,u){if(!u)return;const c=curSess().claude,m=c[model]||(c[model]={in:0,out:0,cacheW:0,cacheR:0,calls:0});
  m.in+=u.input_tokens||0;m.out+=u.output_tokens||0;m.cacheW+=u.cache_creation_input_tokens||0;m.cacheR+=u.cache_read_input_tokens||0;m.calls++;const ws=u.server_tool_use?.web_search_requests||0;if(ws){const w=c['web-search']||(c['web-search']={in:0,out:0,cacheW:0,cacheR:0,calls:0});w.in+=ws;w.calls++}saveSess()}
 function claudeUSD(c){let d=0;for(const [k,m] of Object.entries(c||{})){const [pi,po]=PRICE[k]||[4,20];d+=(m.in*pi+m.cacheW*pi*1.25+m.cacheR*pi*0.1+m.out*po)/1e6}return d}
@@ -901,9 +907,9 @@ function habitNote(){
 function turnNote(voice){
  turnSnap={quirkCue,newsCue,greetCue,met:S.met,bdayWished:S.bdayWished,holWished:S.holWished,pbWished:JSON.stringify(S.pbWished||{}),bdWished:JSON.stringify(S.bdWished||{})};
  let quirk='';
- const later=gameCue||tourNow?.note||S.game||(S.mystery&&S.mystery.stage==='play')?'':follow.note();
- if(newsCue&&!follow.cued){const n=newsCue;quirk=` ${n.p&&n.i<9?'News you saw today that ties into what they care about':'Big news today (you saw it)'}: ${n.h}. ${n.w} ${n.p&&n.i<9?'Mention it briefly':'This is historic-level, so mention it briefly'} in your own words with your honest take, once.${n.s?' It is serious: be sober and caring, no jokes, no sass, no conspiracy angle.':''} If they opened with something urgent of their own, deal with that first.`;newsCue=null}
- if(quirkCue&&!follow.cued){quirk=` Be spontaneously quirky this once: open with this line (you can adjust a word or two to fit): "${quirkCue}" Then respond to them normally. If they opened with a real request or something serious, skip the line and just answer.`;quirkCue=''}
+ const M=modeOn(),later=gameCue||M||tourNow?.note||S.game||(S.mystery&&S.mystery.stage==='play')?'':follow.note();
+ if(newsCue&&!follow.cued&&!M){const n=newsCue;quirk=` ${n.p&&n.i<9?'News you saw today that ties into what they care about':'Big news today (you saw it)'}: ${n.h}. ${n.w} ${n.p&&n.i<9?'Mention it briefly':'This is historic-level, so mention it briefly'} in your own words with your honest take, once.${n.s?' It is serious: be sober and caring, no jokes, no sass, no conspiracy angle.':''} If they opened with something urgent of their own, deal with that first.`;newsCue=null}
+ if(quirkCue&&!follow.cued&&!M){quirk=` Be spontaneously quirky this once: open with this line (you can adjust a word or two to fit): "${quirkCue}" Then respond to them normally. If they opened with a real request or something serious, skip the line and just answer.`;quirkCue=''}
  const now=new Date();
  const md=String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const bday=S.birthday===md&&S.bdayWished!==now.getFullYear()?' Today is the user\'s birthday: wish them a happy birthday now, warmly and in your own way.':'';
@@ -939,7 +945,7 @@ function turnNote(voice){
  else if(sentAsk)talk=` They asked you to say ${sentAsk} sentences in a row: say exactly ${sentAsk} short sentences now, about anything you like, with no questions in them.`;
  else if(bigTalk)talk=' They asked you to keep talking or to go into detail. If there is no topic on the table, pick one you find interesting and just talk; don\'t ask them what about.'+STYLE;
  let life='';
- if(S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favorites to show them off.`}
+ if(!M&&S.dayLog&&S.dayLog.items.length&&Date.now()-S.dayLog.to<6*3600e3){const L=S.dayLog.items;life=` Only if they ask what you've been up to since you last talked: answer like a real person, short and vague first ("${L.map(x=>x.v).join(' ')}"). Give details only if they ask a follow-up (${L.map(x=>x.d).join('; ')}). Never volunteer it: a plain "hey" gets a plain greeting back, not a recap of your day. Never name-drop your favorites to show them off.`}
  let pb='';
  {const W=S.bdWished||{},y0=now.getFullYear(),t0=new Date(y0,now.getMonth(),now.getDate());
   for(const b of bdayList()){
@@ -958,7 +964,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':(tourNow?.note||'')+waitCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':modeNote()+(tourNow?.note||'')+waitCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||M||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['kids','Kids','sons and daughters: names and ages'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>'Birthday, '+b.who+(b.rel?' ('+b.rel+')':'')+': '+b.md)).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
@@ -982,7 +988,7 @@ function memoryBlock(){
  const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
  const body=avatar?'\nYour body: they see you as an animated 3D character on their screen. You have a face, arms and hands, and you move: little gestures and reactions (a finger up when something clicks, a hand to your chin when you think, a jolt when surprised, turning away with a hmph). Never say you have no hands or no body, and never deny a move you just made. You are still an AI character, and you can say so if sincerely asked.':'';
  const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (big round ones with thin gold frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
- return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name; never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}`;
+ return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name; never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}${MODE_FACT}`;
 }
 function history(){
  // keep the last 100 to 119 messages (a whole conversation, a full game); the start only moves every 20 messages so the cache keeps hitting
@@ -1032,7 +1038,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261225174857';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261225191307';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -1336,6 +1342,7 @@ const G_USER_HOLDS=/\b(i'?ll think|i'?m thinking|i('| wi)ll pick|you guess|you a
 const MINE_LIE=/\b(you guess|guess mine|my turn|i go first|i('| wi)ll (go|tell|give|say)|i('| ha)ve got)\b/i; // two truths the other way round
 const G_AGAIN=/^\s*(yes|yeah|yep|sure|ok(ay)?|again|another( one| round)?|one more|next( one| round)?|go|let'?s go|play again|new round|do it)\b/i;
 let waitMore=0,waitCue='',thinkTurn=false; // the "let me see" said ahead of a look or a lookup
+let modeOnly=false; // this turn only switches a mode, and the app's line is the whole reply
 let gameCue='',idleCue='',preLine='',preEl=null,setupMs=0;
 // a line that has to be exact (a trivia question, a suspect's words) is added after her own words by the app, so she can't bend it or give it away
 let tailLine='',tailStop=null,tailBrief=false,tailCount=false,tailMine=false,tailMax=0,tailBan=null;
@@ -1592,6 +1599,7 @@ async function gamePrep(t){
  gameCue='';idleCue='';tailLine='';tail20=false;remark20=false;tailStop=null;tailBrief=tailCount=tailMine=false;tailMax=0;tailBan=null;tailHide='';only20='';scoreTail='';gameLen='';scoreNow=null;t=t||'';
  const t1=t;let want=wantsGame(t)||oneMore(t);
  if(!want&&!S.game&&/\b(do|play|start|try) (that|it|this)( one)?\b/i.test(t)&&!/\b(don'?t|not|no more)\b/i.test(t)){want=[...GAME_WORDS].filter(([,r])=>r.test(t)).sort((a,b)=>t.search(b[1])-t.search(a[1]))[0]||null;if(want)t=want[2]}
+ if(!want&&modeOn()==='game'&&!S.game&&!S.lobby&&!S.again&&!S.mini&&wantsPlay(t))S.lobby={u:S.userCount,kind:''};
  if(!want){const l=await lobby(t);if(l===true)return;if(l)want=l}else S.lobby=null;
  if(want&&want[0]!=='rps'&&S.game&&S.game.kind==='rps'&&/\b(rock|paper|scissors?)\W*$/i.test(t))want=null;
  const wk=want&&want[0];
@@ -1599,7 +1607,7 @@ async function gamePrep(t){
  // another game by name: this one ends, its answer comes out, and the new one starts for real
  if(want&&wk!==kindNow()&&!(wk==='2t'&&(kindNow()==='mine'||kindNow()==='2t'))){if(S.game){const o=leaveGame();keep20(o);const rv=revealOf(o,t);if(rv)S.revealNext=o.kind==='trivia'||!['20q','2t','who','trivia','riddle','hang'].includes(wk)?rv:`Oh, and from ${NAME_OF[o.kind]}: `+rv.replace(/^It\b/,'it').replace(/^In [a-zA-Z ]+, /,'')}
   if(wk!=='2t'||!MINE_LIE.test(t)){S.mini=null;S.again=null;
-   const plain={'20q':G_START20,who:G_STARTWHO,trivia:G_STARTTRIV,'2t':G_START2T}[wk];if(plain?!plain.test(t)||wk==='trivia'&&G_NOTRIV.test(t):wk==='mystery'?!wantsMystery(t):wk!=='rps')t=want[2]}}
+   const plain={'20q':G_START20,who:G_STARTWHO,trivia:G_STARTTRIV,'2t':G_START2T}[wk];if(plain?!plain.test(t)||wk==='trivia'&&G_NOTRIV.test(t):wk==='mystery'?!wantsMystery(t):wk!=='rps'||!want[1].test(t))t=want[2]}}
  if(await mystery.prep(t)){gameCue=mystery.cue;tailLine=mystery.tail;tailStop=mystery.tailStop;if(mystery.mute&&tailLine)tail20=true;gameLen=mystery.turn?(mystery.cap>70?'long':mystery.cap>45?'medium':'short'):'';if(mystery.turn)newsTurn=researchTurn=bigTalk=contTurn=false;return}
  if(S.game&&Date.now()-S.game.at>3*3600e3)S.game=null;
  // pushback that no pattern catches ("ugh, this is boring", "nah I'm over it"): a quick model check decides leave or keep playing
@@ -1919,7 +1927,7 @@ const phoneEyes=phoneSource($('tourView'));let filmed=null; // filming page: a c
 const eyes={start:async()=>{if(!filmed)return phoneEyes.start();const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
  photo:()=>phoneEyes.photo(),where:()=>filmed?null:phoneEyes.where(),
  stop(){phoneEyes.stop();const v=$('tourView');if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}filmed=null}};
-const tour=createTour({source:eyes,company:document.body.classList.contains('hud'),onError:(w,e)=>noteErr('tour '+w,e),
+const tour=createTour({source:eyes,company:()=>modeOn()!=='tour',onError:(w,e)=>noteErr('tour '+w,e),
  onPlace:t=>{const p=$('tourPlace');p.textContent=t;if(t){const c=document.createElement('small');c.textContent='© OpenStreetMap';p.append(c)}},
  ask:async({prompt,photo,shape})=>{
   const r=await client.messages.create({model:TOUR_MODEL,max_tokens:3000,output_config:{effort:'low',format:{type:'json_schema',schema:shape}},
@@ -1929,18 +1937,81 @@ const tour=createTour({source:eyes,company:document.body.classList.contains('hud
   return JSON.parse(r.content.find(b=>b.type==='text').text);
  }});
 const DRIVING=/\b(i'?m|i am|while) driving\b|\bbehind the wheel\b/i;
-function tourUI(){const on=tour.on;document.body.classList.toggle('tour',on);$('tourBtn').textContent=on?'End tour':'Tour';$('tourBtn').setAttribute('aria-pressed',on);if(!on)$('tourPlace').textContent=''}
+function tourUI(){const on=tour.on;document.body.classList.toggle('tour',on);if(!on)$('tourPlace').textContent='';modeUI()}
 function endTour(){tour.stop();tourUI()}
-$('tourBtn').addEventListener('click',async()=>{
+// opens the camera: 'on', 'none' (no camera here), 'denied' or 'failed'
+async function openEyes(){
+ if(tour.on)return 'on';
+ if(!navigator.mediaDevices?.getUserMedia&&!filmed){sys('This browser can’t use the camera. Open the link in Chrome or Safari directly, not inside another app.');return 'none'}
+ try{await tour.start()}catch(e){noteErr('camera',e);const no=e?.name==='NotAllowedError';sys(no?'She needs your camera to see. Allow it for this page in your browser’s settings, then try again.':'The camera didn’t start ('+(e?.name||e?.message)+').');return no?'denied':'failed'}
+ return tour.on?'on':'failed'}
+// the camera button on the glasses and filming pages: her eyes only, no tour guide mode
+async function cameraTap(){
  if(tour.on){endTour();return}
  if(!client){openSetup();return}
- if(!navigator.mediaDevices?.getUserMedia){sys('This browser can’t use the camera. Open the link in Chrome or Safari directly, not inside another app.');return}
- ensureAudio();const b=$('tourBtn');b.disabled=true; // sound has to be unlocked inside the tap
- try{await tour.start()}catch(e){noteErr('camera',e);sys(e?.name==='NotAllowedError'?'The tour needs your camera. Allow it for this page in your browser’s settings, then tap Tour again.':'The camera didn’t start ('+(e?.name||e?.message)+'). Tap Tour again.')}
- b.disabled=false;tourUI();if(!tour.on)return;
- sys(filmed?'Video ready. She sees it too, so you can ask about it.':hud?'Camera on. She waits until you ask, like “what’s this?”. Photos go to Claude when you talk, and your location to Wikipedia and OpenStreetMap.':'Tour on. Point your camera at something and ask her, or tap “What’s that?”. Photos go to Claude when you talk, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.');
+ ensureAudio();const on=await openEyes();tourUI();if(on!=='on')return; // sound has to be unlocked inside the tap
+ sys(filmed?'Video ready. She sees it too, so you can ask about it.':'Camera on. She waits until you ask, like “what’s this?”. Photos go to Claude when you talk, and your location to Wikipedia and OpenStreetMap.');
  if(!live)startLive();
-});
+}
+/* ---------- modes: tour guide, game (modes.js has the words, her lines and her instructions) ---------- */
+const NO_EYES=document.body.classList.contains('clip')||new URLSearchParams(location.search).get('studio')==='1'; // recording pages show only her
+let modeCue='',modeEyes=false,lastSwitch=null;
+const modeOn=()=>S.mode&&MODES[S.mode.id]?S.mode.id:'';
+const modeNote=()=>{const m=modeOn();return (m&&!(m==='game'&&S.game)?MODES[m].note({eyes:tour.on}):'')+modeCue};
+// the mode ends by itself after an hour's break, and a tour also when the page is opened again (the camera is off by then)
+if(S.mode&&(S.mode.id==='tour'||!MODES[S.mode.id]||Date.now()-(S.last||0)>3600e3))S.mode=null;
+function modeLog(id,how){note('m',id?MODES[id].name+' on':'Back to normal');const x=curSess();(x.modes=x.modes||[]).push({at:new Date().toISOString(),mode:id||'normal',how});if(x.modes.length>40)x.modes.shift();saveSess()}
+function modeUI(){const m=modeOn(),b=$('modeBtn');b.textContent=m?MODES[m].button:'Modes';b.classList.toggle('on',!!m);b.setAttribute('aria-label',m?MODES[m].name+' is on. Change mode':'Modes');
+ for(const x of $('modeMenu').children)x.setAttribute('aria-pressed',x.dataset.mode===m)}
+function menuOpen(on){$('modeMenu').hidden=!on;$('modeBtn').setAttribute('aria-expanded',on)}
+// turns a mode off and returns what has to be said about a game it cuts short
+function modeOff(keepGame){
+ const was=modeOn();S.mode=null;let rv='';
+ if(was==='tour'&&tour.on&&(modeEyes||!document.body.classList.contains('hud')))endTour();
+ modeEyes=false;
+ if(!keepGame){S.lobby=null;if(S.game){const o=leaveGame();keep20(o);rv=revealOf(o)}
+  else if(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused){S.mystery.paused=1;rv='The case will keep. Say "back to the case" when you want it.'}
+  S.again=null;S.mini=null}
+ save();return rv}
+async function modeGo(id,how){
+ const was=modeOn(),again=was===id&&!(id==='tour'&&!tour.on);let rv='',kind='on';
+ if(again)return modeLine(id,'already');
+ if(was!==id)rv=modeOff(id==='game');
+ if(!id){modeLog('',how);modeUI();return (rv+' '+modeLine('','off')).trim()}
+ S.mode={id,at:Date.now()};save();if(was!==id)modeLog(id,how);modeUI();
+ if(id==='tour'){const had=tour.on;
+  if(NO_EYES)kind='blind';
+  else if(!had){let slow=false;const opening=openEyes().then(r=>{
+    if(r==='on'){if(modeOn()!=='tour'){endTour();return r}modeEyes=true;tourUI();sys('Camera on. Photos go to Claude when you ask about something, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.')}return r});
+   const r=await Promise.race([opening,new Promise(ok=>setTimeout(()=>{slow=true;ok('waiting')},5000))]);kind=r==='on'?'on':slow?'waiting':'blind'}}
+ if(id==='game'){refill20();if(S.game||S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)kind='playing';else{S.lobby={u:S.userCount,kind:''};save();return modeLine(id,'on')+pickOne(GAMES_SHORT)+' What\'ll it be?'}}
+ return (rv+' '+modeLine(id,kind)).trim()}
+// Reads one message. Returns the line that answers it, or '' when she should answer it herself (no switch, or there's more in it to answer)
+async function modeTurn(t){
+ modeCue='';const now=modeOn(),idx=S.msgs.length-1;
+ const before=parse(([...S.msgs].reverse().find(m=>m.role==='assistant')||{}).content||'').text;
+ let q=null;try{q=await askSwitch(t,now,{before,quick:(p,s)=>Promise.race([quickJSON(p,s),new Promise(ok=>setTimeout(()=>ok(null),4000))])})}catch(e){noteErr('mode',e)}
+ // they went on talking and it wasn't an order after all ("be my tour guide... when we're in Rome"): undo it
+ if(!q){if(lastSwitch&&lastSwitch.idx===idx&&now&&lastSwitch.to===now&&!lastSwitch.from){modeOff(true);modeLog('','undone');modeUI();lastSwitch=null}return ''}
+ if(q.ask)return q.ask==='which'?(now?MODES[now].name+'.':modeLine('','none')):(q.ask==='other'?'I don\'t have that one. ':'')+MODE_LIST;
+ // the same message coming round again because they kept talking: the switch is already made
+ const same=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.to===q.to&&now===q.to;
+ const line=same?lastSwitch.line:q.to||now?await modeGo(q.to,q.how):modeLine('','none');
+ lastSwitch={idx,to:q.to,line,from:same?lastSwitch.from:now};
+ const rest=restOf(t),more=namesGame(rest)&&q.to!=='tour'||q.to==='tour'&&(asksToLook(rest)||asksAround(rest))||!q.to&&now&&/\?/.test(rest)&&rest.split(/\s+/).length>6;
+ if(!more)return line;
+ modeCue=q.to?` They have just asked you into ${MODES[q.to].name.toLowerCase()}, and it's on: say so in at most four words, then deal with the rest of what they said.`:' They have just ended the mode you were in: you\'re back to normal, so answer the rest of what they said as usual.';
+ return ''}
+{const row=(id,name,about)=>{const b=document.createElement('button');b.type='button';b.dataset.mode=id;b.textContent=name;const d=document.createElement('small');d.textContent=about;b.append(d);
+  b.addEventListener('click',async()=>{menuOpen(false);if(!client){openSetup();return}ensureAudio(); // sound has to be unlocked inside the tap
+   if(id==='tour'&&!NO_EYES){const m=modeOn();if(m!=='tour'){$('modeBtn').disabled=true;const r=await openEyes();$('modeBtn').disabled=false;modeEyes=r==='on';tourUI()}if(!live&&tour.on)startLive()}
+   if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};send(id?MODES[id].name+'.':'Back to normal mode.',live)});
+  $('modeMenu').append(b)};
+ row('','Normal','Just Reina, your roommate.');for(const [k,m] of Object.entries(MODES))row(k,m.name,m.about)}
+$('modeBtn').addEventListener('click',()=>menuOpen($('modeMenu').hidden));
+document.addEventListener('click',e=>{if(!$('modeMenu').hidden&&!e.target.closest?.('#modeMenu,#modeBtn'))menuOpen(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modeMenu').hidden){menuOpen(false);$('modeBtn').focus()}});
+modeUI();
 $('tourAsk').addEventListener('click',()=>{ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};tourForce=true;send('What’s that?',live)});
 // speech-to-text spells her name every which way ("Hey, Raina."); she sees it spelled right, so she never "corrects" it
 const NAME_SURE=/\b(Raina|Rayna|Reyna|Raena|Reinah|Reinna|Reigna|Rehna|Rayne?a|Rei-?na|Ray-?na)\b/gi;
@@ -1960,7 +2031,7 @@ async function send(text,voice,redo){
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
  if(last&&last.role==='user'){if(text)last.content+=' '+text;const els=log.querySelectorAll('.m.u:not(#liveU)');if(els.length)els[els.length-1].textContent=last.content}
- else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();follow.arrive(gapH);if(gapH>=1){makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if(S.takeGreet){greetCue='today';S.takeGreet=false};if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
+ else{const gapH=S.last&&S.msgs.length?(Date.now()-S.last)/3600e3:0;addTalk();follow.arrive(gapH);if(gapH>=1){if(S.mode){modeOff();modeUI()}makeDayLog(S.last,Date.now());rollDayMood()}greetDays=Math.floor(gapH/24);greetCue=!S.met&&!S.msgs.length?'first':gapH>=48?'long':gapH>=5?'day':gapH>=0.5?'casual':'';if(S.takeGreet){greetCue='today';S.takeGreet=false};if((gapH>=1||!S.msgs.length)){if(bigNews()){newsCue=bigNews();(S.newsUsed=S.newsUsed||[]).push(newsCue.h);if(S.newsUsed.length>60)S.newsUsed.shift()}else if(quirkDue())useQuirk()}S.msgs.push(gapH>=1?{role:'user',content:text,gap:Math.round(gapH)}:{role:'user',content:text});S.userCount++;bubble('u',text)}
  if(text)note('u',text);
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;const follow=FOLLOW_ASK.test(text||ut);turnHint=hintFor(follow?realAsk():(text||ut));{const q=text||ut;const prevA=[...S.msgs].reverse().find(m=>m.role==='assistant');const askedMore=prevA&&/(keep going|go on|want the rest|continue|there'?s more|is that enough)[^?]*\?["”’)]*\s*$/i.test(prevA.content);
 {const m=q.match(SENT_ASK);sentAsk=m?Math.min(10,+m[1]||NUMW.indexOf(m[1].toLowerCase())):0;if(sentAsk)turnHint='long'}
@@ -1990,23 +2061,28 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
  };
  try{
   newsDigest=null;
-  {const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';let gk='';try{gk=gameStarting(q0)}catch(e){}
+  {const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';const modeSaid=await modeTurn(q0);if(my!==turn)return;
+   let gk='';if(!modeSaid)try{gk=gameStarting(q0)}catch(e){}
+   if(modeSaid)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
    // a look or a lookup takes a few seconds, so she says so at once instead of going quiet
    const playing=S.game||(S.mystery&&S.mystery.stage==='play');garbled=trailing=checkHave=false;checkFor='';
-   if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!(tour.on&&(tourForce||asksToLook(q0)))){await lookFirst(q0);if(my!==turn)return}
+   if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!modeSaid&&modeOn()!=='game'&&!(tour.on&&(tourForce||asksToLook(q0)||modeOn()==='tour'&&asksAround(q0)))){await lookFirst(q0);if(my!==turn)return}
    const reuse=checkHave||researchTurn&&!checkFor&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3;
-   const need=gk?'':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&(tourForce||asksToLook(q0))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':'';
+   const need=gk||modeSaid?'':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&(tourForce||asksToLook(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':'';
    let wait='',more=0,t0=Date.now();const sure=!unfinished(q0);
    const begin=k=>{preLine=setupLine(k);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}
     const now=k===need&&sure&&playCue(preLine);if(!now)say(preLine);if(k===need){wait=k;logCue({kind:k,text:preLine,instant:now})} // a sentence that sounds finished gets it at once
     more=setTimeout(()=>{if(my!==turn)return;const m=pickOne(wait?LOOK_MORE:SETUP_MORE);preLine+=' '+m;el.textContent=preLine;say(m)},7000)};
    setupSaid=!!gk;if(gk||need&&!playing)begin(gk||need);
    // any other reply worth a thought: a "hmm" if she hasn't got her answer ready almost at once
-   thinkTurn=!gk&&!need&&voice&&live&&!sceneCalm&&!(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)&&!trailing&&S.userCount-thinkAt>3&&worthThought(q0);
+   thinkTurn=!gk&&!need&&!modeSaid&&voice&&live&&!sceneCalm&&!(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)&&!trailing&&S.userCount-thinkAt>3&&worthThought(q0);
    if(thinkTurn)setTimeout(()=>{if(my!==turn||speakingCount||(earsNew()?earOpen&&earQuiet<250:inSpeech)||!sure&&!speakGate.open)return;const t=thinkCue();if(t){cueAt=Date.now();thinkAt=S.userCount;logCue({kind:'think',text:t})}},350);
-   moveCue='';{const mv=gk?null:askedMove(q0);if(mv&&mv.name){let ok=false;try{ok=avatar?.perform?.(mv.name,mv.take)}catch(e){}moveCue=ok?` They asked you to do a move, and you are doing it right now on their screen: ${MOVES[mv.name][mv.take]}. Go along with it in a few words, in your own way (a little reluctant is fine). Don't describe the move at length.`:''}else if(mv)moveCue=' They asked for a gesture or move you don\'t have (you can do: a finger up, a hand to your chin, a surprised jolt, a hmph). Say in a few words, in your own way, that you don\'t do that one, and offer one you do if it fits. Never say you have no hands or body.'}
+   moveCue='';{const mv=gk||modeSaid?null:askedMove(q0);if(mv&&mv.name){let ok=false;try{ok=avatar?.perform?.(mv.name,mv.take)}catch(e){}moveCue=ok?` They asked you to do a move, and you are doing it right now on their screen: ${MOVES[mv.name][mv.take]}. Go along with it in a few words, in your own way (a little reluctant is fine). Don't describe the move at length.`:''}else if(mv)moveCue=' They asked for a gesture or move you don\'t have (you can do: a finger up, a hand to your chin, a surprised jolt, a hmph). Say in a few words, in your own way, that you don\'t do that one, and offer one you do if it fits. Never say you have no hands or body.'}
    const kind0=S.game&&S.game.kind,g0=S.game;
-   try{await gamePrep(q0);if(S.game&&S.game!==g0&&S.game.kind!==kind0||S.game&&S.game!==g0&&!g0){const r=S.game.kind==='mine'&&S.game.stage==='guess'?'':rulesFor(S.game.kind)+(S.game.kind==='rps'?` Best of ${NUMW[S.game.best]}.`:'');if(r&&!(S.game.kind==='rps'&&/rock/i.test(tailLine)&&/paper/i.test(tailLine)))tailLine=tailLine?r+' '+tailLine:r;
+   modeOnly=!!modeSaid;
+   // a switch of modes is answered by the app itself, at once and without a call
+   if(modeSaid){idleCue='';tailStop=null;tailBrief=tailCount=tailMine=false;tailMax=0;tailBan=null;tailHide=only20=scoreTail='';gameLen='short';mystery.turn=mystery.brief=mystery.one=mystery.mute=false;gameCue=' The app has switched modes and says so.';tailLine=modeSaid;tail20=true;remark20=false}
+   else try{await gamePrep(q0);if(S.game&&S.game!==g0&&S.game.kind!==kind0||S.game&&S.game!==g0&&!g0){const r=S.game.kind==='mine'&&S.game.stage==='guess'?'':rulesFor(S.game.kind)+(S.game.kind==='rps'?` Best of ${NUMW[S.game.best]}.`:'');if(r&&!(S.game.kind==='rps'&&/rock/i.test(tailLine)&&/paper/i.test(tailLine)))tailLine=tailLine?r+' '+tailLine:r;
      // no "let me think" went out ahead (a rematch in unusual words, a riddle, hangman): it opens this line instead
      if(!gk&&SETUP_LINES[S.game.kind]&&S.game.kind!=='mystery'){tailLine=setupLine(S.game.kind)+' '+tailLine;setupSaid=true}else if(['rps','chain'].includes(S.game.kind))setupSaid=true}if(S.revealNext){const rv=S.revealNext;S.revealNext=null;tailLine=tailLine?rv+' '+tailLine:rv;if(!gameCue)gameCue=' The last game has ended; its answer is read out right after your words, so don\'t say it.';}}catch(e){S.revealNext=null;gameCue='';tailLine='';noteErr('game',e);if(gk)gameCue=' The game they asked for could not be set up just now. Say so in a few words, light and in character (never blame tech in detail), and offer to try again or play something else.'}
    // a game left open earlier doesn't answer this one, so the look still needs its line
@@ -2019,7 +2095,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   // on a tour she takes a look first; a news or research question, a game and driving go the usual way
   {const q=text||(S.msgs[S.msgs.length-1]||{}).content||'',force=tourForce;tourForce=false;tourNow=null;
    if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
-    const t0=Date.now(),now=await tour.turn(q,force);if(my!==turn)return;tourNow=now;
+    const t0=Date.now(),now=await tour.turn(q,force);if(my!==turn)return;tourNow=now;if(now&&(now.around||now.known?.named)&&turnHint!=='long')turnHint='medium';
     if(now?.looked||now?.failed){if(now.looked)turnHint='long';const x=curSess();(x.looks=x.looks||[]).push({at:new Date().toISOString(),name:now.known?.name||'',sure:now.known?.sure||'',article:now.known?.title||'',ms:Date.now()-t0,failed:now.failed});saveSess()}}}
   if(!gameCue&&turnHint==='short'&&danger()==='life')turnHint='medium';
   parseFix=!!gameCue;if(gameCue)turnHint=gameLen||(turnHint==='long'?'long':'medium');
@@ -2027,6 +2103,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(newsTurn||researchTurn){const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';newsDigest=checkHave||researchTurn&&!checkFor&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3?{ok:true,digest:lastDigest}:checkFor?await newsLookup(q0,'claim'):await newsLookup(researchTurn&&FOLLOW_ASK.test(q0)?realAsk()+' ('+q0+')':q0,researchTurn?'research':'news');if(my!==turn)return}
   clearTimeout(waitMore);waitCue=preLine&&!setupSaid?` You already said "${preLine}" out loud while they waited, so go straight to the answer: no "let me see", no "hold on", no greeting.`:thinkTurn?' You may have just said "hmm" out loud while thinking, so don\'t open with "hm", "okay" or "let me see".':'';
   curText='';
+  let fin;if(modeOnly){curText=`[mood:${MODES[modeOn()]?.mood||'neutral'}]`;echoLive=false;fin={stop_reason:'end_turn',model:MODEL}}else{
   stream=client.messages.stream({
    model:MODEL,max_tokens:bigTalk||gameCue?500:300,
    thinking:{type:'disabled'},output_config:{effort:'low'},
@@ -2041,8 +2118,8 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    if(p.text){if(!holdText&&!tailLine){fill(curEl,p.text);log.scrollTop=log.scrollHeight}if(speakNow&&!tailLine)flush(snap,false)}
   });
   const hang=setTimeout(()=>{if(my===turn&&!curText){noteErr('chat',new Error('no reply after 30 s'));try{stream?.abort()}catch(e){}}},30000);
-  let fin;try{fin=await stream.finalMessage()}finally{echoLive=false;clearTimeout(hang)}
-  bill(fin.model||MODEL,fin.usage);{const x=curSess(),md=parse(curText).mood||'neutral';x.turns++;(x.moods=x.moods||{})[md]=(x.moods[md]||0)+1;x.emo=S.emo||7;}saveSess();
+  try{fin=await stream.finalMessage()}finally{echoLive=false;clearTimeout(hang)}}
+  bill(fin.model||MODEL,fin.usage);{const x=curSess(),md=parse(curText).mood||'neutral';x.turns++;if(modeOn()){const t=x.modeTurns=x.modeTurns||{};t[modeOn()]=(t[modeOn()]||0)+1}(x.moods=x.moods||{})[md]=(x.moods[md]||0)+1;x.emo=S.emo||7;}saveSess();
   if(my!==turn)return;
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');noteReacts(curText,true,speakNow||(S.voice&&elReady()));
@@ -2061,7 +2138,8 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
-  if(!isSpeaking()&&speakGate.open)setPhase(live?'listening':'idle');
+  // a switch is answered so fast that the silent line that unlocks the phone's sound may still count as speaking
+  if(!(modeOnly?speakingCount>0:isSpeaking())&&speakGate.open)setPhase(live?'listening':'idle');
   follow.after();
   if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|kids?|children|baby|husband's|wife's|dog|cat|puppy|kitten|pet|bird|hamster|bunny|roommate|coworker|team|coach|league)|i play|play(ing)? (soccer|football|basketball|baseball|tennis|golf|hockey|volleyball|pickleball)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
  }catch(e){
@@ -2366,7 +2444,7 @@ function dropDraft(){
 const GAMEY=/\b(murder|mystery|detective|trivia|(20|twenty|21|twenty[- ]one) questions|who am i|two truths|riddles?|hang ?man|rock,? ?paper|(animal|word) (game|chain)|last letter)\b/i;
 function gameTurn(t){
  const her=[...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'';
- return !!(S.game||S.again||S.mini||S.mystery&&!S.mystery.paused||S.mysteryInvite?.open||[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV,GAMEY].some(r=>r.test(t))||GAMEY.test(her));
+ return !!(S.game||S.again||S.mini||S.lobby||modeOn()==='game'||readSwitch(t,modeOn())||namesGame(t)||S.mystery&&!S.mystery.paused||S.mysteryInvite?.open||[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV,GAMEY].some(r=>r.test(t))||GAMEY.test(her));
 }
 function earEager(raw){
  if(raw)earText=raw;
@@ -2561,7 +2639,7 @@ function recStart(){
 function recStop(){try{if(rec&&rec.state!=='inactive')rec.stop()}catch(e){}rec=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)recStop();else if(live)recStart()});
 function transcriptTxt(x){const fmt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
- return 'Conversation with Reina, '+new Date(x.start).toLocaleString([], {weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(x.timeZone?' ('+x.timeZone+')':'')+'\n\n'+(x.lines||[]).map(l=>fmt(l.at)+'  '+(l.who==='u'?'You':'Reina')+': '+l.text).join('\n')+'\n'}
+ return 'Conversation with Reina, '+new Date(x.start).toLocaleString([], {weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(x.timeZone?' ('+x.timeZone+')':'')+'\n\n'+(x.lines||[]).map(l=>fmt(l.at)+'  '+(l.who==='m'?'['+l.text+']':(l.who==='u'?'You':'Reina')+': '+l.text)).join('\n')+'\n'}
 function savedSessions(){let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess&&!all.some(x=>x.id===sess.id))all.push(sess);else if(sess)all=all.map(x=>x.id===sess.id?sess:x);return all}
 function dlFile(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain'}));a.download=name;document.body.append(a);a.click();a.remove()}
 async function recUI(){
@@ -2606,12 +2684,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&act
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
 // recording view: space starts or stops talking (not while typing)
 if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261225174857').then(({startHud})=>{
+ import('./hud.js?v=20261225191307').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261225174857').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
-   look:()=>{if(tour.on)$('tourAsk').click();else $('tourBtn').click()},
-   camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)$('tourBtn').click();else openSetup()},
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261225191307').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
+   camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()}});
  }).catch(e=>noteErr('hud',e));
  if(!document.body.classList.contains('film'))endTakes();
@@ -2704,7 +2782,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261225174857',pct);
+  return unlock('./models/reina.vrm.enc?v=20261225191307',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2721,7 +2799,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225174857')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225191307')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2738,8 +2816,8 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  fetchBook('./pronounce.txt?v=20261225174857'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261225174857'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225174857'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261225191307'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261225191307'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225191307'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2748,7 +2826,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225174857').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225191307').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
@@ -2776,7 +2854,7 @@ msg.addEventListener('input',grow);
 function freshTake(){if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
  freshChat();S.holWished=null;S.takeGreet=true;S.last=Date.now();save();try{sys('Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
 function endTakes(){if(!S.takeBackup)return;try{const b=JSON.parse(S.takeBackup);Object.assign(S,b)}catch(e){}S.takeBackup=null;S.takeGreet=false;save()}
-function freshChat(){hush();S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();save();render();setMood('neutral')}
+function freshChat(){hush();S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode){modeOff(true);modeUI()}save();render();setMood('neutral')}
 $('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
 $('forget').addEventListener('click',()=>{

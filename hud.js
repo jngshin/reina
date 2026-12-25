@@ -210,7 +210,7 @@ export function startHud(app) {
     studio(t);
     if (!app.ready()) { g.font = `500 40px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', W / 2, H / 2); return; }
     const w = place.u * place.body * view.aspect; g.drawImage(app.canvas, place.x - w / 2, place.y, w, H - place.y); air(t);
-    if (room?.img) { if (!shade) { shade = g.createLinearGradient(0, 0, 0, H * 0.24); shade.addColorStop(0, 'rgba(0,0,0,.467)'); shade.addColorStop(1, 'rgba(0,0,0,0)'); } g.fillStyle = shade; g.fillRect(0, 0, W, H * 0.24); }
+    if (room?.img) { if (!shade) { shade = g.createLinearGradient(0, 0, 0, H * 0.24); shade.addColorStop(0, 'rgba(0,0,0,.467)'); shade.addColorStop(1, 'rgba(0,0,0,0)'); } g.globalAlpha = room.shade ?? 1; g.fillStyle = shade; g.fillRect(0, 0, W, H * 0.24); g.globalAlpha = 1; }
   }
   function light(t, [x, y], k) { // listening: a steady dot that breathes; thinking: a turning arc; speaking: three moving bars
     const p = app.live() || app.phase() === 'speaking' || app.phase() === 'thinking' ? app.phase() : 'off';

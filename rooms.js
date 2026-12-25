@@ -1,24 +1,26 @@
 // Reina's backgrounds. Each one is a painted picture that slides a little when she is spun, plus the light that falls on
 // her there. Pictures are made by tools/rooms (see README).
-const V = 9; // raise when any picture in rooms/ changes, so phones drop their cached copy
+const V = 12; // raise when any picture in rooms/ changes, so phones drop their cached copy
 
 // light: colour, strength, position (x right, y up, z toward you). key = main light, rim = edge from behind, fill = the room's own glow
 export const PLAIN_LIGHT = { key: [0xfff3e6, 1.9, [1.5, 1.3, 1.0]], rim: [0xdde8ff, 1.1, [-0.9, 1.5, -1.4]], fill: [0xffffff, 0, [-1.5, 0.9, -0.9]], hemi: [0xfff6ee, 0x9a9cb8, 0.3] };
 // glow: soft pools of lamp or candle light that waver slightly. x, y, size in percent of the picture; slow = seconds per waver
 // air: how strongly that light also spills over her, so she stands in it and not in front of it
 // focus: the part of the picture, in percent from its left, to centre when her side of the screen is taller than wide
+// shade: how much of the dark fade along the top of the video to keep; daylight rooms want little
 export const ROOMS = [
   { id: 'study', name: 'Night study', glow: [{ x: 33.8, y: 37, size: 44, color: '255,168,84', slow: 5.2, air: 0.4 }, { x: 65.9, y: 51, size: 16, color: '255,170,90', slow: 1.7, air: 0.3 }],
     light: { key: [0xfff0e0, 1.35, [-1.2, 1.0, 0.9]], rim: [0xffb878, 0.9, [-1.6, 0.3, -1.6]], fill: [0x88a8ff, 0.6, [1.6, 0.8, -1.2]], hemi: [0xffeada, 0x56507a, 0.24] } },
-  { id: 'apartment', name: 'Apartment', focus: 48, glow: [{ x: 33.2, y: 23, size: 46, color: '255,184,110', slow: 6.5, air: 0.4 }],
-    light: { key: [0xffeede, 1.4, [-1.1, 1.3, 0.9]], rim: [0xffbc80, 0.9, [-1.6, 0.8, -1.6]], fill: [0x88a8ff, 0.6, [1.6, 0.8, -1.2]], hemi: [0xffeada, 0x5c5478, 0.25] } },
-  { id: 'kitchen', name: 'Kitchen', glow: [{ x: 33.5, y: 23, size: 44, color: '255,184,104', slow: 6, air: 0.4 }],
-    light: { key: [0xffeedc, 1.45, [-1.1, 1.4, 0.9]], rim: [0xffbc7c, 0.9, [-1.6, 0.9, -1.6]], fill: [0x88a8ff, 0.5, [1.6, 0.8, -1.2]], hemi: [0xffecd8, 0x625874, 0.26] } },
+  { id: 'apartment', name: 'Apartment', focus: 55, shade: 0.2,
+    light: { key: [0xffeee8, 1.45, [1.1, 1.2, 1.0]], rim: [0xffe4d6, 0.8, [1.4, 1.0, -1.5]], fill: [0xffd4bc, 0.4, [-1.6, 0.7, -1.0]], hemi: [0xfff0ea, 0x86747a, 0.3] } },
+  { id: 'kitchen', name: 'Kitchen', focus: 56, shade: 0.2,
+    light: { key: [0xfff0ea, 1.5, [1.1, 1.3, 1.0]], rim: [0xffeef0, 0.8, [1.4, 1.2, -1.5]], fill: [0xffe0d4, 0.4, [-1.6, 0.8, -1.0]], hemi: [0xfff6fa, 0x94868a, 0.32] } },
   { id: 'beach', name: 'Beach', focus: 55, glow: [{ x: 36, y: 57.5, size: 40, color: '255,170,96', slow: 9, air: 0.4 }, { x: 80.7, y: 41.5, size: 22, color: '255,180,96', slow: 3.4 }, { x: 19.7, y: 96, size: 20, color: '255,176,92', slow: 2.6 }, { x: 69, y: 97, size: 20, color: '255,176,92', slow: 2.1 }],
     light: { key: [0xfff0de, 1.42, [-1.0, 1.1, 1.0]], rim: [0xffb880, 0.9, [-1.5, 0.3, -1.6]], fill: [0x9cb0ff, 0.5, [1.6, 0.9, -1.2]], hemi: [0xfbeadf, 0x6c5e84, 0.26] } },
   { id: 'cityscape', name: 'Cityscape', focus: 30, glow: [{ x: 31.8, y: 87, size: 34, color: '255,180,100', slow: 3.4, air: 0.3 }, { x: 62, y: 5, size: 26, color: '255,196,120', slow: 6.4 }],
     light: { key: [0xffeee0, 1.38, [-1.0, 1.2, 1.0]], rim: [0xffb488, 0.9, [-1.4, 0.6, -1.6]], fill: [0x90a0ff, 0.6, [1.6, 0.9, -1.2]], hemi: [0xf4e6ea, 0x5e5686, 0.26] } },
-  { id: 'park', name: 'Park', focus: 50, glow: [{ x: 86.5, y: 19, size: 28, color: '255,210,120', slow: 6.4 }], light: { key: [0xffeadc, 1.4, [1.5, 1.4, 1.0]], rim: [0xffc484, 0.9, [1.4, 1.5, -1.3]], fill: [0xf0a0a8, 0.5, [-1.5, 1.2, -0.9]], hemi: [0xe8e0f4, 0x5c5c80, 0.25] } },
+  { id: 'park', name: 'Park', focus: 36, shade: 0.2,
+    light: { key: [0xfff8ee, 1.6, [-0.9, 1.6, 1.0]], rim: [0xfff4e0, 1.0, [-1.2, 1.6, -1.4]], fill: [0xffd8e0, 0.4, [1.6, 0.9, -1.1]], hemi: [0xf4f8ff, 0x90a080, 0.36] } },
   { id: 'plain', name: 'Plain' },
 ];
 const KEY = 'reina-room';
