@@ -349,20 +349,20 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261225191307';
-import {lips,timedReader} from './lipsync.js?v=20261225191307';
-import {fetchBook} from './phones.js?v=20261225191307';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225191307';
-import {createMystery,wantsMystery} from './mystery.js?v=20261225191307';
-import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261225191307';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay} from './modes.js?v=20261225191307';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261225191307';
-const APP_VERSION='20261225191307';
-import {createFollowups,HEAVY} from './followups.js?v=20261225191307';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225191307';
-import {jokeNote} from './jokes.js?v=20261225191307';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261225191307';
-import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy} from './lookups.js?v=20261225191307';
+import Anthropic from './anthropic-sdk.js?v=20261225194447';
+import {lips,timedReader} from './lipsync.js?v=20261225194447';
+import {fetchBook} from './phones.js?v=20261225194447';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225194447';
+import {createMystery,wantsMystery} from './mystery.js?v=20261225194447';
+import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261225194447';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED} from './modes.js?v=20261225194447';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261225194447';
+const APP_VERSION='20261225194447';
+import {createFollowups,HEAVY} from './followups.js?v=20261225194447';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225194447';
+import {jokeNote} from './jokes.js?v=20261225194447';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261225194447';
+import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy} from './lookups.js?v=20261225194447';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 async function checkVersion(){if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
@@ -1476,7 +1476,10 @@ function revealOf(o,t=''){try{if(!o)return '';if(o.kind==='20q'&&o.answer)return
 // every game ends here, however they say it: no gloating, no pleading, the answer always comes out
 // "Greek, Norse or something else?" and a long message with a question in it aren't goodbyes: the game's own reader decides those
 const plainOut=t=>t.split(/\s+/).length<=14&&!/\bor\b[^.?!]*\bsomething else\b/i.test(t);
-function endGame(t,other){if(/\b(don'?t|do not) (start|play|give me|do) (another|a new|any)\b/i.test(t))other=false;const o=leaveGame(),rv=revealOf(o,t);keep20(o);
+function endGame(t,other){endGame1(t,other);
+ // stopping a game (not "I give up", not "something else") ends game mode with it
+ if(modeOn()==='game'&&!S.lobby&&!S.again&&!/\bi give up\b/i.test(t)){modeOff(true);modeLog('','done playing');modeUI();tailLine=(tailLine+' Game mode\'s off.').trim()}}
+function endGame1(t,other){if(/\b(don'?t|do not) (start|play|give me|do) (another|a new|any)\b/i.test(t))other=false;const o=leaveGame(),rv=revealOf(o,t);keep20(o);
  if(o&&o.kind==='trivia')mini.ended('trivia',rv);
  if(other){gameCue=' They want to leave that game for something else. It has ended. Say "sure" or similar in a few words, warmly, no gloating. The answer (if any) and the games you can offer are read out right after your words, so don\'t say the answer or list games yourself.';tailLine=(rv?rv+' ':'')+pickOne(GAMES_SHORT)+' What sounds good?';tail20=true;remark20=true;S.lobby={u:S.userCount,kind:''};return}
  if(/\bi give up\b/i.test(t)&&o){if(['who','20q'].includes(o.kind))offerAgain(o.kind);else if(o.kind!=='trivia')mini.ended(o.kind,'')}
@@ -1884,10 +1887,25 @@ async function modeGo(id,how){
  if(id==='game'){refill20();if(S.game||S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)kind='playing';else{S.lobby={u:S.userCount,kind:''};save();return modeLine(id,'on')+pickOne(GAMES_SHORT)+' What\'ll it be?'}}
  return (rv+' '+modeLine(id,kind)).trim()}
 // Reads one message. Returns the line that answers it, or '' when she should answer it herself (no switch, or there's more in it to answer)
+const betweenGames=()=>!S.game&&!(S.mystery&&['writing','ready','confirm','quit'].includes(S.mystery.stage))&&!(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused);
+// three messages in a row that have nothing to do with games: they've moved on, and the mode goes off quietly
+function modeDrift(t){if(modeOn()!=='game')return;const m=S.mode;
+ if(!betweenGames()||gameCue||/\b(games?|play\w*|round|score|w[io]n|won|lost|lose|guess\w*|quest\w*|riddles?|trivia|rematch|clue|hint|answer)\b/i.test(t)){m.idle=0;return}
+ if((m.idle=(m.idle||0)+1)>=3){modeOff(true);S.lobby=null;save();modeLog('','moved on');modeUI()}}
 async function modeTurn(t){
- modeCue='';const now=modeOn(),idx=S.msgs.length-1;
+ modeCue='';let now=modeOn();const idx=S.msgs.length-1;
  const before=parse(([...S.msgs].reverse().find(m=>m.role==='assistant')||{}).content||'').text;
  let q=null;try{q=await askSwitch(t,now,{before,quick:(p,s)=>Promise.race([quickJSON(p,s),new Promise(ok=>setTimeout(()=>ok(null),4000))])})}catch(e){noteErr('mode',e)}
+ // between games she can tell when they're done playing, and leaves game mode without being told
+ if(!q){const back=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.done&&!now?lastSwitch:null; // the same message again, longer now
+  if((now==='game'||back)&&betweenGames()){
+   const done=!namesGame(t)&&!oneMore(t)&&playDone(t,{offered:!S.lobby?.kind&&OFFERED.test(before),noMore:NO_MORE});
+   if(done||now&&HEAVY.test(t)){
+    if(now){modeOff(true);S.lobby=null;S.again=null;S.mini=null;save();modeLog('','done playing');modeUI();lastSwitch={idx,to:'',from:'game',done:true,line:modeLine('','done')}}
+    if(!done){lastSwitch=null;return ''}
+    if(t.trim().split(/\s+/).length<=8&&!/\?/.test(t))return lastSwitch.line;
+    modeCue=' They are done playing, so game mode has just gone off by itself: let it go in a few words, offer no more games, and answer the rest of what they said.';return ''}
+   if(back){S.mode={id:'game',at:Date.now()};save();modeLog('game','undone');modeUI();lastSwitch=null;return ''}}}
  // they went on talking and it wasn't an order after all ("be my tour guide... when we're in Rome"): undo it
  if(!q){if(lastSwitch&&lastSwitch.idx===idx&&now&&lastSwitch.to===now&&!lastSwitch.from){modeOff(true);modeLog('','undone');modeUI();lastSwitch=null}return ''}
  if(q.ask)return q.ask==='which'?(now?MODES[now].name+'.':modeLine('','none')):(q.ask==='other'?'I don\'t have that one. ':'')+MODE_LIST;
@@ -1982,6 +2000,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    // a game left open earlier doesn't answer this one, so the look still needs its line
    if(need&&!wait&&!gameCue&&my===turn)begin(need);
    if(wait)waitMore=more;else clearTimeout(more);if(gk){setupMs=Date.now()-t0;try{const x=curSess();(x.setups=x.setups||[]).push({game:gk,ms:setupMs,at:new Date().toISOString()});if(x.setups.length>40)x.setups.shift();saveSess()}catch(e){}if(gameCue)try{avatar?.react?.('aha','')}catch(e){}}}
+  if(!modeOnly)modeDrift(((S.msgs[S.msgs.length-1]||{}).content)||'');
   {const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>m.content);noHonest=!gameCue&&rs.some(x=>/\bhonestly\b/i.test(x));askedProof=!gameCue&&rs.slice(-3).some(x=>doubted(x));noName=gameCue?'':(S.msgs.filter(m=>m.role==='assistant').slice(-3).map(m=>(m.content.match(/, ([A-Z][a-z]+)[.,!?…]/)||[])[1]).find(n=>n&&(memoryBlock()+S.msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ')).includes(n))||'');noMenu=!gameCue&&rs.slice(-3).some(x=>/\bor\b[^.!?…]*\?["”’)]*\s*$/.test(x))}
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
@@ -2430,10 +2449,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&act
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
 // recording view: space starts or stops talking (not while typing)
 if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261225191307').then(({startHud})=>{
+ import('./hud.js?v=20261225194447').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261225191307').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261225194447').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()}});
@@ -2528,7 +2547,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261225191307',pct);
+  return unlock('./models/reina.vrm.enc?v=20261225194447',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2545,7 +2564,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225191307')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225194447')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2562,8 +2581,8 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  fetchBook('./pronounce.txt?v=20261225191307'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261225191307'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225191307'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261225194447'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261225194447'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225194447'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2572,7 +2591,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225191307').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225194447').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};

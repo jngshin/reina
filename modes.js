@@ -18,12 +18,13 @@ export const MODES = {
     say: /\b(?:game|games|gaming|gamer|gain)[- ]?mode\b|\bgame mood\b/i,
     on: ['Game mode. ', 'Game mode it is. ', 'Game mode. I hope you\'re ready to lose. '],
     playing: ['Game mode. We\'re already in the middle of one, so carry on.'],
-    note: () => ' Game mode is on: you are here to play and you want to win. Be quick, playful and competitive, and keep side talk to a sentence or two. No game is running right now. The app starts and runs every game, so never start one yourself and never make up a riddle, a question, a secret, rules or a score. When there is nothing else to answer, ask in a few words what they want to play next.',
+    note: () => ' Game mode is on: you are here to play and you want to win. Be quick, playful and competitive, and keep side talk to a sentence or two. No game is running right now. The app starts and runs every game, so never start one yourself and never make up a riddle, a question, a secret, rules or a score. When there is nothing else to answer, ask in a few words what they want to play next, but never twice in a row, and let it go if they talk about something else.',
   },
 };
 const LINES = {
   off: ['Back to normal.', 'All right, just me again.', 'Okay, mode\'s off. Just me.'],
   none: ['No mode\'s on. It\'s just me.'],
+  done: ['Fair enough. Game mode\'s off.', 'Okay, we\'ll leave it there. Game mode\'s off.', 'All right, game mode\'s off. Good games.'],
   already: ['Already in it.', 'We\'re in it already.'],
 };
 const list = Object.values(MODES).map((m) => m.name.toLowerCase());
@@ -85,3 +86,16 @@ ${ids.map((k) => `- "${k}": they want her in ${MODES[k].name.toLowerCase()} righ
 export const restOf = (t) => [NORMAL, ...Object.values(MODES).flatMap((m) => [m.say, m.also])].filter(Boolean).reduce((x, r) => x.replace(r, ' '), t).replace(/\s+/g, ' ').trim();
 // in game mode with nothing running, words that mean "start something" without naming a game
 export const wantsPlay = (t) => /\b(?:something|one) (?:quick|short|easy|hard|harder|longer|fun|different|new|else)\b|\b(?:quick|short|easy|hard|long|different|new) (?:one|game)\b|\bsurprise me\b|\b(?:you|reina) (?:pick|choose|decide)\b|\byour (?:pick|choice|call)\b|\bdealer'?s choice\b|\bwhat(?:'?s| is| are we| do we| should we| can we)? (?:next|playing|play)\b|\bnext game\b|\bplay\b|\bthe one (?:with|where)\b|\bwhich (?:one|game)\b|\bany(?:thing)?(?: is|'?s)? (?:game|fine|works)\b/i.test(t || '');
+
+/* ---------- game mode ends by itself when they're done playing ---------- */
+export const OFFERED = /\b(?:another|rematch|round|again|which one|what'?ll it be|what sounds good|play|games?|next|mode|want (?:it|one))\b[^.!?]*\?["”’)\s]*$/i;
+const DECLINE = /^\W*(?:(?:um+|uh+|ha(?:ha)?|okay|ok|well|oh|hmm+|yeah|reina)\W+)*(?:no(?! way\b)|nah|nope|not (?:now|today|tonight|really|right now|this time)|(?:maybe )?later|maybe (?:next time|tomorrow)|i'?m (?:good|done|okay|ok)|pass|that'?s (?:it|enough|all)|enough)\b/i;
+const DONE = /\b(?:i'?m|i am|we'?re|we are) (?:done|finished|good for now)\b(?! (?:thinking|with (?:my|the)))|\bdone (?:playing|for (?:now|today|tonight))\b|\b(?:stop|quit|finished) playing\b|\b(?:don'?t|do not) (?:want to|wanna|feel like) play(?:ing)?\b(?! (?:that|this|it)\b)|\b(?:no more|enough|not) (?:games?|rounds?|playing)\b|\b(?:that'?s|okay|ok),? (?:it|enough|all) for (?:now|today|tonight)\b|\bcall it (?:a night|quits|there)\b|\b(?:let'?s|can we|want to|wanna|rather) just (?:talk|chat)\b|\benough (?:for now|for today|for tonight)\b|\b(?:gotta|got to|have to|need to|should) (?:go|run|leave|sleep|head out|go to (?:bed|sleep))\W*$/i;
+const NOTDONE = /\b(?:something|anything|someone) (?:else|different|new)\b|\bwhat else\b|\bother (?:games?|ones?)\b|\b(?:different|harder|easier|new|another) (?:one|game)\b(?! (?:later|tomorrow))|\bnot (?:that|this) (?:one|game)\b|\bi'?m not done\b|\b(?:wait|wrong|cheat\w*|unfair|not (?:fair|right(?! now)|true)|you said|doesn'?t count)\b|\bwhy not\b|\bno (?:problem|worries|mercy|cap|kidding)\b/i;
+// t: what they said between games. offered: she had just asked whether, or what, they want to play. noMore: the games' own "I'm not doing another round".
+export const playDone = (t, { offered = false, noMore = null } = {}) => {
+  const n = (t || '').trim().split(/\s+/).length;
+  if (noMore?.test(t) && !/\bwhat else\b|\b(?:something|a different) /i.test(t)) return true;
+  if (NOTDONE.test(t) || wantsPlay(t.replace(/\b(?:stop|to|wanna|not|like) play(?:ing)?\b/gi, ' '))) return false;
+  return DONE.test(t) || offered && n <= 8 && DECLINE.test(t);
+};
