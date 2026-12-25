@@ -32,19 +32,45 @@ button{margin-top:18px;width:100%;padding:16px;border:0;border-radius:12px;backg
    Each conversation runs the real app (index.html at the commit named in the plan) in its own hidden frame, with separate
    storage and an adjustable clock, so prompts, memory, games and trimming are exactly the app's. Only the microphone and
    voice are left out. Plans come from, and results go to, the BRANCH of the private log repo. */
-const CAP=20; // dollars, all practice together (the user's limit, 2026-12-23), last night's $2.59 included
-const PAGE=3; // a plan that needs a newer page makes this one reload itself
+const CAP=27.87; // dollars, all practice together (the user's limit, 2026-12-24 10:31 AM: $7 more on top of $20.87)
+const PAGE=7; // a plan that needs a newer page makes this one reload itself
 const REPO='jngshin/reina',LOGS='jngshin/reina-logs',BRANCH='claude/project-thread-yfhakn',LANES=4;
-const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-6':[2,10]},SEARCH=0.01;
+const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-sonnet-5-6':[2,10]},SEARCH=0.01;
 const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ls=k=>localStorage.getItem(k)||'';
+let limit=CAP; // a plan can lower it (stopAt: total dollars), so one night has its own ceiling
 let spent=Math.max(2.5873,+ls('reina.practice.spent')||0),running=false,stopWhy='';
 const say=t=>{$('big').textContent=t};
 const line=t=>{const l=$('log');l.textContent=(new Date().toLocaleTimeString()+'  '+t+'\n'+l.textContent).slice(0,4000)};
-const money=()=>{$('money').textContent='Spent about $'+spent.toFixed(2)+' of the $'+CAP+' limit.'};
+const money=()=>{$('money').textContent='Spent about $'+spent.toFixed(2)+' in all. Stops at $'+limit.toFixed(2)+'.'};
 function charge(model,u){if(!u)return;const [i,o]=PRICE[model]||[4,20]; // unknown models are counted at the highest price
- spent+=((u.input_tokens||0)*i+(u.cache_creation_input_tokens||0)*i*1.25+(u.cache_read_input_tokens||0)*i*0.1+(u.output_tokens||0)*o)/1e6+(u.server_tool_use?.web_search_requests||0)*SEARCH;
- localStorage.setItem('reina.practice.spent',String(spent));money();if(spent>=CAP)stopWhy='Reached the $'+CAP+' limit. All done, nothing more will be spent.'}
+ const all=(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0),x=/haiku/.test(model)&&all>100000?5:1; // Haiku costs more on very long prompts
+ spent+=x*((u.input_tokens||0)*i+(u.cache_creation_input_tokens||0)*i*1.25+(u.cache_read_input_tokens||0)*i*0.1+(u.output_tokens||0)*o)/1e6+(u.server_tool_use?.web_search_requests||0)*SEARCH;
+ localStorage.setItem('reina.practice.spent',String(spent));money();if(spent>=limit)capped()}
+const capped=()=>{stopWhy='Reached tonight\'s limit of $'+limit.toFixed(2)+' in all. Done, nothing more will be spent.'};
+/* Every call to Claude, hers and ours, goes through here. The most it could cost is set aside before it starts, so calls
+   running side by side can't pass the limit together; the real cost is read off the answer itself, whatever the app does with it. */
+let held=0,flying=0;
+async function paid(f,url,o,meter){ // meter: what this conversation cost, by model
+ let b={};try{b=JSON.parse(o?.body||'{}')}catch(e){}
+ if(!b.model)return f(url,o); // not a message (a key check)
+ const [pi,po]=PRICE[b.model]||[4,20],inTok=(o.body.length)/3,most=(inTok*pi*1.25+(b.max_tokens||4000)*po)/1e6+(b.tools||[]).filter(t=>/^web_search/.test(t.type||'')).reduce((n,t)=>n+(t.max_uses||5)*SEARCH,0);
+ while(!stopWhy&&spent+held+most>limit){if(!flying){capped();break}await sleep(400)}
+ if(stopWhy)throw new TypeError('practice stopped');
+ held+=most;flying++;const t0=Date.now();let open=true;
+ const done=u=>{if(!open)return;open=false;held-=most;flying--;
+  if(u){const s=spent;charge(b.model,u);if(meter)meter[b.model]=+((meter[b.model]||0)+spent-s).toFixed(6)}};
+ const guess=u=>({input_tokens:inTok,...u,output_tokens:Math.max(u?.output_tokens||0,Math.min(b.max_tokens||4000,(Date.now()-t0)*0.15))}); // cut off part way: still billed, so count what could have been written
+ let r;try{r=await f(url,o)}catch(e){done(e?.name==='AbortError'?guess():null);throw e}
+ if(!r.ok){done(null);return r}
+ (async(c)=>{let u=null;try{
+   if(/event-stream/.test(c.headers.get('content-type')||'')){const rd=c.body.pipeThrough(new TextDecoderStream()).getReader();let s='';
+    for(;;){const {value,done:end}=await rd.read();if(end)break;s+=value;const ls=s.split('\n');s=ls.pop();
+     for(const l of ls)if(/^data:.*"(message_start|message_delta)"/.test(l)){const j=JSON.parse(l.slice(5));u={...u,...(j.message?.usage||j.usage||{})}}}
+    done(u||guess())}
+   else done((await c.json()).usage||guess())
+  }catch(e){done(guess(u))}})(r.clone());
+ return r}
 
 /* ---------- private log repo ---------- */
 const gh=(p,o={})=>fetch('https://api.github.com/repos/'+LOGS+'/contents/'+p,{cache:'no-store',...o,headers:{Authorization:'Bearer '+ls('reina.logkey'),Accept:'application/vnd.github+json'}});
@@ -60,7 +86,7 @@ async function putFile(path,text){for(let i=0;i<4;i++){
 const builds={};
 function build(sha){return builds[sha]=builds[sha]||(async()=>{
  if(!/^[0-9a-f]{40}$/.test(sha))throw new Error('bad version');
- const raw=async f=>{const r=await fetch('https://raw.githubusercontent.com/'+REPO+'/'+sha+'/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
+ const raw=async f=>{for(let i=0;;i++){const r=await fetch('https://raw.githubusercontent.com/'+REPO+'/'+sha+'/'+f);if(r.ok)return r.text();if(r.status!==429||i>=5)throw new Error(f+' '+r.status);await sleep(20000*(i+1))}}; // GitHub limits how fast files can be read
  let html=await raw('index.html');const mods=[...new Set([...html.matchAll(/^import .* from '\.\/([a-z-]+\.js)\?v=\d+';?$/gm)].map(m=>m[1]))];
  for(const f of mods){const url=f==='anthropic-sdk.js'?new URL('./'+f,location.href).href:URL.createObjectURL(new Blob([await raw(f)],{type:'text/javascript'}));
   html=html.replace(new RegExp("from '\\./"+f.replace('.','\\.')+"\\?v=\\d+'"),()=>"from '"+url+"'")}
@@ -75,19 +101,19 @@ function build(sha){return builds[sha]=builds[sha]||(async()=>{
   Object.defineProperty(window,'localStorage',{value:st,configurable:true});
   window.__bill=P.bill;window.__ready=P.ready;window.__busy=0;
   const f=window.fetch.bind(window);
-  window.fetch=async(u,o)=>{const url=String(u&&u.url||u);if(!url.startsWith('https://api.anthropic.com/'))throw new TypeError('blocked in practice');P.check();window.__busy++;try{return await f(u,o)}finally{window.__busy--}};
+  window.fetch=async(u,o)=>{const url=String(u&&u.url||u);if(!url.startsWith('https://api.anthropic.com/'))throw new TypeError('blocked in practice');P.check();window.__busy++;try{return await P.paid(f,url,o)}finally{window.__busy--}};
   const T=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...a)=>[20000,25000,45000].includes(ms)?0:T(fn,ms,...a); // no background news, quirk or case writing
   const I=window.setInterval.bind(window);window.setInterval=(fn,ms,...a)=>ms>=60000?0:I(fn,ms,...a);
  })})()<\/script>`;
  return html.replace('<head>',()=>'<head>'+shim);
-})()}
+})().catch(e=>{delete builds[sha];throw e})}
 window.__practice={};let seq=0;
-async function openApp(sha,c){
+async function openApp(sha,c,meter){
  const html=await build(sha),id='p'+(++seq),fr=document.createElement('iframe');fr.className='fr';fr.name=id;
  const seed={msgs:[],notes:'',level:1,chats:1,last:0,userCount:0,voice:true,micWhileTalking:true,emo:7,talkMs:0,...(c.seed||{})};
  const start=Date.parse(c.start||'')||Date.now();if(seed.agoH){seed.last=start-seed.agoH*3600e3;delete seed.agoH}
  let ok;const ready=new Promise(r=>ok=r);
- window.__practice[id]={start,store:[['reina.v1',JSON.stringify(seed)],['reina.apikey',ls('reina.apikey')],['reina.fixNotes1','1'],['reina.newsReset2','1']],bill:charge,ready:ok,check:()=>{if(stopWhy)throw new TypeError('practice stopped')}};
+ window.__practice[id]={start,store:[['reina.v1',JSON.stringify(seed)],['reina.apikey',ls('reina.apikey')],['reina.fixNotes1','1'],['reina.newsReset2','1']],bill:()=>{},paid:(f,u,o)=>paid(f,u,o,meter),ready:ok,check:()=>{if(stopWhy)throw new TypeError('practice stopped')}};
  fr.srcdoc=html;document.body.append(fr);
  const r=await Promise.race([ready.then(()=>1),sleep(30000).then(()=>0)]);if(!r){fr.remove();throw new Error('app did not start')}
  return{w:fr.contentWindow,close(){fr.remove();delete window.__practice[id]}}}
@@ -101,14 +127,14 @@ const DROPPED=/load failed|failed to fetch|network|connection|timed? ?out|did no
 async function person(c,turns,now){for(let i=0;;i++){await inFront();try{return await personOnce(c,turns,now)}catch(e){if(i>=3||stopWhy||e.status&&e.status<500&&e.status!==429)throw e;await sleep(3000*(i+1))}}}
 async function personOnce(c,turns,now){
  const talk=turns.map(t=>t.gapH?`(${t.gapH} hours later, a new call)`:(t.u?'You: '+t.u+'\n':'')+(t.r?'Roommate: '+t.r:'')).join('\n');
- const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+ const r=await paid(fetch.bind(window),'https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
   body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:900,output_config:{effort:'low'},system:`You are playing a real person on a voice call with their roommate Reina, to test how natural she sounds. ${c.who||''}\nRight now it is ${now} where you both live.\nWrite only the next thing you say out loud, as speech recognition would write it. Real people on calls are brief: usually 2 to 15 words, often fragments, sometimes "um" or a restart. React to what she actually said. If it is confusing, wrong or annoying, react the way this person really would. Never compliment her to be polite, never help her along, never sound like an assistant, no stage directions, no quotation marks.`,
    messages:[{role:'user',content:(talk?'The call so far:\n'+talk+'\n\n':'The call just connected.\n\n')+'Say your next line.'}]})});
  if(!r.ok)throw Object.assign(new Error('person '+r.status),{status:r.status});
- const j=await r.json();charge('claude-haiku-5-5',j.usage);return(j.content.find(b=>b.type==='text')?.text||'').trim().replace(/^You:\s*/,'').replace(/^"|"$/g,'')}
+ const j=await r.json();return(j.content.find(b=>b.type==='text')?.text||'').trim().replace(/^You:\s*/,'').replace(/^"|"$/g,'')}
 
 async function runOne(plan,c){
- const out={id:c.id,held:!!c.held,turns:[]},app=await openApp(plan.sha,c),w=app.w;
+ const out={id:c.id,held:!!c.held,turns:[],cost:{}},app=await openApp(plan.sha,c,out.cost),w=app.w; // her side only: not the player or the reader
  try{
   const steps=c.steps.flatMap(s=>s&&s.ai?Array.from({length:s.ai},()=>({say:1})):[s]);
   for(const s of steps){
@@ -129,6 +155,7 @@ async function runOne(plan,c){
    if(ok)t.tags=(m.content.match(/^(\s*\[[^\]]*\])+/)||[''])[0].trim();else t.error=w.__app.err;
    if(w.__app.cue)t.cue=w.__app.cue.trim().slice(0,700);
    if(w.__app.S.plans?.length)t.plans=w.__app.S.plans.map(p=>[p.what,p.state,new Date(p.start).toLocaleString('en-US'),new Date(p.end).toLocaleString('en-US'),p.ask].join(' | '));
+   const g=w.__app.S.game,mg=w.__app.S.mini;if(g||mg)t.game=[g?.kind||mg?.kind,g?.answer||g?.name||g?.word||'',typeof g?.asked==='number'?g.asked+' questions used':''].filter(Boolean).join(' | '); // what the app knows, so the reader can check her answers
    out.turns.push(t);w.__skip((t.r.split(/\s+/).length)*330);
    if(!ok)break}
   const S=w.__app.S;out.after={notes:S.notes,level:S.level,profile:S.profile||null,birthday:S.birthday||'',bdays:S.bdays||null,pad:S.pad||null,game:S.game?S.game.kind:null};
@@ -139,10 +166,10 @@ async function runOne(plan,c){
 // marks the replies a careful friend would find off, so a big round can be read worst first
 const FLAGS={type:'object',properties:{score:{type:'integer'},flags:{type:'array',items:{type:'object',properties:{turn:{type:'integer'},kind:{type:'string'},why:{type:'string'},bad:{type:'integer'}},required:['turn','kind','why','bad'],additionalProperties:false}}},required:['score','flags'],additionalProperties:false};
 async function review(plan,o){let n=0;
- const talk=o.turns.map(t=>t.gapH?`--- ${t.gapH} hours later ---`:`${++n}. ${t.u?'THEM: '+t.u+'\n   ':''}REINA: ${t.r||'(no reply)'}`).join('\n');
- const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+ const talk=o.turns.map(t=>t.gapH?`--- ${t.gapH} hours later ---`:`${++n}. ${t.u?'THEM: '+t.u+'\n   ':''}REINA: ${t.r||'(no reply)'}${t.game&&plan.showGame?`\n   (the app: ${t.game})`:''}`).join('\n');
+ const r=await paid(fetch.bind(window),'https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
   body:JSON.stringify({model:plan.judge,max_tokens:4000,output_config:{effort:'low',format:{type:'json_schema',schema:FLAGS}},messages:[{role:'user',content:plan.rubric+'\n\nThe conversation:\n'+talk}]})});
- if(!r.ok)throw new Error('reader '+r.status);const j=await r.json();charge(plan.judge,j.usage);
+ if(!r.ok)throw new Error('reader '+r.status);const j=await r.json();
  return j.stop_reason==='end_turn'?JSON.parse(j.content.find(b=>b.type==='text').text):{score:0,flags:[],note:j.stop_reason}}
 
 /* ---------- main loop ---------- */
@@ -171,7 +198,7 @@ async function start(){
  const k1=$('k1').value.trim(),k2=$('k2').value.trim();
  if(!ls('reina.apikey')){if(!/^sk-ant-/.test(k1)){say('The Claude key should start with sk-ant-.');return}localStorage.setItem('reina.apikey',k1)}
  if(!ls('reina.logkey')){if(!k2){say('The log key is needed too.');return}localStorage.setItem('reina.logkey',k2)}
- $('k1').value=$('k2').value='';stopWhy=spent>=CAP?'Reached the $'+CAP+' limit.':'';$('go').disabled=true;say('Checking…');
+ $('k1').value=$('k2').value='';stopWhy='';if(spent>=CAP)capped();$('go').disabled=true;say('Checking…');
  try{const r=await fetch('https://api.anthropic.com/v1/models/claude-haiku-5-5',{headers:{'x-api-key':ls('reina.apikey'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});
   if(r.status===401){localStorage.removeItem('reina.apikey');throw new Error('Claude rejected that key. Paste it again.')}if(!r.ok)throw new Error('Claude answered '+r.status+'. Try again in a minute.');
   const g=await gh('README.md');if(!g.ok){if(g.status===401||g.status===403||g.status===404)localStorage.removeItem('reina.logkey');throw new Error('GitHub answered '+g.status+' for the log key. Paste it again.')}
@@ -183,7 +210,9 @@ async function start(){
   try{const p=await getPlan();
    if(p&&p.stop){stopWhy='All done for tonight.';break}
    if(p&&p.page>PAGE){const k='reina.practice.reload';if(+ls(k)<p.page){localStorage.setItem(k,p.page);location.replace(location.pathname+'?p='+p.page);return}}
-   if(p&&String(p.round)!==last){line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/refusing/.test(stopWhy)){line('Claude refused several requests. Waiting for the next version.');stopWhy=''} // one bad round doesn't end the night
+   if(p&&p.round){spent=Math.max(spent,+p.spent||0);limit=Math.min(CAP,+p.stopAt||CAP);money()} // the plan knows what other browsers spent
+   if(p&&String(p.round)!==last){if(spent>=limit){capped();say(stopWhy);stopWhy='';await sleep(20000);continue}line('Version '+p.round+' started');say('Version '+p.round+' is running.');await runPlan(p);last=String(p.round);localStorage.setItem('reina.practice.last',last);if(/limit of/.test(stopWhy)){say(stopWhy);stopWhy='';await sleep(20000);continue}
+    if(/refusing/.test(stopWhy)){line('Claude refused several requests. Waiting for the next version.');stopWhy=''} // one bad round doesn't end the night
     if(!stopWhy)say('Waiting for the next version. Leave this page open.');continue}
   }catch(e){line('Will retry: '+(e.message||e))}
   await sleep(20000)}

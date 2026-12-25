@@ -1,6 +1,8 @@
 // What her mouth should be doing at any moment, worked out from the letter timings that come with her voice.
 // add() queues letters against the audio clock; sample() reads them back. No page or 3D code in here.
 
+import { CHANNELS, TARGET, isVowel, soundsOf } from './phones.js?v=20261225023150';
+
 const VOWELS = 'aeiouy';
 const isLetter = (c) => !!c && /\p{L}/u.test(c);
 const isEnd = (c) => c === '.' || c === '!' || c === '?' || c === '…';
@@ -11,7 +13,7 @@ const LIGHT = new Set('the and for but nor you your that this with from have has
 // mouth shapes as VRM vowel weights: aa open, ih wide, ou small round, ee flat, oh round
 const S = (aa, ih, ou, ee, oh) => ({ aa, ih, ou, ee, oh });
 const SHUT = S(0, 0, 0, 0, 0);
-export const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'];
+export const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh', 'ro', 'jaw', 'tg']; // ro round and open, jaw chin down, tg tongue up
 
 export function makeLips() {
   let q = []; // {c, t, end, w} in playing order; w = start of its word
@@ -27,7 +29,7 @@ export function makeLips() {
       q.push({ c, t });
     }
   }
-  function clear() { gone += q.length; q = []; cur = 0; }
+  function clear() { gone += q.length; q = []; cur = 0; words.clear(); }
   const ch = (i) => (q[i] ? q[i].c : '');
   // a letter lasts until the next one, but a real pause after it isn't part of it
   const endOf = (i) => Math.min(q[i + 1] ? q[i + 1].t : Infinity, q[i].t + (VOWELS.includes(ch(i)) ? 0.34 : 0.2));
@@ -77,29 +79,67 @@ export function makeLips() {
     return v ? S(v.aa * 0.5, v.ih * 0.5, v.ou * 0.6, v.ee * 0.5, v.oh * 0.5) : S(0.12, 0.15, 0, 0, 0);
   }
 
+  /* ---------- the sounds of each word, and how one flows into the next ---------- */
+  const inWord = (c) => isLetter(c) || c === "'" || c === '’';
+  const words = new Map(); // start of a word: its sounds, worked out once
+  function wordAt(s, e) {
+    const id = gone + s, end = endOf(e - 1), old = words.get(id);
+    if (old && old.n === e - s && old.end === end) return old.sounds;
+    const text = q.slice(s, e).map((x) => (x.c === '’' ? "'" : x.c)).join(''), times = q.slice(s, e).map((x) => x.t);
+    // not in the book: one shape per letter, from the spelling
+    const raw = soundsOf(text, times, end) || times.map((t0, k) => ({ p: ch(s + k), t0, t1: Math.max(t0 + 0.02, k + 1 < times.length ? times[k + 1] : end), look: guess(s + k) })).filter((x) => x.look);
+    const light = LIGHT.has(text), sounds = raw.map((x) => {
+      const look = x.look || TARGET[x.p], vowel = x.look ? VOWELS.includes(x.p) : isVowel(x.p), c = (x.t0 + x.t1) / 2, half = (x.t1 - x.t0) / 2;
+      // stressed vowels are said wider; the little words between them hardly open her mouth
+      const k = !vowel || x.look ? 1 : (x.stress === 1 ? 1.06 : x.stress === 2 ? 0.92 : 0.72) * (light ? 0.8 : 1) * (x.off ? 0.85 : 1);
+      return { look, c, half, k, shut: !!look.shut, h: look.h ?? 1, tau: (vowel ? 0.048 : 0.034) + half * 0.45, round: (look.ou || 0) + (look.ro || 0) > 0.4 };
+    });
+    words.set(id, { n: e - s, end, sounds });
+    return sounds;
+  }
+  function guess(i) {
+    if (!isLetter(ch(i))) return null;
+    const s = shape(i); if (s === SHUT) return TARGET.m;
+    return { ...s, oh: 0, ro: s.oh, jaw: s.aa * 0.8 + s.oh * 0.7 + s.ee * 0.4, h: VOWELS.includes(ch(i)) ? 1 : 0.4 };
+  }
+
   // null when no letters cover this moment, so the caller can go by loudness instead
   function sample(t) {
-    if (cur > 400) { q.splice(0, cur - 50); gone += cur - 50; cur = 50; }
+    if (cur > 400) { q.splice(0, cur - 50); gone += cur - 50; cur = 50; for (const k of words.keys()) if (k < gone) words.delete(k); }
     while (q[cur + 1] && q[cur + 1].t <= t) cur++;
     const a = q[cur];
     if (!a || t < a.t - 0.12) return null;
     if (/\d/.test(a.c)) return null; // a number that wasn't spelled out
-    const end = endOf(cur), next = q[cur + 1];
-    if (t > end + 0.25 && !next) return null;
-    const out = { ...SHUT };
-    let shut = false;
-    const inside = t < end;
-    if (t < a.t) return out;
-    if (inside && isLetter(a.c)) {
-      const s = shape(cur), nx = next && next.t - a.t < 0.4 ? (isLetter(next.c) ? shape(cur + 1) : null) : null;
-      shut = s === SHUT;
-      if (shut) { /* lips together: no blending, this is what sells it */ }
-      else for (const k of SHAPES) out[k] = nx && nx !== SHUT ? s[k] * 0.7 + nx[k] * 0.3 : s[k];
-    } else if (inside && next && !PAUSE.test(a.c) && isLetter(next.c) && next.t - a.t < 0.14) {
-      const nx = shape(cur + 1); // a space between running words: drift on to the next one
-      for (const k of SHAPES) out[k] = nx[k] * 0.5;
-    } else shut = true;
-    return { ...out, shut };
+    if (t > endOf(cur) + 0.25 && !q[cur + 1]) return null;
+    // Every sound near this moment pulls on her mouth, the nearest ones most. Firm sounds win, soft ones take the shape of
+    // their neighbours, and rounded lips start early, the way they do in real speech.
+    const sum = {}; for (const c of CHANNELS) sum[c] = 0;
+    let total = 0.02, press = 0, last = -Infinity;
+    const pull = (c, half, tau, h, look, k) => {
+      const d = Math.max(0, Math.abs(t - c) - half * 0.35) / tau, w = h * Math.exp(-(d ** 1.6));
+      total += w; if (look) for (const n of CHANNELS) if (look[n]) sum[n] += look[n] * k * w;
+    };
+    let i = cur; while (i > 0 && (inWord(ch(i - 1)) || q[i - 1].t > t - 0.5)) i--;
+    while (i > 0 && inWord(ch(i)) && inWord(ch(i - 1))) i--;
+    for (; i < q.length && q[i].t < t + 0.4;) {
+      if (!isLetter(ch(i))) { i++; continue; }
+      let e = i; while (e < q.length && inWord(ch(e))) e++;
+      const sounds = wordAt(i, e);
+      if (sounds.length) {
+        const from = sounds[0].c - sounds[0].half, gap = from - last;
+        if (gap > 0.09) { const lo = last === -Infinity ? from - 0.6 : last; pull((lo + from) / 2, (from - lo) / 2, 0.05, 1, null, 0); } // a pause: lips at rest
+        for (const x of sounds) {
+          if (x.shut) press = Math.max(press, 1 - Math.max(0, Math.min(1, (Math.abs(t - x.c) - Math.max(0.018, x.half * 0.45)) / 0.05)));
+          else pull(x.c, x.half, x.round && t < x.c ? x.tau * 1.5 : x.tau, x.h, x.look, x.k);
+        }
+        last = endOf(e - 1);
+      }
+      i = e;
+    }
+    if (t > last && last > -Infinity) pull(last + 0.5, 0.5, 0.05, 1, null, 0);
+    const open = 1 - press * press * (3 - 2 * press), out = {}; // m, b and p: lips really together, this is what sells it
+    for (const c of CHANNELS) out[c] = (sum[c] / total) * open;
+    return { ...out, oh: 0, shut: open < 0.35 };
   }
 
   // where she is in the sentence, for head, brow and eye movement
