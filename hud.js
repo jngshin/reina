@@ -52,6 +52,36 @@ function finish(THREE, renderer) {
   };
 }
 
+/* ---------- filming through the glasses: a plain dark frame seen from behind, with her inside the right lens ---------- */
+const LENS = { x: 170, y: 500, w: 880, h: 780, gap: 134 }, INLENS = { x: 196, y: 372, s: 834 }; // INLENS: where the display sits then
+const WORN = 'reina.film.worn';
+// One lens opening, seen from inside: flat and wide at the brow, rounder and narrower below. side 1 is the right lens, -1 the left.
+function lens(c, side, grow) {
+  const { w, h } = LENS, mid = LENS.x - LENS.gap / 2, X = (f) => mid + side * (LENS.gap / 2 + f * w), Y = (f) => LENS.y + f * h, G = grow / w, V = grow / h, I = G * 0.62; // the rim is thinner beside the nose
+  c.moveTo(X(0.13), Y(0.035 - V));
+  c.bezierCurveTo(X(0.4), Y(0.0 - V), X(0.72), Y(-0.02 - V), X(0.9), Y(-0.005 - V));
+  c.bezierCurveTo(X(0.985 + G), Y(0.005 - V), X(1.01 + G), Y(0.09), X(0.995 + G), Y(0.22));
+  c.bezierCurveTo(X(0.975 + G), Y(0.7), X(0.95 + G), Y(1 + V), X(0.64), Y(1 + V));
+  c.lineTo(X(0.42), Y(1 + V));
+  c.bezierCurveTo(X(0.12), Y(1 + V), X(0.035 - I), Y(0.8 + V * 0.6), X(0.01 - I), Y(0.3));
+  c.bezierCurveTo(X(-0.005 - I), Y(0.13), X(0.02 - I), Y(0.05 - V), X(0.13), Y(0.035 - V));
+  c.closePath();
+}
+function drawFrame() { // drawn once. It sits a finger's width from the eye, so it is slightly out of focus
+  const sharp = document.createElement('canvas'), soft = document.createElement('canvas'); sharp.width = soft.width = W; sharp.height = soft.height = H;
+  const c = sharp.getContext('2d'), s = soft.getContext('2d'), mid = LENS.x - LENS.gap / 2, top = LENS.y;
+  const shade = c.createLinearGradient(0, top - 90, 0, top + LENS.h + 70); shade.addColorStop(0, '#2b2826'); shade.addColorStop(0.12, '#151312'); shade.addColorStop(0.8, '#0d0c0c'); shade.addColorStop(1, '#1d1a19');
+  c.fillStyle = shade;
+  for (const side of [1, -1]) { c.beginPath(); lens(c, side, 62); c.fill(); }
+  c.beginPath(); c.moveTo(mid - 190, top - 42); c.quadraticCurveTo(mid, top + 2, mid + 190, top - 42); c.lineTo(mid + 130, top + 250); c.quadraticCurveTo(mid, top + 60, mid - 130, top + 250); c.closePath(); c.fill(); // bridge
+  c.beginPath(); c.moveTo(LENS.x + LENS.w - 60, top - 62); c.lineTo(W + 20, top - 60); c.lineTo(W + 20, top + 210); c.lineTo(LENS.x + LENS.w - 10, top + 190); c.closePath(); c.fill(); // where the arm folds back
+  c.globalCompositeOperation = 'destination-out'; for (const side of [1, -1]) { c.beginPath(); lens(c, side, 0); c.fill(); }
+  c.globalCompositeOperation = 'source-atop'; c.lineWidth = 16; c.strokeStyle = 'rgba(150,140,132,.34)'; for (const side of [1, -1]) { c.beginPath(); lens(c, side, 4); c.stroke(); } // light catching the inner edge
+  const small = document.createElement('canvas'); small.width = W / 6; small.height = H / 6; const m = small.getContext('2d'); m.imageSmoothingQuality = s.imageSmoothingQuality = 'high';
+  m.drawImage(sharp, 0, 0, small.width, small.height); s.drawImage(small, 0, 0, W, H);
+  return soft;
+}
+
 /* ---------- her words, a few lines at a time ---------- */
 function makeWords() {
   let pages = [], from = 0, over = 0;
@@ -130,10 +160,21 @@ export function startHud(app) {
     g.drawImage(v, sx, sy, w, h, 0, 0, W, H); g.fillStyle = `rgba(0,0,0,${1 - dim})`; g.fillRect(0, 0, W, H);
   }
   let drawn = 0;
+  let worn = false, rim = null, holes = null; try { worn = FILM && localStorage.getItem(WORN) === '1'; } catch (_) {}
+  const far = document.createElement('canvas'), farther = document.createElement('canvas'); far.width = W / 8; far.height = H / 8; farther.width = W / 24; farther.height = H / 24;
+  function glasses() { // called with the plain view already drawn: soften what's outside the lenses, keep the inside sharp, add the frame
+    if (!rim) { rim = drawFrame(); holes = new Path2D(); lens(holes, 1, 2); lens(holes, -1, 2); }
+    const f = far.getContext('2d'), ff = farther.getContext('2d'); f.imageSmoothingQuality = ff.imageSmoothingQuality = 'high';
+    f.drawImage(out, 0, 0, far.width, far.height); ff.drawImage(far, 0, 0, farther.width, farther.height); f.drawImage(farther, 0, 0, far.width, far.height);
+    const outside = new Path2D(); outside.rect(0, 0, W, H); outside.addPath(holes);
+    g.save(); g.clip(outside, 'evenodd'); g.imageSmoothingQuality = 'high'; g.drawImage(far, 0, 0, W, H); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, W, H); g.restore();
+    const sheen = g.createLinearGradient(LENS.x, LENS.y, LENS.x + LENS.w * 0.7, LENS.y + LENS.h); sheen.addColorStop(0, 'rgba(210,225,255,.10)'); sheen.addColorStop(0.35, 'rgba(210,225,255,.02)'); sheen.addColorStop(1, 'rgba(210,225,255,0)');
+    g.fillStyle = sheen; g.fill(holes); g.drawImage(rim, 0, 0);
+  }
   function draw() {
     const t = drawn = performance.now(); g.setTransform(1, 0, 0, 1, 0, 0);
     if (!FILM) { g.fillStyle = '#000'; g.fillRect(0, 0, D, D); display(t); return; }
-    world(t); const k = BOX.s / D; g.setTransform(k, 0, 0, k, BOX.x, BOX.y); display(t); g.setTransform(1, 0, 0, 1, 0, 0);
+    world(t); if (worn) glasses(); const at = worn ? INLENS : BOX, k = at.s / D; g.setTransform(k, 0, 0, k, at.x, at.y); display(t); g.setTransform(1, 0, 0, 1, 0, 0);
     g.font = `500 26px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.85)'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.fillText('simulated view', 48, 190); g.shadowBlur = 0;
   }
 
@@ -158,7 +199,7 @@ export function startHud(app) {
   const button = (text, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = text; b.onclick = () => { act(); b.blur(); }; bar.append(b); return b; };
   const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'video/*'; pick.hidden = true;
   const bCam = button('Camera', () => app.camera(null)), bVid = button('Use a video', () => pick.click());
-  const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', list); bTakes.hidden = true;
+  const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bWorn = button('Through glasses', () => { worn = !worn; try { localStorage.setItem(WORN, worn ? '1' : '0'); } catch (_) {} }), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', list); bTakes.hidden = true;
   const count = () => store.list().then((l) => { bTakes.textContent = `Takes (${l.length})`; bTakes.dataset.n = l.length; }).catch((e) => app.note('takes', e)); count();
   bRec.classList.add('filmRec');
   pick.onchange = () => { const f = pick.files[0]; pick.value = ''; if (f) app.camera(f); };
@@ -225,12 +266,13 @@ export function startHud(app) {
     const s = rec ? Math.floor((Date.now() - began) / 1000) : 0;
     bRec.textContent = rec ? `Stop ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : wanted ? 'Starting…' : 'Record'; bRec.classList.toggle('on', !!rec);
     const p = app.phase(); bTalk.textContent = busy() ? 'Cut in' : app.live() ? (p === 'listening' ? 'Listening' : 'Talking') : 'Talk'; bTalk.setAttribute('aria-pressed', app.live());
+    bWorn.setAttribute('aria-pressed', worn); bWorn.hidden = !!rec;
     bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
   }, 200);
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) rec.stop(); }); // keep what was filmed
   document.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || typing() || document.querySelector('.filmDone')) return;
-    if (e.code === 'Space') { e.preventDefault(); if (busy()) app.interrupt(); else app.talk(); } else if (e.code === 'KeyR') toggle(); else if (e.code === 'KeyF' && !rec) app.fresh();
+    if (e.code === 'Space') { e.preventDefault(); if (busy()) app.interrupt(); else app.talk(); } else if (e.code === 'KeyR') toggle(); else if (e.code === 'KeyF' && !rec) app.fresh(); else if (e.code === 'KeyG' && !rec) bWorn.click();
   });
   return api;
 }

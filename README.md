@@ -31,7 +31,7 @@ The photo and position come from a "source", described at the top of `tour.js`. 
 
 ## Glasses and filming
 
-`hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound. The conversation there is live; the view through the lens is simulated (she is drawn more solid than a real display could make her, see `SOLID`), and the recording is labelled that way.
+`hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound; "Through glasses" adds a plain dark frame around the lens. Takes are kept in the browser (IndexedDB `reina-takes`) until deleted. The conversation there is live; the view through the lens is simulated (she is drawn more solid than a real display could make her, see `SOLID`), and the recording is labelled that way.
 
 ## Updating
 
