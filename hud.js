@@ -207,6 +207,8 @@ export function startHud(app) {
 
   let rec = null, began = 0, wanted = false;
   api.busy = () => !!rec || wanted || !!document.querySelector('.filmDone'); // no page refresh in the middle of a take or a save
+  // 4 Mbit/s: still clean at 1080p, and about 30 MB a minute, so a clip of around 35 seconds fits in an email (MAIL allows for the third that attachments grow by)
+  const MAIL = 18e6, size = (n) => `${Math.max(.1, n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB, ${n <= MAIL ? 'small enough to email' : 'too big for most email'}. `;
   const type = () => ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((x) => window.MediaRecorder?.isTypeSupported?.(x));
   async function toggle() {
     if (rec) { rec.stop(); return; }
@@ -219,7 +221,7 @@ export function startHud(app) {
     if (app.video.src) app.video.currentTime = 0; // a chosen video starts from its beginning with each take
     const pic = out.captureStream(30), parts = []; let kept = Promise.resolve();
     const take = { id: new Date().toISOString(), type: kind.split(';')[0], saved: false };
-    try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: 12e6, audioBitsPerSecond: 160e3 }); }
+    try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128e3 }); }
     catch (e) { rec = null; app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
     rec.ondataavailable = (e) => { if (!e.data.size) return; parts.push(e.data); kept = kept.then(() => store.part(take.id, e.data)).catch((x) => { app.note('takes', x); take.lost = true; }); };
     rec.onerror = (e) => app.note('film', e.error || e);
@@ -237,7 +239,7 @@ export function startHud(app) {
   }
   function done(take, blob) {
     const name = 'reina-glasses-' + take.id.slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
-    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.'), more = el('div', '', 'row');
+    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', size(blob.size) + (take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.')), more = el('div', '', 'row');
     v.src = url; v.controls = true; v.playsInline = true; say.setAttribute('role', 'status'); more.hidden = true;
     const mk = (to, t, f) => { const b = el('button', t, 'ib'); b.type = 'button'; b.onclick = () => f(b); to.append(b); return b; };
     const saved = () => { take.saved = true; if (!take.lost) store.put(take).catch(() => {}); };
