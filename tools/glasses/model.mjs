@@ -12,7 +12,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { onStage, root, NP } from './stage.mjs';
 const out = path.resolve(process.argv[2] || path.join(root, 'lens/reina.bin')), T = await import(pathToFileURL(path.join(NP, 'three/build/three.core.js'))), { MeshoptSimplifier: Simple, MeshoptEncoder: Order } = await import(pathToFileURL(path.join(NP, 'meshoptimizer/index.js')));
 await Simple.ready; await Order.ready;
-const PAINT = 2048, ATLAS = +(process.env.ATLAS || 1024), QUALITY = +(process.env.QUALITY || 60), work = fs.mkdtempSync(path.join(os.tmpdir(), 'reina-'));
+const PAINT = 2048, ATLAS = +(process.env.ATLAS || 1536), QUALITY = +(process.env.QUALITY || 55), work = fs.mkdtempSync(path.join(os.tmpdir(), 'reina-'));
 
 // How each material is treated. tris: how many triangles to aim for (none = keep all that are seen). at: where its picture goes
 // in the atlas, in 1024ths: x, y, width, height. blend: see-through, drawn last, in this order. line: width of its outline in metres.
@@ -197,7 +197,7 @@ function thin(D) {
 
 // 3 and 4 below: pack() turns it all into streams of small numbers. lens/model.js reads them back in the same order.
 class Bytes { constructor() { this.b = []; } u8(x) { this.b.push(x & 255); } s16(lo, hi, x) { x = x << 1 ^ x >> 31; lo.u8(x); hi.u8(x >> 8); } }
-const GRID = 1 / 8192, REACH = 0.62; // points lie on a grid of 1/8192 m
+const GRID = 1 / 4096; // points lie on a grid of a quarter of a millimetre
 function pack(parts, D, nodeOf) {
   const S = Object.fromEntries(['tri', 'far', 'pLo', 'pHi', 'uLo', 'uHi', 'joint', 'weight', 'mask', 'mLo', 'mHi', 'cloth'].map((k) => [k, new Bytes()])), info = []; let total = 0;
   const all = { P: [], U: [], I: [], part: [] }, shapes = SHAPES.map(() => []);

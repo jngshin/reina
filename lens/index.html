@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-v="20261225204041">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -13,14 +13,18 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #hudView{position:fixed;inset:0;margin:auto;width:min(100vw,100vh);height:min(100vw,100vh);display:block}
 #pinch{position:fixed;z-index:1;inset:0;margin:auto;width:min(100vw,100vh);height:min(100vw,100vh);border:0;background:none;outline:0}
 #brain{position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none}
+/* what shows before her code has arrived; hud.js draws the same things at the same places */
+#still{position:absolute;left:53.333%;top:56%;width:44%;height:44%}#shell{position:fixed;inset:0;margin:auto;width:min(100vw,100vh);height:min(100vw,100vh);pointer-events:none}
+#word{position:absolute;right:49%;bottom:12.667%;width:46%;margin:0;color:#fff;opacity:.8;font:600 25px/33px Inter,system-ui,sans-serif;text-align:right}
 #link{position:fixed;z-index:2;inset:0;margin:auto;width:min(100vw,600px);height:min(100vh,600px);box-sizing:border-box;padding:40px;color:#fff;font:500 25px/1.35 Inter,system-ui,sans-serif;background:#000}
 #link[hidden]{display:none}#link h1{font-size:32px;margin:0 0 12px}#link p{margin:0 0 14px}#link b{color:#ffd68c}
 #link video{width:100%;height:230px;object-fit:cover;opacity:.55;border-radius:12px}#link video:not([src]):not(.on){display:none}
 </style>
 </head>
 <body>
+<div id="shell"><img id="still" alt="" src="still.avif?v=20261225204041"><p id="word">Reina is on her way</p></div>
 <button id="pinch" type="button" aria-label="Talk to Reina, or stop her"></button>
 <section id="link" hidden aria-live="polite"><h1>Link Reina to your phone</h1><p id="linkText"></p><video id="linkView" playsinline muted></video></section>
-<script type="module" src="main.js?v=20261225204041"></script>
+<script id="start">(()=>{function B(o){let p=o[0],r=-1>>>0,l=0,U=13,v=p%9,L=(p=p/9|0)%5,T=p/5|0,a=n=>new Uint16Array(n).fill(1024),f=new Uint8Array(o.length*5),c=0,s=0,w=0,b=0,g=0,x=0,j,d;for(j=0;j<5;j++)l=(l<<8|o[U++])>>>0;let h=(n,e)=>{let t=(r>>>11)*n[e],i;return l<t?(r=t,n[e]+=2048-n[e]>>5,i=0):(r-=t,l-=t,n[e]-=n[e]>>5,i=1),r<16777216&&(r=r*256>>>0,l=(l<<8|o[U++])>>>0),i},q=n=>{let e=0;for(;n--;){r>>>=1;let t=l>=r?1:0;t&&(l-=r),e=e*2+t,r<16777216&&(r=r*256>>>0,l=(l<<8|o[U++])>>>0)}return e},y=(n,e,t)=>{let i=1;for(let u=0;u<t;u++)i=i*2+h(n,e+i);return i-(1<<t)},$=(n,e,t)=>{let i=1,u=0;for(let m=0;m<t;m++){let R=h(n,e+i);i=i*2+R,u|=R<<m}return u},k=a(768<<v+L),D=a(192),V=a(12),F=a(12),G=a(12),H=a(12),I=a(192),J=a(256),K=a(128),N=a(16),A=()=>{let n=a(2),e=a(128),t=a(128),i=a(256);return u=>h(n,0)?h(n,1)?16+y(i,0,8):8+y(t,u*8,3):y(e,u*8,3)},Q=A(),X=A();for(;;){if(c+300>f.length){let e=new Uint8Array(f.length*2);e.set(f),f=e}let n=c&(1<<T)-1;if(!h(D,s*16+n)){let e=768*(((c&(1<<L)-1)<<v)+((c?f[c-1]:0)>>8-v)),t=1;if(s>6){let i=f[c-w-1];do{let u=i>>7&1,m=h(k,e+(1+u<<8)+t);if(i<<=1,t=t*2+m,u!==m)break}while(t<256)}for(;t<256;)t=t*2+h(k,e+t);f[c++]=t,s=s<4?0:s<10?s-3:s-6;continue}if(h(V,s)){if(h(F,s)){let e;h(G,s)?(h(H,s)?(e=x,x=g):e=g,g=b):e=b,b=w,w=e}else if(!h(I,s*16+n)){s=s<7?9:11,f[c]=f[c-w-1],c++;continue}d=X(n),s=s<7?8:11}else{x=g,g=b,b=w,d=Q(n),s=s<7?7:10;let e=y(J,Math.min(d,3)*64,6);if(w=e,e>3){let t=(e>>1)-1;if(w=(2|e&1)*2**t,e<14?w+=$(K,w-e,t):w+=q(t-4)*16+$(N,0,4),w>=4294967295)return f.subarray(0,c)}}for(d+=2;d--;c++)f[c]=f[c-w-1]}}var z=document.documentElement.dataset.v,E=new URL("./",location.href).href,M=async o=>{for(let p=0;;p++)try{let r=await fetch(`${E}${o}?v=${z}`);if(!r.ok)throw new Error(`${o} ${r.status}`);return await r.arrayBuffer()}catch(r){if(p>2)throw r;await new Promise(l=>setTimeout(l,1500*(p+1)))}},S=new Worker(URL.createObjectURL(new Blob([`const f=${B};onmessage=e=>{const u=f(new Uint8Array(e.data));postMessage(u,[u.buffer])}`]))),W=[];S.onmessage=o=>W.shift()(o.data);var C=o=>new Promise(p=>{W.push(p),S.postMessage(o,[o])}),O=async o=>new TextDecoder().decode(await C(await M(o))),P=M("reina.bin");P.catch(()=>{});window.reinaStart={base:E,V:z,body:P,open:C,text:O};O("her.bin").then(o=>import(URL.createObjectURL(new Blob([o],{type:"text/javascript"})))).catch(o=>{console.warn(o),document.querySelector("#word").textContent="She couldn\u2019t load. Check the connection and open the page again."});navigator.serviceWorker&&addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));})();</script>
 </body>
 </html>

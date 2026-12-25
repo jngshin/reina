@@ -2487,7 +2487,7 @@ if(LENS)document.addEventListener('visibilitychange',()=>{if(!document.hidden)re
 // recording view: space starts or stops talking (not while typing)
 if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
- hud=o.hud;avatar=o.avatar;endTakes();
+ hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
  import('./hud.js?v=20261225204041').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};

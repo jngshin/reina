@@ -3,12 +3,12 @@
 import { Object3D, Vector3, Quaternion, BufferAttribute } from 'three';
 import { VRMExpression, VRMSpringBoneJoint, Springs, Expressions, LookAt } from '@pixiv/three-vrm';
 import { unpack } from './unpack.js';
-const GRID = 1 / 8192;
+const GRID = 1 / 4096; // as in model.mjs
 
 export async function open(data, key) { // the file is locked with the same key as the phone's model
   const b = new Uint8Array(data), raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const d = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), b.slice(12))), n = new DataView(d.buffer).getUint32(0, true);
-  return { list: unpack(d.subarray(4, 4 + n)), picture: await createImageBitmap(new Blob([d.subarray(4 + n)], { type: 'image/avif' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) };
+  const list = unpack(d.slice(4, 4 + n)); return { list: await list, picture: await createImageBitmap(new Blob([d.subarray(4 + n)], { type: 'image/avif' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) };
 }
 
 export class GLTFLoader { register() {} parse(data, _, done, fail) { setTimeout(() => { try { done({ userData: { vrm: build(data) }, scene: null }); } catch (e) { fail(e); } }); } } // later, as the real one does
