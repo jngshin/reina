@@ -2,7 +2,7 @@
 She stands 1.9 m from the camera. An upright video shows the middle 0.24 x distance in width; the whole picture shows 0.565 x distance.
 Beside her face only things about 1.3 m to 2.3 m high can be seen, so the lamp, window and best details belong there."""
 import bpy, sys, math, random
-L, out, W = sys.argv[1], sys.argv[2], int(sys.argv[3]); ref = 'ref' in sys.argv
+L, out, W = sys.argv[1], sys.argv[2], int(sys.argv[3]); ref = 'ref' in sys.argv; DAY = L.endswith('-day'); L = L.replace('-day', '') # apartment-day, kitchen-day and park-day: the same places in daylight, with no lamps
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; R = random.Random(5); mats = {}
 def mat(c, rough=.6, em=0):
     k = (c, rough, em)
@@ -101,9 +101,9 @@ def skyplane(stops, y=300):
     l = m.node_tree.links; l.new(c.outputs['Generated'], q.inputs[0]); l.new(q.outputs[1], ma.inputs[0]); l.new(ma.outputs[0], g.inputs[0]); l.new(g.outputs[0], e.inputs[0]); l.new(e.outputs[0], u.inputs[0]); el = g.color_ramp.elements; el[0].position = 0; el[0].color = (*stops[0][1], 1); el[1].position = 1; el[1].color = (*stops[-1][1], 1)
     for a, k in stops[1:-1]: t = el.new((a-lo)/(hi-lo)); t.color = (*k, 1)
     o.data.materials.append(m); o.visible_shadow = False
-def towers(y, n, lo, hi, w, c, k=.5, spread=.33, pane=.011):
+def towers(y, n, lo, hi, w, c, k=.5, spread=.33, pane=.011, em=0):
     "a row of buildings; k = how many windows are lit"
-    b = mat(c, 1)
+    b = mat(c, 1, em)
     for i in range(n):
         x = (i/(n-1)*2-1)*spread*y+R.uniform(-1, 1)*w*.4; ww = w*R.uniform(.7, 1.4); t = 1.28+R.uniform(lo, hi)*y; box(x-ww/2, x+ww/2, y, y+w, -80, t, b, 0); u = y*pane; q = t-u*1.5
         while q > t-.5*y and q > -.2*y:
@@ -115,16 +115,29 @@ def bulbs(pts, n, r=.028):
     for (x0, y0, z0), (x1, y1, z1) in zip(pts, pts[1:]):
         P = [(x0+(x1-x0)*t, y0+(y1-y0)*t, z0+(z1-z0)*t-.5*t*(1-t)) for t in [i/24 for i in range(25)]]; tube(P, .004, DARK)
         for i in range(n): t = (i+.5)/n; x, y, z = x0+(x1-x0)*t, y0+(y1-y0)*t, z0+(z1-z0)*t-.5*t*(1-t); cyl(x, y, z-.035, z, .012, DARK); ball(x, y, z-.06, r, mat((1, .62, .28), 1, 9), 1.2, False); light(x, y, z-.06, 1.2, .03)
+def sun(d, e, c, ang=.02):
+    from mathutils import Vector
+    a = bpy.data.lights.new('sun', 'SUN'); a.energy = e; a.color = c; a.angle = ang; o = bpy.data.objects.new('sun', a); o.rotation_euler = Vector(d).to_track_quat('-Z', 'Y').to_euler(); S.collection.objects.link(o)
+def daysky(top=(.16, .34, .72), low=(.72, .80, .86)): skyplane([(-.05, low), (.02, low), (.26, top)])
+def sunpatch(x0, x1, z0, z1, Y, d, e, c, y=-.5, nx=2, nz=3):
+    "sunlight falling on the back wall in the shape of a window that is behind the camera"
+    k = Y-y; X0, X1 = x0-d[0]*k, x1-d[0]*k; Z0, Z1 = z0-d[2]*k, z1-d[2]*k; m = mat((.5, .5, .5)); bars = [(-30, X0, -9, 30), (X1, 30, -9, 30), (X0, X1, -9, Z0), (X0, X1, Z1, 30)]
+    bars += [(X0+(X1-X0)*i/nx-.03, X0+(X1-X0)*i/nx+.03, Z0, Z1) for i in range(1, nx)]+[(X0, X1, Z0+(Z1-Z0)*i/nz-.03, Z0+(Z1-Z0)*i/nz+.03) for i in range(1, nz)]
+    for a, b, q, w in bars: o = box(a, b, y-.02, y, q, w, m, 0); o.visible_diffuse = False; o.visible_glossy = False
+    sun(d, e, c)
 floor() if L in ('study', 'apartment', 'kitchen') else None
 if L == 'apartment':
-    WALL = mat((.30, .20, .13), .9); Y = 5.4; wall_with_hole(Y, .22, 1.7, .45, 2.5); window(.22, 1.7, Y+.03, .45, 2.5, 2, 1); skyplane([(-.05, (.03, .05, .14)), (.02, (.05, .06, .17)), (.25, (.008, .014, .05))]); towers(70, 15, -.03, .10, 5, (.010, .014, .035), .22); curtain(.0, .3, Y-.1, 2.68, (.42, .33, .24)); curtain(1.62, 1.95, Y-.1, 2.68, (.42, .33, .24))
-    paper = mat((1, .66, .36), .9, 1.7); ball(-.40, 4.2, 1.80, .19, paper, .92, False); light(-.40, 4.2, 1.80, 40, .1); cyl(-.40, 4.2, 1.96, 3.2, .003, DARK)
+    WALL = mat((.30, .20, .13), .9); Y = 5.4; wall_with_hole(Y, .22, 1.7, .45, 2.5); window(.22, 1.7, Y+.03, .45, 2.5, 2, 1); (daysky((.20, .40, .74), (.86, .74, .60)), towers(260, 22, -.02, .075, 14, (.60, .52, .54), 0, em=.55), towers(120, 11, -.10, .02, 10, (.50, .38, .34), 0, em=.4)) if DAY else (skyplane([(-.05, (.03, .05, .14)), (.02, (.05, .06, .17)), (.25, (.008, .014, .05))]), towers(70, 15, -.03, .10, 5, (.010, .014, .035), .22)); curtain(.0, .3, Y-.1, 2.68, (.42, .33, .24)); curtain(1.62, 1.95, Y-.1, 2.68, (.42, .33, .24))
+    if DAY: sunpatch(-1.45, -.12, .95, 2.35, Y, (-.62, 1, -.36), 7, (1, .74, .46)); light(1.0, 4.9, 2.2, 60, .5, (.75, .85, 1)); [box(a, b, Y-.03, Y, c, d, WOOD, .004) for a, b, c, d in ((-.46, -.30, 0, .01),)]
+    else: paper = mat((1, .66, .36), .9, 1.7); ball(-.40, 4.2, 1.80, .19, paper, .92, False); light(-.40, 4.2, 1.80, 40, .1); cyl(-.40, 4.2, 1.96, 3.2, .003, DARK)
     for a, b, c, d in ((-.60, -.24, 1.62, 2.10), (-1.12, -.72, 1.74, 2.04)): box(a, b, Y-.03, Y, c, d, WOOD, .004); box(a+.025, b-.025, Y-.034, Y-.028, c+.025, d-.025, mat((.45, .36, .25), .8), 0); box(a+.08, b-.08, Y-.037, Y-.033, c+.08, d-.1, mat((.16, .20, .17), .8), 0)
-    box(-1.55, -.02, Y-.22, Y, 1.27, 1.30, WOOD, .004); books(-1.5, -.95, Y-.2, 1.30, .24); plant(-.86, Y-.11, 1.30, .22, .09); books(-.7, -.34, Y-.2, 1.30, .24); plant(-.22, Y-.11, 1.30, .24, .10, None, (.62, .55, .45)); bulbs([(.02, 5.18, 2.46), (.75, 5.18, 2.42), (1.7, 5.18, 2.46)], 7, .016)
+    box(-1.55, -.02, Y-.22, Y, 1.27, 1.30, WOOD, .004); books(-1.5, -.95, Y-.2, 1.30, .24); plant(-.86, Y-.11, 1.30, .22, .09); books(-.7, -.34, Y-.2, 1.30, .24); plant(-.22, Y-.11, 1.30, .24, .10, None, (.62, .55, .45)); None if DAY else bulbs([(.02, 5.18, 2.46), (.75, 5.18, 2.42), (1.7, 5.18, 2.46)], 7, .016)
     so = mat((.10, .15, .17), .95); box(-1.7, .05, 4.5, 5.3, .15, .45, so, .06); box(-1.7, .05, 5.05, 5.35, .4, .86, so, .1); box(-.02, .18, 4.45, 5.3, .15, .62, so, .07); [box(a, a+.42, 4.95, 5.08, .46, .86, mat(c, .95), .06, None, (-.25, 0, q)) for a, c, q in ((-1.4, (.45, .22, .05), .1), (-.75, (.42, .36, .27), -.12), (-.42, (.35, .12, .07), .1))]
     plant(.50, 4.75, .55, .95, .24); box(.36, .64, 4.6, 4.9, 0, .55, WOOD); box(.8, 1.5, 4.5, 4.9, .02, .5, WOOD); [box(.85+i*.022, .868+i*.022, 4.55, 4.85, .12, .43, R.choice(COL), 0) for i in range(27)]; box(.92, 1.34, 4.54, 4.86, .5, .6, DARK, .01); cyl(1.12, 4.7, .6, .612, .14, mat((.01, .01, .01), .3))
 if L == 'kitchen':
-    WALL = mat((.42, .34, .24), .9); Y = 5.0; wall_with_hole(Y, .27, 1.25, 1.08, 2.25); window(.27, 1.25, Y+.03, 1.08, 2.25, 2, 1); skyplane([(-.05, (.03, .05, .14)), (.02, (.05, .06, .17)), (.25, (.008, .014, .05))]); towers(70, 13, -.03, .07, 5, (.010, .014, .035), .22)
+    WALL = mat((.42, .34, .24), .9); Y = 5.0; wall_with_hole(Y, .27, 1.25, 1.08, 2.25); window(.27, 1.25, Y+.03, 1.08, 2.25, 2, 1); 
+    if DAY: daysky((.30, .52, .80), (.92, .93, .86)); [leaves(R.uniform(-2, 9), R.uniform(16, 26), R.uniform(-.5, 2.6), R.uniform(1.2, 2.2), 700, mat(R.choice([(.20, .34, .08), (.30, .44, .12), (.12, .26, .08), (.42, .50, .16)]), 1, .5), .2) for _ in range(22)]; sun((-.72, 1, -.62), 4.5, (1, .88, .70)); light(.76, 4.75, 2.0, 70, .4, (1, .93, .82)); light(-.8, 2.6, 2.6, 60, .8, (.95, .95, 1))
+    else: skyplane([(-.05, (.03, .05, .14)), (.02, (.05, .06, .17)), (.25, (.008, .014, .05))]); towers(70, 13, -.03, .07, 5, (.010, .014, .035), .22)
     tl = mat((.52, .46, .36), .35); [box(-1.7+i*.102, -1.602+i*.102, Y-.012, Y, .9+j*.102, .998+j*.102, tl, .003) for i in range(18) for j in range(5)]; g = mat((.07, .115, .075), .6)
     box(-2, 2, Y-.62, Y, .86, .9, mat((.30, .14, .055), .4), .006); box(-2, 2, Y-.58, Y, .1, .86, g, 0); [box(-1.95+i*.5, -1.5+i*.5, Y-.6, Y-.58, .16, .82, g, .012) for i in range(8)]; [ball(-1.9+i*.5, Y-.62, .72, .013, BRASS) for i in range(8)]
     pots = [mat(c, .4) for c in ((.62, .55, .45), (.20, .27, .18), (.55, .25, .12), (.12, .17, .22), (.70, .64, .55))]
@@ -136,7 +149,8 @@ if L == 'kitchen':
             elif q < .6: [cyl(x+.08, Y-.12, z+i*.022, z+.03+i*.022, .05, pots[0], .078) for i in range(4)]; x += .19
             elif q < .8: cyl(x+.05, Y-.12, z, z+.17, .045, mat((.34, .17, .07), .25)); cyl(x+.05, Y-.12, z+.17, z+.19, .047, BRASS); x += .125
             else: plant(x+.07, Y-.12, z, .22, .08); x += .19
-    m = mat((.62, .40, .16), .35); sh = cyl(-.37, 3.9, 1.72, 1.90, .165, mat((1, .62, .28), .8, 1.1), .045); sh.visible_shadow = False; cyl(-.37, 3.9, 1.9, 3.2, .004, DARK); ball(-.37, 3.9, 1.735, .042, mat((1, .75, .42), 1, 12), 1, False); light(-.37, 3.9, 1.70, 34, .05); light(-1.2, 3.4, 2.4, 14, .3)
+    if DAY: plant(-.36, Y-.14, 1.86, .34, .15)
+    else: m = mat((.62, .40, .16), .35); sh = cyl(-.37, 3.9, 1.72, 1.90, .165, mat((1, .62, .28), .8, 1.1), .045); sh.visible_shadow = False; cyl(-.37, 3.9, 1.9, 3.2, .004, DARK); ball(-.37, 3.9, 1.735, .042, mat((1, .75, .42), 1, 12), 1, False); light(-.37, 3.9, 1.70, 34, .05); light(-1.2, 3.4, 2.4, 14, .3)
     red = mat((.42, .03, .02), .25); box(-1.05, -.45, Y-.58, Y-.06, .9, .912, DARK, .003); ball(-.62, 4.72, 1.0, .1, red, .8); tube([(-.72, 4.72, 1.05), (-.70, 4.72, 1.17), (-.62, 4.72, 1.2), (-.54, 4.72, 1.17), (-.52, 4.72, 1.05)], .009, DARK); [box(a, a+.17, Y-.04, Y-.015, .9, 1.25, mat((.36, .19, .08), .6), .012) for a in (-.3, -.12)]
     [plant(a, Y-.04, 1.08, b, .09) for a, b in ((.40, .26), (.58, .22), (1.1, .25))]; tube([(.78, Y-.12, .9), (.78, Y-.12, 1.12), (.78, Y-.17, 1.17), (.78, Y-.24, 1.15), (.78, Y-.25, 1.1)], .011, BRASS); cyl(.45, 4.6, .9, .94, .07, WOOD, .13); [ball(.45+a, 4.6+b, .98+c, .04, mat((.55, .17, .02), .5)) for a, b, c in ((-.04, 0, 0), (.04, .02, 0), (0, -.03, .01), (0, .01, .06))]
 if L == 'beach':
@@ -157,13 +171,15 @@ if L == 'cityscape':
     bulbs([(-1.5, 4.2, 2.45), (1.5, 4.2, 2.45)], 9, .03); bulbs([(-1.9, 4.9, 2.1), (.2, 4.9, 2.42), (1.9, 4.9, 2.15)], 7, .026); [plant(x, y, 0, h, r) for x, y, h, r in ((-1.05, 4.4, 1.5, .33), (-.62, 4.55, .8, .24), (.95, 4.45, 1.25, .33), (.62, 4.6, .7, .2))]
     box(-.60, -.25, 4.1, 4.45, .42, .45, WOOD); la = mat((1, .6, .26), .9, 4); box(-.49, -.37, 4.2, 4.32, .46, .66, la, .01); light(-.43, 4.1, .7, 8, .08); light(1.6, 2.6, 2.6, 6, .4)
 if L == 'park':
-    skyplane([(-.03, (.42, .16, .22)), (.02, (.55, .20, .24)), (.09, (.20, .10, .26)), (.26, (.03, .035, .13))]); gr = mat((.035, .07, .025), 1); box(-60, 60, -1, 120, -.2, 0, gr, 0); st = mat((.17, .13, .12), .9); [box(-1.0+.02*i*i*.12, 1.0+.02*i*i*.12, i*1.0, i*1.0+.99, -.01, .012, st, .004) for i in range(1, 46)]
-    [leaves(x+R.uniform(-1, 1), R.uniform(52, 70), R.uniform(2.6, 4.2), R.uniform(3.0, 4.6), 500, mat(R.choice([(.36, .15, .24), (.26, .12, .24), (.12, .11, .17), (.42, .19, .26)]), 1, .25), .5, .75) for x in range(-34, 35, 3)]; [leaves(x, 34+abs(x)*.3, 1.0, 1.7, 260, mat((.05, .06, .07), 1, .3), .3, .6) for x in range(-20, 21, 3) if abs(x-4) > 4]; bk = mat((.045, .025, .022), .95); bl = [mat(c, .9) for c in ((.70, .30, .36), (.80, .42, .46), (.58, .22, .30))]
+    if DAY: daysky((.22, .44, .80), (.88, .90, .88)); sun((.55, .35, -.75), 6, (1, .90, .74), .05)
+    else: skyplane([(-.03, (.42, .16, .22)), (.02, (.55, .20, .24)), (.09, (.20, .10, .26)), (.26, (.03, .035, .13))])
+    gr = mat((.16, .30, .06) if DAY else (.035, .07, .025), 1); box(-60, 60, -1, 120, -.2, 0, gr, 0); st = mat((.17, .13, .12), .9); [box(-1.0+.02*i*i*.12, 1.0+.02*i*i*.12, i*1.0, i*1.0+.99, -.01, .012, st, .004) for i in range(1, 46)]
+    [leaves(x+R.uniform(-1, 1), R.uniform(52, 70), R.uniform(2.6, 4.2), R.uniform(3.0, 4.6), 500, mat(R.choice([(.80, .58, .62), (.62, .70, .42), (.48, .62, .36), (.86, .66, .70)] if DAY else [(.36, .15, .24), (.26, .12, .24), (.12, .11, .17), (.42, .19, .26)]), 1, .25), .5, .75) for x in range(-34, 35, 3)]; [leaves(x, 34+abs(x)*.3, 1.0, 1.7, 260, mat((.30, .46, .16) if DAY else (.05, .06, .07), 1, .3), .3, .6) for x in range(-20, 21, 3) if abs(x-4) > 4]; bk = mat((.045, .025, .022), .95); bl = [mat(c, .9) for c in (((.86, .56, .62), (.92, .70, .74), (.80, .46, .54)) if DAY else ((.70, .30, .36), (.80, .42, .46), (.58, .22, .30)))]
     for x, y, h, l in ((-1.75, 6.2, 2.3, 1), (1.95, 7.2, 2.4, 1), (-2.6, 10, 2.8, 1), (3.1, 11.5, 3, 1), (-3.8, 16, 3.4, 1), (4.6, 18, 3.5, 1), (-5.5, 25, 4, 1), (6.5, 27, 4, 1), (-9, 36, 5, 1), (9, 38, 5, 1)):
         d = -1 if x > 0 else 1; tube([(x, y, 0), (x+.05*d, y, h*.35), (x+.22*d, y, h*.7), (x+.5*d, y, h)], .13+y*.004, bk, .06)
         for i in range(5): a = R.uniform(-1.4, 1.4); e = (x+.5*d+a+d*.3, y+R.uniform(-.8, .8), h+R.uniform(.1, .9)); tube([(x+.25*d, y, h*.72), ((x+e[0])/2+.1*d, y, h*.95), e], .045, bk, .012); leaves(*e, R.uniform(.6, .95), 900, R.choice(bl), .042+y*.0022, .6)
-    for x, y in ((-.56, 5.6), (1.35, 9.5), (-1.45, 13.5), (1.75, 19), (-1.9, 27)): cyl(x, y, 0, .12, .07, DARK); cyl(x, y, .1, 2.0, .022, DARK); cyl(x, y, 2.0, 2.04, .07, DARK); g = cyl(x, y, 2.04, 2.24, .055, mat((1, .66, .32), .9, 5), .085); g.visible_shadow = False; cyl(x, y, 2.24, 2.33, .11, DARK, .01); light(x, y, 2.14, 26, .08)
-    box(.95, 1.9, 6.0, 6.35, .40, .44, WOOD); box(.95, 1.9, 6.36, 6.4, .5, .86, WOOD); [box(a, a+.05, 6.0, 6.4, 0, .42, DARK) for a in (1.0, 1.8)]; V = [(R.uniform(-3, 3), R.uniform(3, 14)) for _ in range(900)]; pm = bl[1]; [leaves(a, b, .02, .02, 1, pm, .025) for a, b in V[:260]]; light(1.8, 2.8, 2.8, 14, .4, (1, .75, .6)); [light(a, b, 3.2, 60, .8, (1, .62, .42)) for a, b in ((-2.4, 9), (2.6, 13), (-3, 20), (3, 26))]
+    for x, y in () if DAY else ((-.56, 5.6), (1.35, 9.5), (-1.45, 13.5), (1.75, 19), (-1.9, 27)): cyl(x, y, 0, .12, .07, DARK); cyl(x, y, .1, 2.0, .022, DARK); cyl(x, y, 2.0, 2.04, .07, DARK); g = cyl(x, y, 2.04, 2.24, .055, mat((1, .66, .32), .9, 5), .085); g.visible_shadow = False; cyl(x, y, 2.24, 2.33, .11, DARK, .01); light(x, y, 2.14, 26, .08)
+    box(.95, 1.9, 6.0, 6.35, .40, .44, WOOD); box(.95, 1.9, 6.36, 6.4, .5, .86, WOOD); [box(a, a+.05, 6.0, 6.4, 0, .42, DARK) for a in (1.0, 1.8)]; V = [(R.uniform(-3, 3), R.uniform(3, 14)) for _ in range(900)]; pm = bl[1]; [leaves(a, b, .02, .02, 1, pm, .025) for a, b in V[:260]]; None if DAY else light(1.8, 2.8, 2.8, 14, .4, (1, .75, .6)); None if DAY else [light(a, b, 3.2, 60, .8, (1, .62, .42)) for a, b in ((-2.4, 9), (2.6, 13), (-3, 20), (3, 26))]
 if L == 'study':
     Y = 5.5; wall_with_hole(Y, .26, 1.5, .92, 2.55); window(.26, 1.5, Y+.03, .92, 2.55, 3, 3); city(); shelf(-2.6, .06, Y-.3, z1=2.95, cols=4)
     curtain(.05, .3, Y-.1, 2.72); curtain(1.46, 1.8, Y-.1, 2.72); cyl(.9, Y-.1, 2.71, 2.72, .01, BRASS)
@@ -172,7 +188,7 @@ if L == 'study':
     desk(.2, 1.5, 4.55, 5.2); [box(.72, .96, 4.8, 4.96, .75+i*.034, .783+i*.034, COL[i*2], .003) for i in range(4)]; box(1.05, 1.35, 4.7, 4.92, .75, .77, PAPER)
     cyl(.43, 4.8, .75, .77, .06, BRASS); cyl(.43, 4.8, .77, 1.1, .009, BRASS); box(.33, .53, 4.795, 4.805, 1.09, 1.105, BRASS, .003); [candle(.43+d, 4.8, z) for d, z in ((-.095, 1.1), (0, 1.13), (.095, 1.1))]
     light(-1.6, 3.0, 2.4, 10, .4)
-S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = .9 if L == 'park' else .22
+S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.62, .72, .88, 1) if DAY else (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = dict(park=1, kitchen=.6, apartment=.4)[L] if DAY else .9 if L == 'park' else .22
 if ref: person()
 cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, 0, 1.28); cam.rotation_euler = (math.pi/2, 0, 0); cd.sensor_fit = 'VERTICAL'; cd.angle = 2*math.atan(.2275); cd.clip_end = 900
 S.render.engine = 'CYCLES'; S.cycles.samples = int(sys.argv[-1]) if sys.argv[-1].isdigit() and len(sys.argv) > 4 else 48; S.cycles.use_denoising = True; S.render.resolution_x = W; S.render.resolution_y = round(W*928/1152); S.view_settings.view_transform = 'AgX'; S.view_settings.exposure = .9; S.render.filepath = out; bpy.ops.render.render(write_still=True)
