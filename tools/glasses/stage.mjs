@@ -21,7 +21,7 @@ function forFilm(src, LOOP) {
   swap('hairDt += dt; hairTurn = !hairTurn;', 'if (!R.still) hairDt += dt; hairTurn = !hairTurn;');
   swap('if (!thinHair || hairTurn) {', 'if (!R.still) {'); swap('tie?.update(dt,', 'if (!R.still) tie?.update(dt,');
   swap('requestAnimationFrame(tick);\n    if', 'return;\n    if');
-  swap('  return { setMood(m)', '  window.R.film = { talk, lamps, renderer, scene, step, draw() { renderer.render(scene, camera); finish?.(); }, camera, THREE, get vrm() { return vrm; } };\n  return { setMood(m)');
+  swap('  return { step, draw()', '  window.R.film = { talk, lamps, renderer, scene, step, draw() { renderer.render(scene, camera); finish?.(); }, camera, THREE, get vrm() { return vrm; }, get tie() { return tie; } };\n  return { step, draw()');
   return src;
 }
 const page = (SIZE) => `<!doctype html><body style="margin:0;background:#000"><div style="width:${SIZE * 2}px;height:${SIZE * 2}px"><canvas id="c"></canvas></div>
@@ -46,7 +46,7 @@ export async function onStage({ size, seconds = 8 }, work) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const p = await browser.newPage({ viewport: { width: size * 2, height: size * 2 } });
-    p.on('pageerror', (e) => console.error('page:', e.message)); await p.addInitScript((k) => { window.KEY = k; }, KEY);
+    p.on('pageerror', (e) => console.error('page:', e.message)); p.on('console', (m) => { if (m.type() === 'error' || process.env.LOUD || /WebGL: INVALID|Shader/.test(m.text())) console.error('page:', m.text().slice(0, 1500)); }); await p.addInitScript((k) => { window.KEY = k; }, KEY);
     await p.goto(`http://localhost:${server.address().port}/?hud=1`);
     await p.waitForFunction(() => window.R?.ready || window.R?.failed, null, { timeout: 120000, polling: 200 });
     const failed = await p.evaluate(() => R.failed); if (failed) throw new Error(failed);
