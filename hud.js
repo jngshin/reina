@@ -230,7 +230,7 @@ export function startHud(app) {
     if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina']; see = 0.8; }
     if (ls.length) { g.globalAlpha = see; g.font = `600 ${WORDS.size * k}px ${FONT}`; g.textAlign = at.align; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
       ls.forEach((l, i) => g.fillText(l, at.x, at.y - (ls.length - 1 - i) * WORDS.line * k)); g.globalAlpha = 1; }
-    if (!FILM && hintTill > t) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; g.fillText(hint.slice(0, 54), 20, 34); }
+    if (!FILM && hintTill > t) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; let l = '', y = 34; for (const w of hint.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > 560) { g.fillText(l, 20, y); y += 26; l = w; if (y > 90) break; } else l = n; } if (y <= 90) g.fillText(l, 20, y); }
     g.globalCompositeOperation = 'source-over';
   }
   function world(t) { // the camera or video, filling the frame; the lens darkens bright places the way tinted lenses do

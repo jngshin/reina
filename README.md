@@ -41,6 +41,16 @@ The photo and position come from a "source", described at the top of `tour.js`. 
 
 `hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound; "Through glasses" adds a plain dark frame around the lens. "Move her" sets where she stands, her size and how much of her body shows (drag, pinch, sliders or presets), remembered in the browser. Takes are kept in the browser (IndexedDB `reina-takes`) until deleted. `?studio=1` is the same recorder without a camera: only her, filling the frame in one of her rooms (the phone version of `?clip=1`), with a "Room" button. The conversation there is live; the view through the lens is simulated (she is drawn more solid than a real display could make her, see `SOLID`).
 
+## Light glasses page
+
+`lens/` is the version meant for the real Meta Ray-Ban Display, where the 3D model is far too heavy. She is drawn from small pictures filmed from that model: `node tools/glasses/render.mjs` makes them (its top comment says how; run it again whenever her look changes) and `lens/figure.js` puts them together, with her mouth following her words. `figure.js` and the pictures know nothing about web pages or glasses, so an iPhone app could use them too. Only her navy outfit is filmed.
+
+How she thinks isn't copied: `lens/main.js` opens the phone app out of sight (`?brain=1`), which then does the memory, listening and voice, and leaves the drawing to the page around it (`LENS` in `index.html`). There her voice arrives as MP3, because the glasses' link is about 500 kbit/s, and the on-phone speech model, room pictures and audio recording are left out. When the page is put away, the microphone is released.
+
+`lens/pair.html`, opened on the phone, hands the keys and her memory to the glasses as a series of QR codes read by the glasses' camera, so no key is ever in an address or on a server. It is a one-time copy: memories made on one device don't reach the other. `lens/check.html` (swipe down) tests Claude, voice, microphone and staying awake one by one, and shows delays and exact errors.
+
+`node tests/lens.mjs` checks it in a desktop browser slowed to the glasses' stated connection. It has not been run on real glasses.
+
 ## Updating
 
 Run `./bump-version.sh` before each push. The page checks `version.json` on load and when you come back to it, and reloads itself into the new version, so phones never stay on a cached copy.

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reina: glasses test</title>
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="description" content="Tests Claude, voice and microphone on the glasses, one by one.">
+<meta name="mrbd-web-app-capable" content="yes">
+<style>
+html,body{margin:0;background:#000;color:#fff;font:500 21px/1.35 Inter,system-ui,sans-serif}main{box-sizing:border-box;width:min(100vw,600px);height:min(100vh,600px);margin:auto;padding:18px 26px;overflow:hidden}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{font:600 22px Inter,system-ui,sans-serif;min-height:56px;color:#ffd68c;background:#000;border:2px solid #7a6540;border-radius:14px}button:focus{outline:0;border-color:#fff;color:#fff;background:#3a2f1c}
+#log{list-style:none;margin:14px 0 0;padding:0;font-size:19px}#log li{padding:5px 0;border-top:1px solid #333;overflow-wrap:anywhere}.ok{color:#9fe8b0}.bad{color:#ffab9c}
+</style>
+</head>
+<body><main>
+<nav><button data-t="claude">Call Claude</button><button data-t="voice">Play voice</button><button data-t="listen">Listen</button><button data-t="awake">Stay awake</button><button data-t="device">This device</button><button data-t="back">Back to Reina</button></nav>
+<ul id="log" aria-live="polite"></ul></main>
+<script type="module" src="check.js?v=20261225200923"></script>
+</body>
+</html>
