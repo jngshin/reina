@@ -192,19 +192,24 @@ export function startHud(app) {
     const glow = (next.glow || []).map((l) => { const c = document.createElement('canvas'), n = c.getContext('2d'); c.width = c.height = 256; const f = n.createRadialGradient(128, 128, 0, 128, 128, 128); f.addColorStop(0, `rgba(${l.color},.26)`); f.addColorStop(0.45, `rgba(${l.color},.09)`); f.addColorStop(1, `rgba(${l.color},0)`); n.fillStyle = f; n.fillRect(0, 0, 256, 256); return { ...l, c }; });
     room = { ...next, img: next.src ? img : null, glow }; app.light(next.light); if (keepIt) next.keep(); marks();
   }
+  const spot = { x: 0, y: 0, w: 0, h: 0 }, waver = (l, s) => calm ? 1 : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); // where the room's picture was last drawn, and how bright a lamp is now
   function studio(t) {
     const s = t / 1000; g.fillStyle = '#2c1220'; g.fillRect(0, 0, W, H);
     if (!room?.img) { const f = g.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, H * 0.75); f.addColorStop(0, '#4b2236'); f.addColorStop(0.55, '#2c1220'); f.addColorStop(1, '#1a0c14'); g.fillStyle = f; g.fillRect(0, 0, W, H); return; }
     const { img, focus = 50 } = room, k = 1.07 * Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k, spare = Math.max(0, (w - W * 1.07) / 2);
     const drift = calm ? 0 : (Math.sin(s * 0.27) + 0.6 * Math.sin(s * 0.43 + 1)) * 0.002 * w, x = (W - w) / 2 + clamp((50 - focus) / 100 * w, -spare, spare) + drift, y = (H - h) / 2;
-    g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, h);
-    for (const l of room.glow) { const d = l.size / 100 * w; g.globalAlpha = calm ? 1 : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
+    Object.assign(spot, { x, y, w, h }); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, h);
+    for (const l of room.glow) { const d = l.size / 100 * w; g.globalAlpha = waver(l, s); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
+  }
+  function air(t) { // lamplight in front of her, where rooms.js says it spills over her
+    if (!room?.img || !room.glow.some((l) => l.air)) return; const s = t / 1000, { w, h, x, y } = spot;
+    for (const l of room.glow) if (l.air) { const d = l.size / 100 * w; g.globalAlpha = l.air * waver(l, s); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
   }
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let marks = () => {}, shade = null;
   function inRoom(t) { // nothing but her and the room: no words, no light
     studio(t);
     if (!app.ready()) { g.font = `500 40px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', W / 2, H / 2); return; }
-    const w = place.u * place.body * view.aspect; g.drawImage(app.canvas, place.x - w / 2, place.y, w, H - place.y);
+    const w = place.u * place.body * view.aspect; g.drawImage(app.canvas, place.x - w / 2, place.y, w, H - place.y); air(t);
     if (room?.img) { if (!shade) { shade = g.createLinearGradient(0, 0, 0, H * 0.24); shade.addColorStop(0, 'rgba(0,0,0,.467)'); shade.addColorStop(1, 'rgba(0,0,0,0)'); } g.fillStyle = shade; g.fillRect(0, 0, W, H * 0.24); }
   }
   function light(t, [x, y], k) { // listening: a steady dot that breathes; thinking: a turning arc; speaking: three moving bars
