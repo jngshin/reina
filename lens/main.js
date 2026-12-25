@@ -1,10 +1,10 @@
 // Reina's light page for the Meta Ray-Ban Display: her filmed pictures (figure.js) and the glasses layout (hud.js) come first,
 // so she is on screen within about a second. Then the phone app itself is opened out of sight (../?brain=1) to do the thinking,
 // the memory, the listening and the voice. There is one Reina: nothing about how she thinks lives in this folder.
-import { startHud } from '../hud.js?v=20261225201036';
-import { makeFigure } from './figure.js?v=20261225201036';
+import { startHud } from '../hud.js?v=20261225204041';
+import { makeFigure } from './figure.js?v=20261225204041';
 
-const V = '20261225201036', KEYS = ['reina.apikey', 'reina.elkey'];
+const V = '20261225204041', KEYS = ['reina.apikey', 'reina.elkey'];
 const has = (k) => { try { return !!localStorage.getItem(k); } catch (_) { return false; } };
 let brain = null, frame = null, wanted = false, linking = null, newer = '';
 
@@ -55,11 +55,11 @@ pinch.addEventListener('click', () => { if (/thinking|speaking/.test(app.phase()
 document.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && !e.repeat) { e.preventDefault(); location.href = 'check.html'; } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && newer && !brain?.live()) { const u = new URL(location.href); if (u.searchParams.get('v') !== newer) { u.searchParams.set('v', newer); location.replace(u.href); } } });
 
-// The display shows 30 pictures a second. That is only used while something moves quickly; waiting, 12 are plenty and save battery.
+// The display shows 30 pictures a second, so she is drawn 30 times a second: any slower and her slow movements visibly step.
 let last = performance.now();
 function tick(now) {
   requestAnimationFrame(tick); if (document.hidden) { last = now; return; }
-  const lively = figure.busy || (brain && brain.phase() !== 'idle' && brain.phase() !== 'listening'); if (now - last < (lively ? 30 : 80)) return;
+  if (now - last < 30) return;
   figure.update(Math.min(0.1, (now - last) / 1000)); last = now; hud.draw();
 }
 
