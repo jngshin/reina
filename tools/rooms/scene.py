@@ -2,7 +2,7 @@
 She stands 1.9 m from the camera. An upright video shows the middle 0.24 x distance in width; the whole picture shows 0.565 x distance.
 Beside her face only things about 1.3 m to 2.3 m high can be seen, so the lamp, window and best details belong there."""
 import bpy, sys, math, random
-L, out, W = sys.argv[1], sys.argv[2], int(sys.argv[3]); ref = 'ref' in sys.argv; DAY = L.endswith('-day'); L = L.replace('-day', '') # apartment-day, kitchen-day and park-day: the same places in daylight, with no lamps
+EYE = 1.28; L, out, W = sys.argv[1], sys.argv[2], int(sys.argv[3]); ref = 'ref' in sys.argv; DAY = L.endswith('-day'); L = L.replace('-day', '') # apartment-day, kitchen-day and park-day: the same places in daylight, with no lamps
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; R = random.Random(5); mats = {}
 def mat(c, rough=.6, em=0):
     k = (c, rough, em)
@@ -97,7 +97,7 @@ def plant(x, y, z, h, r, m=None, pot=(.35, .14, .07)):
     cyl(x, y, z, z+h*.35, r*.42, mat(pot, .8), r*.55); leaves(x, y, z+h*.7, r, 90, m or mat((.05, .16, .05), .6), .07, h/r*.32)
 def skyplane(stops, y=300):
     "sky seen past everything: stops are (height above eye level as a share of the distance, colour)"
-    bpy.ops.mesh.primitive_plane_add(size=2*y, location=(0, y, 1.28), rotation=(math.pi/2, 0, 0)); o = bpy.context.object; m = bpy.data.materials.new('sky'); m.use_nodes = True; n = m.node_tree.nodes; n.clear(); e = n.new('ShaderNodeEmission'); g = n.new('ShaderNodeValToRGB'); c = n.new('ShaderNodeTexCoord'); q = n.new('ShaderNodeSeparateXYZ'); u = n.new('ShaderNodeOutputMaterial'); ma = n.new('ShaderNodeMapRange'); lo, hi = stops[0][0], stops[-1][0]; ma.inputs[1].default_value = .5+lo/2; ma.inputs[2].default_value = .5+hi/2
+    bpy.ops.mesh.primitive_plane_add(size=2*y, location=(0, y, EYE), rotation=(math.pi/2, 0, 0)); o = bpy.context.object; m = bpy.data.materials.new('sky'); m.use_nodes = True; n = m.node_tree.nodes; n.clear(); e = n.new('ShaderNodeEmission'); g = n.new('ShaderNodeValToRGB'); c = n.new('ShaderNodeTexCoord'); q = n.new('ShaderNodeSeparateXYZ'); u = n.new('ShaderNodeOutputMaterial'); ma = n.new('ShaderNodeMapRange'); lo, hi = stops[0][0], stops[-1][0]; ma.inputs[1].default_value = .5+lo/2; ma.inputs[2].default_value = .5+hi/2
     l = m.node_tree.links; l.new(c.outputs['Generated'], q.inputs[0]); l.new(q.outputs[1], ma.inputs[0]); l.new(ma.outputs[0], g.inputs[0]); l.new(g.outputs[0], e.inputs[0]); l.new(e.outputs[0], u.inputs[0]); el = g.color_ramp.elements; el[0].position = 0; el[0].color = (*stops[0][1], 1); el[1].position = 1; el[1].color = (*stops[-1][1], 1)
     for a, k in stops[1:-1]: t = el.new((a-lo)/(hi-lo)); t.color = (*k, 1)
     o.data.materials.append(m); o.visible_shadow = False
@@ -188,9 +188,28 @@ if L == 'study':
     desk(.2, 1.5, 4.55, 5.2); [box(.72, .96, 4.8, 4.96, .75+i*.034, .783+i*.034, COL[i*2], .003) for i in range(4)]; box(1.05, 1.35, 4.7, 4.92, .75, .77, PAPER)
     cyl(.43, 4.8, .75, .77, .06, BRASS); cyl(.43, 4.8, .77, 1.1, .009, BRASS); box(.33, .53, 4.795, 4.805, 1.09, 1.105, BRASS, .003); [candle(.43+d, 4.8, z) for d, z in ((-.095, 1.1), (0, 1.13), (.095, 1.1))]
     light(-1.6, 3.0, 2.4, 10, .4)
-S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.62, .72, .88, 1) if DAY else (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = dict(park=1, kitchen=.6, apartment=.4)[L] if DAY else .9 if L == 'park' else .22
+if L == 'campfire': # seen from low down, as if sitting on the ground, so the fire stands beside her face; its flames are not here: flame.py makes them and fire.js plays them over the painting
+    EYE = .55; skyplane([(-.03, (.045, .07, .15)), (.03, (.035, .06, .15)), (.12, (.014, .026, .085)), (.26, (.006, .010, .038))])
+    for _ in range(420): x, z = R.uniform(-150, 150), R.uniform(20, 78); ball(x, 296, z, R.choice([.12, .16, .2, .34]), mat((.75, .85, 1), 1, 3), 1, False)
+    ro = mat((.018, .028, .055), 1); [cyl(x, 230, -5, h, w, ro, 1) for x, h, w in ((-62, 26, 50), (-20, 20, 44), (22, 33, 52), (64, 27, 50))] # far mountains
+    gr = mat((.035, .045, .022), 1); box(-60, 60, -1, 30, -.3, 0, gr, 0); wa = mat((.02, .035, .07), .12); box(-90, 90, 30, 200, -.3, -.05, wa, 0)
+    bk = mat((.075, .042, .024), .95); nd = [mat(c, 1) for c in ((.020, .040, .026), (.014, .030, .024), (.028, .048, .024))]
+    def pine(x, y, h, w):
+        tube([(x, y, 0), (x, y, h)], .035*h**.5+.02, bk, .01); n = 13
+        for i in range(n): t = i/n; q = w*(1-t)**.85; cyl(x, y, h*(.16+.8*t), h*(.16+.8*t)+h*.13, q, R.choice(nd), q*.12); leaves(x, y, h*(.18+.8*t), q*.95, 260, R.choice(nd), .05+y*.003, .22)
+    [pine(x, y, h, h*.19) for x, y, h in ((-3.6, 11, 5.6), (-4.3, 12, 7), (-2.6, 15, 6.4), (-6, 18, 8), (3.6, 11, 6), (4.8, 15, 7.5), (2.95, 19, 6), (-1.7, 24, 5.6), (6.5, 22, 8), (1.5, 27, 4.6), (-.2, 28, 4.2))]
+    tube([(-1.75, 6.6, -.1), (-1.72, 6.6, 1.6), (-1.8, 6.6, 4)], .17, bk, .13); tube([(1.95, 7.6, -.1), (1.98, 7.6, 1.6), (1.9, 7.6, 4)], .15, bk, .12) # two big trunks catching the light
+    X, Y = -.93, 9.0; [ball(X+math.cos(a)*.36, Y+math.sin(a)*.36, .05, R.uniform(.075, .11), mat((.15, .13, .12), .95), .75) for a in [i*6.283/12 for i in range(12)]]
+    lg = mat((.09, .045, .02), .9); [tube([(X+math.cos(a)*.27, Y+math.sin(a)*.27, .06), (X-math.cos(a)*.03, Y-math.sin(a)*.03, .20)], .038, lg, .034) for a in [i*6.283/7+.3 for i in range(7)]]
+    [ball(X+R.gauss(0, .11), Y+R.gauss(0, .09), .07+R.uniform(0, .05), R.uniform(.02, .035), mat((1, .22, .02), 1, 2.5), .8, False) for _ in range(26)] # glowing coals
+    light(X, Y-.05, .55, 130, .16, (1, .47, .16)); light(X, Y-.6, .8, 50, .3, (1, .47, .16))
+    cv = mat((.42, .33, .20), .95); V = [(.75, 10.4, 0), (2.4, 10.8, 0), (1.5, 10.5, 1.36), (1.1, 12.6, 0), (2.8, 12.8, 0), (1.9, 12.7, 1.36)]; me = bpy.data.meshes.new('t'); me.from_pydata(V, [], [(0, 2, 5, 3), (1, 4, 5, 2), (3, 5, 4), (0, 1, 2)]); o = bpy.data.objects.new('t', me); S.collection.objects.link(o); me.materials.append(cv)
+    dk = mat((.03, .02, .018), 1); me = bpy.data.meshes.new('d'); me.from_pydata([(1.27, 10.38, 0), (1.8, 10.5, 0), (1.51, 10.42, 1.02)], [], [(0, 1, 2)]); o = bpy.data.objects.new('d', me); S.collection.objects.link(o); me.materials.append(dk) # its open door
+    tube([(.15, 8.9, .17), (1.2, 9.3, .17)], .15, bk, .14); tube([(-2.3, 8.9, .16), (-1.75, 9.8, .16)], .14, bk, .13) # logs to sit on
+    [leaves(R.uniform(-3, 3), R.uniform(4, 11), .03, .2, 30, R.choice(nd), .05, .5) for _ in range(130)]; box(.5, .85, 8.95, 9.25, .31, .36, mat((.30, .07, .05), 1), .02); cyl(.36, 8.95, .32, .41, .04, mat((.35, .40, .42), .4))
+S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.62, .72, .88, 1) if DAY else (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = dict(park=1, kitchen=.6, apartment=.4)[L] if DAY else .9 if L == 'park' else .5 if L == 'campfire' else .22
 if ref: person()
-cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, 0, 1.28); cam.rotation_euler = (math.pi/2, 0, 0); cd.sensor_fit = 'VERTICAL'; cd.angle = 2*math.atan(.2275); cd.clip_end = 900
+cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, 0, EYE); cam.rotation_euler = (math.pi/2, 0, 0); cd.sensor_fit = 'VERTICAL'; cd.angle = 2*math.atan(.2275); cd.clip_end = 900
 S.render.engine = 'CYCLES'; S.cycles.samples = int(sys.argv[-1]) if sys.argv[-1].isdigit() and len(sys.argv) > 4 else 48; S.cycles.use_denoising = True; S.render.resolution_x = W; S.render.resolution_y = round(W*928/1152); S.view_settings.view_transform = 'AgX'; S.view_settings.exposure = .9; S.render.filepath = out; bpy.ops.render.render(write_still=True)
 if not ref: # how far away everything is, so the finished painting can be put in and out of focus like a real lens would
     m = bpy.data.materials.new('far'); m.use_nodes = True; n = m.node_tree.nodes; n.clear(); g = n.new('ShaderNodeNewGeometry'); q = n.new('ShaderNodeSeparateXYZ'); e = n.new('ShaderNodeEmission'); u = n.new('ShaderNodeOutputMaterial'); l = m.node_tree.links; l.new(g.outputs['Position'], q.inputs[0]); l.new(q.outputs[1], e.inputs[0]); l.new(e.outputs[0], u.inputs[0])

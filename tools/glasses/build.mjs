@@ -7,7 +7,7 @@ let NP = process.env.NP; if (!NP) { const at = path.join(os.tmpdir(), 'reina-esb
 const { build } = await import(pathToFileURL(path.join(NP, 'esbuild/lib/main.js')));
 const none = 'export const ';
 const STAND_INS = { // what the small model has painted in already, or never wears
-  'creases.js': none + 'makeCreases = () => {}', 'layers.js': none + 'makeLayers = () => {}', 'roomlight.js': none + 'makeRoomLight = () => ({ shine() {}, wear() {} })',
+  'creases.js': none + 'makeCreases = () => {}', 'layers.js': none + 'makeLayers = () => {}', 'roomlight.js': none + 'makeRoomLight = () => ({ shine() {}, wear() {}, live() {} })', 'fire.js': none + 'makeFire = () => null, flame = () => 1',
   'glasses.js': none + 'makeGlasses = () => ({ show() {}, on: false }), glassesOn = () => false', 'rooms.js': none + 'PLAIN_LIGHT = Object.fromEntries(["key", "rim", "fill"].map((k) => [k, [0, 0, [1.5, 1.3, 1]]]).concat([["hemi", [0, 0, 0]]]))',
 };
 const small = { name: 'small', setup(b) {
@@ -17,7 +17,7 @@ const small = { name: 'small', setup(b) {
   b.onLoad({ filter: /\/hud\.js$/ }, ({ path: p }) => { // no filming or recording there
     let s = fs.readFileSync(p, 'utf8'); const cut = (from, to, by) => { const a = s.indexOf(from), b = s.indexOf(to, a); if (a < 0 || b < 0) throw new Error('hud.js changed, update build.mjs: ' + from); s = s.slice(0, a) + by + s.slice(b); };
     cut('const ROOM =', '\n', 'const ROOM = false;'); cut('export const FILM =', '\n', 'const FILM = false, HUD = false;'); cut('    if (ROOM) { inRoom(t); return; }', '\n  }\n', ''); cut('  /* ---------- filming: buttons', '\n}\n', ''); return { contents: s }; });
-  b.onLoad({ filter: /\/(creases|layers|roomlight|glasses|rooms|mouth)\.js$/ }, ({ path: p }) => { const n = path.basename(p), src = fs.readFileSync(p, 'utf8'); return { contents: STAND_INS[n] || /export const EXTRA = .*/.exec(src)[0] + '\nexport const makeMouth = () => {};' }; }); // her extra mouth shapes are in the small model
+  b.onLoad({ filter: /\/(creases|layers|roomlight|fire|glasses|rooms|mouth)\.js$/ }, ({ path: p }) => { const n = path.basename(p), src = fs.readFileSync(p, 'utf8'); return { contents: STAND_INS[n] || /export const EXTRA = .*/.exec(src)[0] + '\nexport const makeMouth = () => {};' }; }); // her extra mouth shapes are in the small model
 } };
 const opened = { name: 'opened', setup(b) { b.onLoad({ filter: /small\/unpack\.js$/ }, () => ({ contents: 'export const unpack = (d) => window.reinaStart.open(d.buffer);' })); } }; // the page has the opener already
 export async function bundle(entry, { minify = true, write } = {}) { const r = await build({ entryPoints: [path.join(root, entry)], bundle: true, format: 'esm', minify, write: false, plugins: [...(entry === 'lens/main.js' ? [opened] : []), small], target: 'es2022', legalComments: 'none', logLevel: 'error' }); if (write) fs.writeFileSync(write, r.outputFiles[0].contents); return Buffer.from(r.outputFiles[0].contents); }
