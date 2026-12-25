@@ -1,4 +1,4 @@
-"""python lens.py <painting.png> <room-far.npy> <out.png> [near=4.7] [big=1] [even=2.4] [deep=x,y,width,height,amount] [gain=1] [rich=0, more contrast and colour] [bloom=1, 0.2 for daylight] [least=.0009, smallest thing kept clear] [keep=x0,y0,x1,y1 ...] [clear=x0,y0,x1,y1 ...] [far=x0,y0,x1,y1 ...]: photographs the finished painting like a portrait lens would. Things near the room's own depth stay clear,
+"""python lens.py <painting.png> <room-far.npy> <out.png> [near=4.7] [big=1] [even=2.4] [deep=x,y,width,height,amount] [gain=1] [rich=0, more contrast and colour] [bloom=1, 0.2 for daylight] [boost=2.2, 0 for daylight] [least=.0009, smallest thing kept clear] [keep=x0,y0,x1,y1 ...] [clear=x0,y0,x1,y1 ...] [far=x0,y0,x1,y1 ...]: photographs the finished painting like a portrait lens would. Things near the room's own depth stay clear,
 the view far behind goes softly out of focus, and bright lights bloom into round glows instead of staying crisp little squares."""
 import sys, numpy as np
 from PIL import Image
@@ -13,7 +13,7 @@ for v in [[float(v) for v in a[4:].split(',')] for a in sys.argv if a.startswith
 k = H/1344; r = np.clip(np.abs(1/near-1/z)*62*big, 0, 13.5*big)*k + 1.1*k # blur radius in pixels
 if 'even' in opt: z[:] = 13; r[:] = float(opt['even'])*k # even=2.4: the same soft focus everywhere, for open air scenes where leaves and bulbs cross the sky
 if 'deep' in opt: v = [float(a) for a in opt['deep'].split(',')]; Y, X = np.mgrid[:H, :W]; q = ((X/W-v[0])/v[2])**2+((Y/H-v[1])/v[3])**2; r += v[4]*k*np.exp(-q**1.5) # deep=x,y,width,height,amount: softer still around the end of a path, melting into the rest without an edge
-boost = 1+2.2*np.clip((A.max(-1)-.45)/.4, 0, 1)*(z > 20) # far lights hold their strength when they spread
+boost = 1+float(opt.get('boost', 2.2))*np.clip((A.max(-1)-.45)/.4, 0, 1)*(z > 20) # far lights hold their strength when they spread
 L = A*boost[..., None]; levels = [0, 1.1*k, 2.5*k, 5*k, 9*k, 14.6*k*big]
 def disc(R, w, L=L):
     n = int(R)+2; Y, X = np.mgrid[-n:n+1, -n:n+1]; K = np.clip((R-np.hypot(X, Y))/max(1, R*.35)+.5, 0, 1).astype('f4'); K /= K.sum(); from scipy.signal import fftconvolve as f
