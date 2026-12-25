@@ -1,7 +1,7 @@
 // Hands Reina's keys and memory from the phone to the glasses without typing, a server or a web address that holds a secret:
 // the phone shows them as a series of small QR codes (pair.html) and the glasses read them with their camera.
 // Codes are kept small so that a wide camera can read them off a phone. Each is "R1|id|number|total|piece".
-const PIECE = 96, KEYS = { a: 'reina.apikey', e: 'reina.elkey', l: 'reina.logkey' }, STATE = 'reina.v1';
+const PIECE = 96, KEYS = { a: 'reina.apikey', e: 'reina.elkey', l: 'reina.logkey', m: 'reina.modelkey' }, STATE = 'reina.v1';
 // what she knows, most important first; whatever no longer fits in LIMIT stays behind. Chats stay on the phone, but for the last few lines.
 const KEEP = ['notes', 'level', 'met', 'userCount', 'chats', 'last', 'lastTalk', 'talkMs', 'birthday', 'profile', 'bdays', 'emo', 'micWhileTalking', 'voice', 'height', 'lenBias', 'avgWords', 'dayMood', 'reading', 'booksRead', 'quirkNext', 'holWished', 'bdWished', 'msgs', 'gameUsed', 'gameUsedWho', 'gameUsed2T', 'trivAsked', 'quirks'];
 const LIMIT = 5200;

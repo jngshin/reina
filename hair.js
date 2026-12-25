@@ -32,7 +32,7 @@ export function makeHair(vrm) {
     for (let j = first; j; j = at.get(j.child)) joints.push(j);
     const root = bone.getWorldPosition(new THREE.Vector3()).sub(skull);
     const long = joints.reduce((s, j) => s + size(j), 0);
-    locks.push(tune(joints, long < 0.22 ? 'fringe' : root.z > 0.01 ? 'side' : 'back', root, locks.length));
+    locks.push(tune(joints, /wisp/i.test(bone.name) ? 'wisp' : long < 0.22 ? 'fringe' : root.z > 0.01 ? 'side' : 'back', root, locks.length));
   }
   function size(j) { return j.bone.getWorldPosition(v).distanceTo(j.child.getWorldPosition(w)); }
   function tune(joints, layer, root, n) {

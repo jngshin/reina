@@ -6,7 +6,7 @@ const DEG = Math.PI / 180;
 // degrees and metres at full weight on one leg
 export const STAND = { out: 0.027, hip: 6, turn: 8, spine: -4, chest: -4.6, twist: 3, tilt: 4, toes: 10, close: 0.78, soft: 0.004, every: [45, 90], takes: 2.6 };
 
-export function makeStance(THREE, bone, rnd = Math.random) {
+export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start: which leg she begins on, as k below; 0 = either
   const R = (a, b) => a + rnd() * (b - a), V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
   const hips = bone('hips'), legs = [];
   const home = hips?.position.clone();
@@ -18,7 +18,7 @@ export function makeStance(THREE, bone, rnd = Math.random) {
     legs.push({ s, up, lo, ft, a: lo.position.length(), b: ft.position.length(), knee: lo.position.clone(), shin: ft.position.clone(),
       floor: home.clone().add(up.position.clone().multiply(new THREE.Vector3(STAND.close, 1, 1))).add(lo.position).add(ft.position), aim: Q().setFromEuler(new THREE.Euler(0, s * STAND.toes * DEG, 0)) });
   }
-  let from = rnd() < 0.5 ? -1 : 1, to = from, x = 1, next = R(...STAND.every), k = from;
+  let from = start || (rnd() < 0.5 ? -1 : 1), to = from, x = 1, next = R(...STAND.every), k = from;
 
   // k: where her weight is, from -1 (her right leg) to 1 (her left leg)
   function place(turned) {
