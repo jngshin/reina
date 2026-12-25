@@ -10,8 +10,10 @@ const q = new URLSearchParams(location.search);
 export const FILM = q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
 
 // Her glasses look (the user's settings from the see-through tuner): brightness, lifted darks, edge glow, bottom fade.
-// Filmed a little under full brightness: a camera picture clips where an eye would not, and her face would go flat white.
-const LOOK = { gain: FILM ? 0.86 : 1, lift: 0.5, glow: 0.75, fade: 0.22 };
+const LOOK = { gain: 1, lift: 0.5, glow: 0.75, fade: 0.22 };
+// How much of the world she blocks in the film (0 = pure added light, 1 = solid). Shin asked for less see-through. Real
+// glasses can't block light, so she'd look fainter there in bright places; the glasses page stays at pure added light.
+const SOLID = 0.88;
 // Layout on the 600 x 600 display.
 const D = 600, HER = { x: 320, y: 336, s: 264 }, WORDS = { right: 306, bottom: 584, size: 25, line: 33, max: 4, width: 280 };
 // Where the display sits in the 1080 x 1920 film: clear of the buttons and captions TikTok and Instagram put on top.
@@ -26,9 +28,9 @@ function finish(THREE, renderer) {
   const size = new THREE.Vector2(); let tex = null;
   const mat = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
-    uniforms: { t: { value: null }, look: { value: new THREE.Vector4(LOOK.gain, 1 - LOOK.lift * 0.45, LOOK.glow, LOOK.fade) } },
+    uniforms: { t: { value: null }, look: { value: new THREE.Vector4(LOOK.gain, 1 - LOOK.lift * 0.45, LOOK.glow, LOOK.fade) }, solid: { value: FILM ? SOLID : 1 }, film: { value: FILM } },
     vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `uniform sampler2D t; uniform vec4 look; varying vec2 u;
+    fragmentShader: `uniform sampler2D t; uniform vec4 look; uniform float solid; uniform bool film; varying vec2 u;
       void main(){
         vec4 c = texture2D(t, u);
         vec3 lit = c.a > .002 ? pow(clamp(c.rgb / c.a, 0., 1.), vec3(look.y)) * c.a : vec3(0.);
@@ -36,7 +38,9 @@ function finish(THREE, renderer) {
         for (int i = 0; i < 12; i++) { float a = float(i) * .5236; vec2 d = vec2(cos(a), sin(a)); near += texture2D(t, u + d * .011).a; wide += texture2D(t, u + d * .03).a; }
         near /= 12.; wide /= 12.;
         float rim = c.a * (1. - near) * 1.1 + (1. - c.a) * wide * .3;
-        gl_FragColor = vec4((lit + rim * look.z * vec3(1., .9, .78)) * look.x * smoothstep(0., look.w, u.y), 1.);
+        float low = smoothstep(0., look.w, u.y);
+        vec3 o = min((lit + rim * look.z * vec3(1., .9, .78)) * look.x * low, 1.);
+        gl_FragColor = vec4(o, film ? max(c.a * solid * low, max(o.r, max(o.g, o.b))) : 1.);
       }` });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(), cam = new THREE.Camera();
   quad.frustumCulled = false; scene.add(quad);
@@ -91,8 +95,8 @@ export function startHud(app) {
     else if (p === 'speaking') for (let i = -1; i < 2; i++) { const h = 4 + 5 * Math.abs(Math.sin(t / 130 + i * 1.3)); g.beginPath(); g.moveTo(x + i * 8, y - h); g.lineTo(x + i * 8, y + h); g.stroke(); }
   }
   function display(t) { // what the glasses show, in the display's own 600 x 600 units
-    g.globalCompositeOperation = 'lighter';
-    g.drawImage(app.canvas, HER.x, HER.y, HER.s, HER.s);
+    g.globalCompositeOperation = FILM ? 'source-over' : 'lighter'; // in the film her picture carries how solid she is
+    g.drawImage(app.canvas, HER.x, HER.y, HER.s, HER.s); g.globalCompositeOperation = 'lighter';
     if (!app.ready()) { g.font = `500 22px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', HER.x + HER.s / 2, HER.y + HER.s / 2); }
     light(t);
     const speaking = app.phase() === 'speaking'; let [ls, a] = words.now(speaking);
@@ -106,7 +110,7 @@ export function startHud(app) {
     const v = app.video, vw = v.videoWidth, vh = v.videoHeight;
     if (!vw || v.readyState < 2) { g.fillStyle = '#15110f'; g.fillRect(0, 0, W, H); g.fillStyle = '#b9aea4'; g.font = `500 40px ${FONT}`; g.textAlign = 'center'; g.fillText('Turn on the camera or pick a video', W / 2, 420); return; }
     const k = Math.max(W / vw, H / vh), w = W / k, h = H / k, sx = (vw - w) / 2, sy = (vh - h) / 2;
-    if (t - dimAt > 400) { dimAt = t; tg.drawImage(v, sx + w * 0.45, sy + h * 0.5, w * 0.5, h * 0.27, 0, 0, 16, 16); const p = tg.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < p.length; i += 4) s += 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]; dim += (Math.min(0.92, Math.max(0.42, 0.31 / (s / 65280 + 0.01))) - dim) * 0.3; }
+    if (t - dimAt > 400) { dimAt = t; tg.drawImage(v, sx + w * 0.45, sy + h * 0.5, w * 0.5, h * 0.27, 0, 0, 16, 16); const p = tg.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < p.length; i += 4) s += 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]; dim += (Math.min(0.92, Math.max(0.5, 0.38 / (s / 65280 + 0.01))) - dim) * 0.3; }
     g.drawImage(v, sx, sy, w, h, 0, 0, W, H); g.fillStyle = `rgba(0,0,0,${1 - dim})`; g.fillRect(0, 0, W, H);
   }
   let drawn = 0;
