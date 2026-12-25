@@ -3,19 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261225194447';
-import { makeHabits } from './habits.js?v=20261225194447';
-import { makeHands, makeTalk } from './hands.js?v=20261225194447';
-import { makeCreases } from './creases.js?v=20261225194447';
-import { makeMouth, EXTRA } from './mouth.js?v=20261225194447';
-import { makeLayers } from './layers.js?v=20261225194447';
-import { makeHair } from './hair.js?v=20261225194447';
-import { makeTie } from './tie.js?v=20261225194447';
-import { makeStance, STAND } from './stance.js?v=20261225194447';
-import { makeEyes } from './eyes.js?v=20261225194447';
-import { makeReactions } from './reactions.js?v=20261225194447';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261225194447';
-import { PLAIN_LIGHT } from './rooms.js?v=20261225194447';
+import { SHAPES } from './lipsync.js?v=20261225201036';
+import { makeHabits } from './habits.js?v=20261225201036';
+import { makeHands, makeTalk } from './hands.js?v=20261225201036';
+import { makeCreases } from './creases.js?v=20261225201036';
+import { makeMouth, EXTRA } from './mouth.js?v=20261225201036';
+import { makeLayers } from './layers.js?v=20261225201036';
+import { makeRoomLight } from './roomlight.js?v=20261225201036';
+import { makeHair } from './hair.js?v=20261225201036';
+import { makeTie } from './tie.js?v=20261225201036';
+import { makeStance, STAND } from './stance.js?v=20261225201036';
+import { makeEyes } from './eyes.js?v=20261225201036';
+import { makeReactions } from './reactions.js?v=20261225201036';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261225201036';
+import { PLAIN_LIGHT } from './rooms.js?v=20261225201036';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -50,7 +51,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   scene.add(...Object.values(lamps), sky);
   let lit = PLAIN_LIGHT, litFor = 0;
   const hue = new THREE.Color(), spot = new THREE.Vector3();
+  const roomLight = makeRoomLight(THREE);
   function shine(l, k) {
+    roomLight.shine(l.fall, k);
     for (const n in lamps) { const [c, power, at] = l[n], o = lamps[n]; o.color.lerp(hue.set(c), k); o.intensity += (power - o.intensity) * k; o.position.lerp(spot.set(...at), k); }
     const [up, down, power] = l.hemi; sky.color.lerp(hue.set(up), k); sky.groundColor.lerp(hue.set(down), k); sky.intensity += (power - sky.intensity) * k;
   }
@@ -138,6 +141,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     hair = makeHair(vrm); tie = makeTie(vrm, { light: lamps.key });
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
+    try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too
     restPose(); stance = makeStance(THREE, bone);
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();

@@ -25,6 +25,7 @@ const LINES = {
   off: ['Back to normal.', 'All right, just me again.', 'Okay, mode\'s off. Just me.'],
   none: ['No mode\'s on. It\'s just me.'],
   done: ['Fair enough. Game mode\'s off.', 'Okay, we\'ll leave it there. Game mode\'s off.', 'All right, game mode\'s off. Good games.'],
+  over: ['All right, tour\'s over.', 'Okay, that\'s the tour.', 'Good, tour\'s done. My feet hurt anyway.'],
   already: ['Already in it.', 'We\'re in it already.'],
 };
 const list = Object.values(MODES).map((m) => m.name.toLowerCase());
@@ -99,3 +100,19 @@ export const playDone = (t, { offered = false, noMore = null } = {}) => {
   if (NOTDONE.test(t) || wantsPlay(t.replace(/\b(?:stop|to|wanna|not|like) play(?:ing)?\b/gi, ' '))) return false;
   return DONE.test(t) || offered && n <= 8 && DECLINE.test(t);
 };
+
+/* ---------- a tour ends by itself when they're done or heading home ---------- */
+// Only what they say about themselves counts. A pause or another subject never ends a tour, so nothing here counts messages.
+const LEAD = '^\\W*(?:(?:um+|uh+|okay|ok|alright|all right|well|so|yeah|reina|hey|thanks|thank you|anyway|i think)\\W+)*', TAIL = '(?:\\W+(?:now|then|for (?:today|now|tonight)|thanks|thank you|reina|i think|bye|so much|today|tonight|okay))*\\W*$';
+const TOUR_SURE = new RegExp(LEAD + '(?:(?:i\'?m|i am|we\'?re|we are) (?:all )?(?:done|finished)|(?:i\'?m|i am|we\'?re|we are)(?: just| gonna| going to)? ?(?:head(?:ing)?|go(?:ing)?|walk(?:ing)?|driv(?:e|ing)|on (?:my|our) way) (?:back )?(?:home|to (?:the|my|our) hotel)|(?:i\'?m|we\'?re) (?:back )?home|(?:let\'?s )?call it a (?:day|night)|that\'?s (?:it|enough|all) for (?:today|tonight)|(?:thanks|thank you) for the tour|that\'?s the end of (?:the|our) tour)' + TAIL, 'i');
+const TOUR_MAYBE = /\b(?:i'?m|i am|we'?re|we are|i think i'?m) (?:all |pretty much |about )?(?:done|finished|tired|exhausted|beat)\b|\b(?:head|heading|go|going|get|getting|drive|driving|walk|walking|way|back) (?:back )?(?:home|to (?:the|my|our) (?:hotel|car|place|airbnb))\b|\b(?:i'?m|we'?re) (?:back )?(?:home|at the hotel)\b|\bcall it a (?:day|night)\b|\benough (?:for (?:today|now|tonight)|sightseeing|touring|walking)\b|\b(?:it|all) for (?:today|tonight)\b|\bfor the tour\b|\bwrap (?:this|it|things) up\b|\b(?:done|finished) (?:sightseeing|touring|exploring|for (?:today|the day|tonight|now))\b/i;
+// 'sure', 'maybe' (ask the small model) or ''
+export const tourEnd = (t) => TOUR_SURE.test(t || '') ? 'sure' : TOUR_MAYBE.test(t || '') ? 'maybe' : '';
+export async function tourDone(t, { quick, before = '' }) {
+  const r = tourEnd(t); if (r !== 'maybe') return r === 'sure';
+  const j = await quick(`Reina is guiding someone through the places around them, with their camera on. Her last words: "${before.slice(-200)}"
+They now say (speech recognition, may mishear): "${t.slice(0, 400)}"
+over: true only if they themselves are finished with the whole outing now: done for the day, going home or back to the hotel now, or already there. false if they are only done with one stop, taking a break, tired but carrying on, asking the way or about later, talking about someone else, or if you aren't sure.`,
+  { type: 'object', properties: { over: { type: 'boolean' } }, required: ['over'], additionalProperties: false });
+  return j?.over === true;
+}

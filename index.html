@@ -170,6 +170,12 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 </style>
 </head>
 <body>
+<script>
+/* ?brain=1 inside the light glasses page (lens/): this page then only thinks, listens and talks, and the page around it draws her.
+   The microphone, camera and sound are opened by that outer page, because that is where the wearer's pinch lands. */
+{let L=null;try{if(new URLSearchParams(location.search).get('brain')==='1'&&parent!==window)L=parent.reinaLens||null}catch(e){}
+ if(L){window.LENS=L;document.body.classList.add('hud');window.AudioContext=parent.AudioContext;try{Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:parent.navigator.mediaDevices})}catch(e){}}}
+</script>
 <script>{const q=new URLSearchParams(location.search),f=q.get('film')==='1'||q.get('studio')==='1';if(f||q.get('hud')==='1')document.body.classList.add('hud',...(f?['film']:[]))}</script>
 <script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space: talk on or off. R: fresh take (first hello of the day). + and -: zoom in or out, 0 resets. Left and Right arrows: move her frame to the left, middle or right. Record only her frame.';document.body.appendChild(h)})}</script>
 <div class="app">
@@ -350,22 +356,23 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261225194447';
-import {lips,timedReader} from './lipsync.js?v=20261225194447';
-import {fetchBook} from './phones.js?v=20261225194447';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225194447';
-import {createMystery,wantsMystery} from './mystery.js?v=20261225194447';
-import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261225194447';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED} from './modes.js?v=20261225194447';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261225194447';
-const APP_VERSION='20261225194447';
-import {createFollowups,HEAVY} from './followups.js?v=20261225194447';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225194447';
-import {jokeNote} from './jokes.js?v=20261225194447';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261225194447';
-import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy} from './lookups.js?v=20261225194447';
+import Anthropic from './anthropic-sdk.js?v=20261225201036';
+import {lips,timedReader} from './lipsync.js?v=20261225201036';
+import {fetchBook} from './phones.js?v=20261225201036';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225201036';
+import {createMystery,wantsMystery} from './mystery.js?v=20261225201036';
+import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261225201036';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261225201036';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261225201036';
+const APP_VERSION='20261225201036';
+import {createFollowups,HEAVY} from './followups.js?v=20261225201036';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225201036';
+import {jokeNote} from './jokes.js?v=20261225201036';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261225201036';
+import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy} from './lookups.js?v=20261225201036';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
-async function checkVersion(){if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
+const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
+async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
@@ -985,7 +992,7 @@ function memoryBlock(){
  const P=S.profile||{},about=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>b.who+(b.rel?' ('+b.rel+')':'')+"'s birthday: "+b.md+' (MM-DD)')).join('; ');
  const h=S.height||1.558,inch=Math.round(h*100/2.54);
  const prof=`\nYour profile: age 23, and you stay 23 forever: you don't age, even on your birthday (December 20). Height ${Math.floor(inch/12)}'${inch%12}" (${h.toFixed(2)} m). Blood type A.`;
- const look=S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${S.look}`:'';
+ const look=LENS||S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${LENS?LENS.look:S.look}`:'';
  const body=avatar?'\nYour body: they see you as an animated 3D character on their screen. You have a face, arms and hands, and you move: little gestures and reactions (a finger up when something clicks, a hand to your chin when you think, a jolt when surprised, turning away with a hmph). Never say you have no hands or no body, and never deny a move you just made. You are still an AI character, and you can say so if sincerely asked.':'';
  const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (big round ones with thin gold frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
  return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name; never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}${MODE_FACT}`;
@@ -1038,7 +1045,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261225194447'; import {readSwitch} from './modes.js?v=20261225194447';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261225201036'; import {readSwitch} from './modes.js?v=20261225201036';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -1089,12 +1096,25 @@ function voiceFor(m){const e=S.emo||7,[ds,dy]=MOOD_VOICE[m]||[0,0];const k=e/10;
 // the plain way and her mouth follows loudness instead, so the voice never depends on it.
 let timingOff=false,timingSlow=0;
 function elFetch(path,text,signal,prev){
- return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+path+'?output_format=pcm_'+EL_RATE,{
+ return fetch('https://api.elevenlabs.io/v1/text-to-speech/'+EL_VOICE+path+'?output_format='+(LENS?'mp3_22050_32':'pcm_'+EL_RATE),{
   method:'POST',signal,headers:{'xi-api-key':elKey,'Content-Type':'application/json'},
   body:JSON.stringify({text,model_id:EL_MODEL,...(prev?{previous_text:prev.slice(-300)}:{}),voice_settings:voiceFor(face.dataset.mood)})
  });
 }
+// The glasses' link carries about 500 kbit/s and plain sound with letter timings needs 470, so there each sentence comes whole, as MP3 (about 45).
+async function elWhole(text,signal,prev){
+ let bytes=null,al=null;
+ if(!timingOff){
+  const r=await elFetch('/with-timestamps',text,signal,prev);
+  if(r.ok){const m=await r.json(),x=m.normalized_alignment||m.alignment;bytes=Uint8Array.from(atob(m.audio_base64||''),c=>c.charCodeAt(0)).buffer;if(x?.characters)al={chars:x.characters,starts:x.character_start_times_seconds}}
+  else if(r.status!==429)timingOff=true;
+ }
+ if(!bytes?.byteLength){const r=await elFetch('/stream',text,signal,prev);if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}bytes=await r.arrayBuffer()}
+ let whole=await actx.decodeAudioData(bytes);
+ return{async read(){const value=whole;whole=null;return{value,al,done:!value}}};
+}
 async function elOpen(text,signal,prev){
+ if(LENS)return elWhole(text,signal,prev);
  const plain=async()=>{const late=new Promise((_,no)=>setTimeout(()=>no(new Error('voice request timed out')),5000));const r=await Promise.race([late,elFetch('/stream',text,signal,prev)]);if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()};
  if(timingOff)return plain();
  const cut=new AbortController(),stop=()=>cut.abort();signal.addEventListener('abort',stop);
@@ -1110,7 +1130,9 @@ async function elOpen(text,signal,prev){
 const LEAD=0.12;
 function playPcm(f,rs){
  const d=rs.push(f);if(!d.length)return null;
- const ab=actx.createBuffer(1,d.length,actx.sampleRate);ab.getChannelData(0).set(d);
+ const ab=actx.createBuffer(1,d.length,actx.sampleRate);ab.getChannelData(0).set(d);return playBuf(ab);
+}
+function playBuf(ab){
  const src=actx.createBufferSource();src.buffer=ab;src.connect(voiceOut());
  const at=elT>actx.currentTime+0.005?elT:actx.currentTime+LEAD;
  src.start(at);elSources.push(src);src.onended=()=>{const i=elSources.indexOf(src);if(i>=0)elSources.splice(i,1)};
@@ -1135,14 +1157,17 @@ function elSay(t,shown){
    for(;;){
     const {value,done,al}=await reader.read();
     if(done||gen!==elGen)break;
-    let bytes=value;
-    if(left){const m=new Uint8Array(left.length+bytes.length);m.set(left);m.set(bytes,left.length);bytes=m;left=null}
-    if(bytes.length%2){left=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1)}
-    if(!bytes.length)continue;
-    const n=bytes.length/2,dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
-    const pcm=new Float32Array(n);
-    for(let i=0;i<n;i++)pcm[i]=dv.getInt16(i*2,true)/32768;
-    const at=playPcm(pcm,rs);if(at===null)continue;
+    let at;
+    if(LENS)at=playBuf(value); // already decoded: the glasses get each sentence whole
+    else{
+     let bytes=value;
+     if(left){const m=new Uint8Array(left.length+bytes.length);m.set(left);m.set(bytes,left.length);bytes=m;left=null}
+     if(bytes.length%2){left=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1)}
+     if(!bytes.length)continue;
+     const n=bytes.length/2,dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),pcm=new Float32Array(n);
+     for(let i=0;i<n;i++)pcm[i]=dv.getInt16(i*2,true)/32768;
+     at=playPcm(pcm,rs);if(at===null)continue;
+    }
     if(first)lips.add([' '],[0],at);if(al)lips.add(al.chars,al.starts,at);
     if(first){first=false;markStart();elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
    }
@@ -1185,7 +1210,7 @@ function elStop(){
    If anything goes wrong, whatever she hasn't said yet goes through the older voice above. */
 const V4_RATE=24000;
 let v4Off=false,v4Fails=0,v4Skip=false,mouth=null; // v4Skip: finish this reply with the older voice
-function v4On(){return S.v4!==false&&!v4Off}
+function v4On(){return !LENS&&S.v4!==false&&!v4Off} // the glasses' link is too slow for her newer voice's plain sound
 function mouthDrop(){if(mouth){mouth.stop();mouth=null}}
 // connect while Claude is still thinking, so the connection costs no waiting time
 function mouthWarm(){
@@ -1304,8 +1329,9 @@ async function loadCues(){
   const box=await window.caches?.open('reina-cues').catch(()=>null);
   for(const t of [...THINK,...HUH,...SETUP_LINES.look,...SETUP_LINES.lookup]){
    if(cueBufs.has(t))continue;if(!elReady())break;
-   const key='https://cue.invalid/'+EL_VOICE+'/'+encodeURIComponent(t);let b=await box?.match(key).then(r=>r&&r.arrayBuffer()).catch(()=>null);
-   if(!b){const r=await elFetch('/stream',t);if(!r.ok)throw new Error('el '+r.status);b=await r.arrayBuffer();use.ttsChars+=t.length;if(b.byteLength>4000)await box?.put(key,new Response(b.slice(0))).catch(()=>{})}
+   const key='https://cue.invalid/'+EL_VOICE+(LENS?'/mp3/':'/')+encodeURIComponent(t);let b=await box?.match(key).then(r=>r&&r.arrayBuffer()).catch(()=>null);
+   if(!b){const r=await elFetch('/stream',t);if(!r.ok)throw new Error('el '+r.status);b=await r.arrayBuffer();use.ttsChars+=t.length;if(b.byteLength>(LENS?900:4000))await box?.put(key,new Response(b.slice(0))).catch(()=>{})}
+   if(LENS){cueBufs.set(t,await actx.decodeAudioData(b));continue}
    const n=b.byteLength>>1,dv=new DataView(b);let i=0,j=n;const v=k=>Math.abs(dv.getInt16(k*2,true));
    while(i<n&&v(i)<250)i++;while(j>i&&v(j-1)<250)j--; // no silence around it
    i=Math.max(0,i-400);j=Math.min(n,j+1500);if(j-i<2000)continue;
@@ -1998,9 +2024,20 @@ function modeDrift(t){if(modeOn()!=='game')return;const m=S.mode;
 async function modeTurn(t){
  modeCue='';let now=modeOn();const idx=S.msgs.length-1;
  const before=parse(([...S.msgs].reverse().find(m=>m.role==='assistant')||{}).content||'').text;
- let q=null;try{q=await askSwitch(t,now,{before,quick:(p,s)=>Promise.race([quickJSON(p,s),new Promise(ok=>setTimeout(()=>ok(null),4000))])})}catch(e){noteErr('mode',e)}
+ const quick=(p,s)=>Promise.race([quickJSON(p,s),new Promise(ok=>setTimeout(()=>ok(null),4000))]);
+ let q=null;if(!(now==='tour'&&tourEnd(t)==='sure'))try{q=await askSwitch(t,now,{before,quick})}catch(e){noteErr('mode',e)}
+ // a tour ends when they say they're done or heading home
+ if(!q){const back=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.done&&lastSwitch.from==='tour'&&!now?lastSwitch:null; // the same message again, longer now
+  if(now==='tour'||back){let done=false;try{done=await tourDone(t,{before,quick})}catch(e){noteErr('mode',e)}
+   if(S.msgs.length-1!==idx)return '';
+   if(done){
+    if(now){const saw=tour.on;modeOff(true);modeLog('','tour over');modeUI();lastSwitch={idx,to:'',from:'tour',done:true,line:modeLine('','over')+(saw&&!tour.on?' Camera\'s off.':'')}}
+    if(t.trim().split(/\s+/).length<=10&&!/\?/.test(t))return lastSwitch.line;
+    modeCue=' They are done for the day, so the tour has just ended'+(tour.on?'':' and their camera is off')+': say so in a few words, offer nothing more to see, and answer the rest of what they said.';return ''}
+   if(back){lastSwitch=null;await modeGo('tour','undone');return ''} // "I'm done... with this one, what's next?"
+  }}
  // between games she can tell when they're done playing, and leaves game mode without being told
- if(!q){const back=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.done&&!now?lastSwitch:null; // the same message again, longer now
+ if(!q){const back=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.done&&lastSwitch.from==='game'&&!now?lastSwitch:null; // the same message again, longer now
   if((now==='game'||back)&&betweenGames()){
    const done=!namesGame(t)&&!oneMore(t)&&playDone(t,{offered:!S.lobby?.kind&&OFFERED.test(before),noMore:NO_MORE});
    if(done||now&&HEAVY.test(t)){
@@ -2240,7 +2277,7 @@ let worker=null,asrReady=false,asrFailed=false,asrPct=0,jobId=0;const pendingAud
 let booting=false;
 function loadEars(){
  if(booting)return;
- if(worker)return;
+ if(worker||LENS)return; // the glasses can't hold a speech model
  try{worker=new Worker(URL.createObjectURL(new Blob([WORKER_SRC.replace('__TJS__','https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')],{type:'text/javascript'})),{type:'module'})}catch(e){asrFailed=true;return}
  worker.onmessage=e=>{
   const d=e.data;
@@ -2253,13 +2290,14 @@ function loadEars(){
  worker.postMessage({t:'load'});
 }
 function transcribe(audio){
+ if(LENS){liveEl?.remove();liveEl=null;huh();return}
  if(!asrReady){loadEars();pendingAudio.push(audio);return}
  worker.postMessage({t:'asr',id:++jobId,audio},[audio.buffer]);
 }
 /* ---------- older listening path: Scribe v2 per phrase, then the on-phone model. Used only if v3 Live (below) can't run ---------- */
 let sttOff=false;
 function sttOn(){return !!elKey&&!sttOff}
-function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});sys(why);loadEars()}
+function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});sys(LENS?why.replace(' Using the weaker on-phone listener for now.',''):why);loadEars()}
 function sttBegin(){
  const u={q:[],ws:null,open:false,ending:false,done:false,audio:[],timer:0,at:uttAt,peak:0,ms:0};
  (async()=>{
@@ -2374,7 +2412,7 @@ function onTranscript(t,u,unclear){
 /* ---------- listening: Scribe v3 Live ----------
    The phone only decides when to send sound. The model hears the whole turn and decides when you're done. */
 let ears=null,earsOff=false,earOpen=false,earText='',earQuiet=0,earMs=0,earAsked=0,earPre=[],earLoud=0,earBarged=false,earClear=false,earPeak=0,earVoiced=0,heldSeg='',draft=null;
-function earsNew(){return !!elKey&&!sttOff&&!earsOff}
+function earsNew(){return !LENS&&!!elKey&&!sttOff&&!earsOff}
 // her body reacts to you talking: same signals, from this listening path
 {const scene=window.reinaScene;window.reinaScene=()=>{const x=scene();if(earsNew()){x.you=live&&!micPaused&&earOpen&&!isSpeaking();x.youMs=earMs;x.quietMs=earQuiet}return x}}
 // words she should expect: her name, and names from what she knows about you
@@ -2463,7 +2501,7 @@ function dropDraft(){
 const GAMEY=/\b(murder|mystery|detective|trivia|(20|twenty|21|twenty[- ]one) questions|who am i|two truths|riddles?|hang ?man|rock,? ?paper|(animal|word) (game|chain)|last letter)\b/i;
 function gameTurn(t){
  const her=[...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'';
- return !!(S.game||S.again||S.mini||S.lobby||modeOn()==='game'||readSwitch(t,modeOn())||namesGame(t)||S.mystery&&!S.mystery.paused||S.mysteryInvite?.open||[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV,GAMEY].some(r=>r.test(t))||GAMEY.test(her));
+ return !!(S.game||S.again||S.mini||S.lobby||modeOn()||readSwitch(t,modeOn())||namesGame(t)||S.mystery&&!S.mystery.paused||S.mysteryInvite?.open||[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV,GAMEY].some(r=>r.test(t))||GAMEY.test(her));
 }
 function earEager(raw){
  if(raw)earText=raw;
@@ -2645,7 +2683,7 @@ async function idbAll(){const db=await idb();return new Promise(ok=>{const out=[
 function recType(){for(const t of ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported?.(t))return t;return ''}
 function recStart(){
  try{
-  if(!window.MediaRecorder||!actx||!micStream||(rec&&rec.state==='recording'))return;
+  if(LENS||!window.MediaRecorder||!actx||!micStream||(rec&&rec.state==='recording'))return;
   recId=curSess().id;
   if(!recDest){recDest=actx.createMediaStreamDestination();recMicSrc=actx.createMediaStreamSource(micStream);recMicG=actx.createGain();recMicSrc.connect(recMicG);recMicG.connect(recDest);voiceOut().connect(recDest)} // your mic + her voice, mixed
   const type=recType();
@@ -2701,12 +2739,17 @@ function endLive(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&actx.state!=='running')actx.resume().catch(()=>{})});
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
+// the light glasses page: put away or asleep, the microphone is really let go; the next pinch opens it again
+if(LENS)document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(live){hush();interrupt();endLive()}if(tour.on)endTour();micStream?.getTracks().forEach(t=>t.stop());micStream=null;try{proc?.disconnect()}catch(e){}});
 // recording view: space starts or stops talking (not while typing)
-if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261225194447').then(({startHud})=>{
+if(LENS){
+ const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
+ hud=o.hud;avatar=o.avatar;endTakes();
+}else if(document.body.classList.contains('hud')){
+ import('./hud.js?v=20261225201036').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261225194447').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261225201036').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()}});
@@ -2729,7 +2772,7 @@ $('face').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking'){int
 
 /* ---------- setup: API key ---------- */
 const setup=$('setup');
-function openSetup(){setup.hidden=false;$('keyIn').value=getKey();$('keyIn').focus()}
+function openSetup(){if(LENS){LENS.needKeys();return}setup.hidden=false;$('keyIn').value=getKey();$('keyIn').focus()}
 $('keyBtn').addEventListener('click',openSetup);
 $('keyCancel').addEventListener('click',()=>{setup.hidden=true});
 $('keyForm').addEventListener('submit',async e=>{
@@ -2784,7 +2827,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  const info=t=>{$('appInfo').textContent='Version '+APP_VERSION+' · 3D model: '+t};
  info(mk?'loading':'locked (open your unlock link once)');
  const vMsg=t=>{vl.hidden=false;vl.classList.add('stop');vl.textContent=t};
- if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
+ if(LENS)vl.hidden=true;else if(!mk){sys('Reina’s 3D model is locked on this browser. Open the unlock link once to see her.');vMsg('Open your unlock link once to see Reina.')}
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  // models and wardrobe pictures are all locked with the same key
  async function unlock(url,onPct){
@@ -2801,7 +2844,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261225194447',pct);
+  return unlock('./models/reina.vrm.enc?v=20261225201036',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2818,10 +2861,10 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225194447')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225201036')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
- if(mk&&window.crypto?.subtle){
+ if(!LENS&&mk&&window.crypto?.subtle){
   // she reacts when you spin her (once per spin, only when nobody is talking)
 const SPIN_LINES=["Oh, we're spinning now.","Okay... we're doing this, apparently.","Wow. Dizzy. Thanks.","I'm not a rotisserie chicken, you know.","Again? Really?","Careful, I'll get dizzy.","Enjoying the full tour?","Yes, the back looks the same. You're welcome.","Whee. Happy now?","Is this a hobby of yours now?","Stop that. ...Okay, one more.","The room is still spinning, for the record."];
 let lastSpin=0,lastSpinLine=-1;
@@ -2835,8 +2878,8 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  fetchBook('./pronounce.txt?v=20261225194447'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261225194447'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225194447'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261225201036'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261225201036'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225201036'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2845,7 +2888,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225194447').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225201036').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};

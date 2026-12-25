@@ -25,7 +25,7 @@ Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays
 
 ## Backgrounds
 
-`rooms.js` puts a background behind her and sets the light she stands in. Each one is a painted picture in `rooms/` that slides slightly when she is spun, plus a soft glow over its lamps and a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default.
+`rooms.js` puts a background behind her and sets the light she stands in. Each one is a painted picture in `rooms/` that slides slightly when she is spun, plus a soft glow over its lamps and a `-small` picture for the picker in Settings. The choice is kept in the browser as `reina-room`; the first in the list is the default. `roomlight.js` makes that light fall across her from its own side of the picture (`fall` in each room).
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
@@ -33,7 +33,7 @@ All of them are made the newer way, at real size for the upright recording pages
 
 ## Modes
 
-She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. Game mode also ends by itself when they turn down another round, stop a game, or talk about other things three messages in a row. A mode ends after an hour's break, and a tour also when the page is reloaded.
+She can be asked into a mode ("get into tour guide mode", "become my tour guide", "game mode") and out of it ("exit game mode", "back to normal"), or switched with the Modes button. `modes.js` holds each mode's name, the words that turn it on, the lines she says and the instructions she gets while it is on; the comment at its top says how to add one. The app does the switching and answers it itself, so she never claims a mode that isn't on. A small model call settles sentences the rules can't. While a mode is on, her everyday habits (quirks, news, questions about your plans) wait. Game mode also ends by itself when they turn down another round, stop a game, or talk about other things three messages in a row. Tour guide mode ends, camera included, when they say they're done or heading home; a pause or another subject never ends it. A mode ends after an hour's break, and a tour also when the page is reloaded.
 
 Switches are saved in the session file (`modes`, and replies per mode in `modeTurns`) and marked in the transcript. `node tests/modes.mjs` checks which sentences switch what.
 
@@ -46,6 +46,16 @@ The photo and position come from a "source", described at the top of `tour.js`. 
 ## Glasses and filming
 
 `hud.js` shows her the way smart glasses would. `?hud=1` is the page for the glasses themselves: a square, black page (black is clear on those displays) laid out for the 600 x 600 Meta Ray-Ban Display, where a pinch (Enter) starts talking and a swipe up (ArrowUp) turns on the camera or asks about what's in view. It has only been run in a desktop browser, not on real glasses. `?film=1` adds the same picture over the phone's camera or a chosen video in a 9:16 frame and records it with sound; "Through glasses" adds a plain dark frame around the lens. "Move her" sets where she stands, her size and how much of her body shows (drag, pinch, sliders or presets), remembered in the browser. Takes are kept in the browser (IndexedDB `reina-takes`) until deleted. `?studio=1` is the same recorder without a camera: only her, filling the frame in one of her rooms (the phone version of `?clip=1`), with a "Room" button. The conversation there is live; the view through the lens is simulated (she is drawn more solid than a real display could make her, see `SOLID`).
+
+## Light glasses page
+
+`lens/` is the version meant for the real Meta Ray-Ban Display, where the 3D model is far too heavy. She is drawn from small pictures filmed from that model: `node tools/glasses/render.mjs` makes them (its top comment says how; run it again whenever her look changes) and `lens/figure.js` puts them together, with her mouth following her words. `figure.js` and the pictures know nothing about web pages or glasses, so an iPhone app could use them too. Only her navy outfit is filmed.
+
+How she thinks isn't copied: `lens/main.js` opens the phone app out of sight (`?brain=1`), which then does the memory, listening and voice, and leaves the drawing to the page around it (`LENS` in `index.html`). There her voice arrives as MP3, because the glasses' link is about 500 kbit/s, and the on-phone speech model, room pictures and audio recording are left out. When the page is put away, the microphone is released.
+
+`lens/pair.html`, opened on the phone, hands the keys and her memory to the glasses as a series of QR codes read by the glasses' camera, so no key is ever in an address or on a server. It is a one-time copy: memories made on one device don't reach the other. `lens/check.html` (swipe down) tests Claude, voice, microphone and staying awake one by one, and shows delays and exact errors.
+
+`node tests/lens.mjs` checks it in a desktop browser slowed to the glasses' stated connection. It has not been run on real glasses.
 
 ## Updating
 

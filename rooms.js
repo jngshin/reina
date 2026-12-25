@@ -3,6 +3,7 @@
 const V = 12; // raise when any picture in rooms/ changes, so phones drop their cached copy
 
 // light: colour, strength, position (x right, y up, z toward you). key = main light, rim = edge from behind, fill = the room's own glow
+// fall: how that light falls across her from its own side of the picture (roomlight.js explains each part)
 export const PLAIN_LIGHT = { key: [0xfff3e6, 1.9, [1.5, 1.3, 1.0]], rim: [0xdde8ff, 1.1, [-0.9, 1.5, -1.4]], fill: [0xffffff, 0, [-1.5, 0.9, -0.9]], hemi: [0xfff6ee, 0x9a9cb8, 0.3] };
 // glow: soft pools of lamp or candle light that waver slightly. x, y, size in percent of the picture; slow = seconds per waver
 // air: how strongly that light also spills over her, so she stands in it and not in front of it
@@ -10,17 +11,23 @@ export const PLAIN_LIGHT = { key: [0xfff3e6, 1.9, [1.5, 1.3, 1.0]], rim: [0xdde8
 // shade: how much of the dark fade along the top of the video to keep; daylight rooms want little
 export const ROOMS = [
   { id: 'study', name: 'Night study', glow: [{ x: 33.8, y: 37, size: 44, color: '255,168,84', slow: 5.2, air: 0.4 }, { x: 65.9, y: 51, size: 16, color: '255,170,90', slow: 1.7, air: 0.3 }],
-    light: { key: [0xfff0e0, 1.35, [-1.2, 1.0, 0.9]], rim: [0xffb878, 0.9, [-1.6, 0.3, -1.6]], fill: [0x88a8ff, 0.6, [1.6, 0.8, -1.2]], hemi: [0xffeada, 0x56507a, 0.24] } },
+    light: { key: [0xfff0e0, 1.35, [-1.2, 1.0, 0.9]], rim: [0xffb878, 0.9, [-1.6, 0.3, -1.6]], fill: [0x88a8ff, 0.6, [1.6, 0.8, -1.2]], hemi: [0xffeada, 0x56507a, 0.24],
+      fall: { from: [-1, -0.05], near: [1.2, 1.0, 0.82], far: [0.56, 0.6, 0.8], edge: [0xffa850, 2.6], back: [0x7f9cf0, 0.8], shine: [1.05, 0.78, 0.52], low: [0.72, 0.7, 0.76] } } },
   { id: 'apartment', name: 'Apartment', focus: 55, shade: 0.2,
-    light: { key: [0xffeee8, 1.45, [1.1, 1.2, 1.0]], rim: [0xffe4d6, 0.8, [1.4, 1.0, -1.5]], fill: [0xffd4bc, 0.4, [-1.6, 0.7, -1.0]], hemi: [0xfff0ea, 0x86747a, 0.3] } },
+    light: { key: [0xffeee8, 1.45, [1.1, 1.2, 1.0]], rim: [0xffe4d6, 0.8, [1.4, 1.0, -1.5]], fill: [0xffd4bc, 0.4, [-1.6, 0.7, -1.0]], hemi: [0xfff0ea, 0x86747a, 0.3],
+      fall: { from: [1, 0.25], near: [1.14, 1.03, 0.94], far: [0.7, 0.65, 0.7], edge: [0xffcf9a, 2.4], back: [0xffc8a0, 0.3], shine: [1.05, 0.9, 0.76], low: [0.84, 0.8, 0.8] } } },
   { id: 'kitchen', name: 'Kitchen', focus: 56, shade: 0.2,
-    light: { key: [0xfff0ea, 1.5, [1.1, 1.3, 1.0]], rim: [0xffeef0, 0.8, [1.4, 1.2, -1.5]], fill: [0xffe0d4, 0.4, [-1.6, 0.8, -1.0]], hemi: [0xfff6fa, 0x94868a, 0.32] } },
+    light: { key: [0xfff0ea, 1.5, [1.1, 1.3, 1.0]], rim: [0xffeef0, 0.8, [1.4, 1.2, -1.5]], fill: [0xffe0d4, 0.4, [-1.6, 0.8, -1.0]], hemi: [0xfff6fa, 0x94868a, 0.32],
+      fall: { from: [1, 0.4], near: [1.1, 1.07, 1.02], far: [0.74, 0.71, 0.72], edge: [0xfff6e4, 2.0], back: [0xffe2c0, 0.3], shine: [1.0, 0.98, 0.92], low: [0.86, 0.85, 0.84] } } },
   { id: 'beach', name: 'Beach', focus: 55, glow: [{ x: 36, y: 57.5, size: 40, color: '255,170,96', slow: 9, air: 0.4 }, { x: 80.7, y: 41.5, size: 22, color: '255,180,96', slow: 3.4 }, { x: 19.7, y: 96, size: 20, color: '255,176,92', slow: 2.6 }, { x: 69, y: 97, size: 20, color: '255,176,92', slow: 2.1 }],
-    light: { key: [0xfff0de, 1.42, [-1.0, 1.1, 1.0]], rim: [0xffb880, 0.9, [-1.5, 0.3, -1.6]], fill: [0x9cb0ff, 0.5, [1.6, 0.9, -1.2]], hemi: [0xfbeadf, 0x6c5e84, 0.26] } },
+    light: { key: [0xfff0de, 1.42, [-1.0, 1.1, 1.0]], rim: [0xffb880, 0.9, [-1.5, 0.3, -1.6]], fill: [0x9cb0ff, 0.5, [1.6, 0.9, -1.2]], hemi: [0xfbeadf, 0x6c5e84, 0.26],
+      fall: { from: [-1, -0.25], near: [1.22, 0.98, 0.82], far: [0.6, 0.57, 0.76], edge: [0xff9448, 3.2], back: [0xa08cd8, 0.6], shine: [1.1, 0.78, 0.62], low: [0.85, 0.78, 0.8] } } },
   { id: 'cityscape', name: 'Cityscape', focus: 30, glow: [{ x: 31.8, y: 87, size: 34, color: '255,180,100', slow: 3.4, air: 0.3 }, { x: 62, y: 5, size: 26, color: '255,196,120', slow: 6.4 }],
-    light: { key: [0xffeee0, 1.38, [-1.0, 1.2, 1.0]], rim: [0xffb488, 0.9, [-1.4, 0.6, -1.6]], fill: [0x90a0ff, 0.6, [1.6, 0.9, -1.2]], hemi: [0xf4e6ea, 0x5e5686, 0.26] } },
+    light: { key: [0xffeee0, 1.38, [-1.0, 1.2, 1.0]], rim: [0xffb488, 0.9, [-1.4, 0.6, -1.6]], fill: [0x90a0ff, 0.6, [1.6, 0.9, -1.2]], hemi: [0xf4e6ea, 0x5e5686, 0.26],
+      fall: { from: [1, -0.1], near: [1.1, 0.94, 0.95], far: [0.68, 0.62, 0.76], edge: [0xff8f8a, 2.4], back: [0xffb060, 1.0], shine: [1.0, 0.8, 0.86], low: [0.76, 0.72, 0.82] } } },
   { id: 'park', name: 'Park', focus: 36, shade: 0.2,
-    light: { key: [0xfff8ee, 1.6, [-0.9, 1.6, 1.0]], rim: [0xfff4e0, 1.0, [-1.2, 1.6, -1.4]], fill: [0xffd8e0, 0.4, [1.6, 0.9, -1.1]], hemi: [0xf4f8ff, 0x90a080, 0.36] } },
+    light: { key: [0xfff8ee, 1.6, [-0.9, 1.6, 1.0]], rim: [0xfff4e0, 1.0, [-1.2, 1.6, -1.4]], fill: [0xffd8e0, 0.4, [1.6, 0.9, -1.1]], hemi: [0xf4f8ff, 0x90a080, 0.36],
+      fall: { from: [0.7, 1], near: [1.07, 1.05, 1.07], far: [0.76, 0.78, 0.76], edge: [0xfffbee, 2.0], back: [0xffd0de, 0.6], shine: [1.0, 1.0, 0.98], low: [0.82, 0.88, 0.8] } } },
   { id: 'plain', name: 'Plain' },
 ];
 const KEY = 'reina-room';
