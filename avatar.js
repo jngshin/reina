@@ -3,19 +3,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261225042842';
-import { makeHabits } from './habits.js?v=20261225042842';
-import { makeHands, makeTalk } from './hands.js?v=20261225042842';
-import { makeCreases } from './creases.js?v=20261225042842';
-import { makeMouth, EXTRA } from './mouth.js?v=20261225042842';
-import { makeLayers } from './layers.js?v=20261225042842';
-import { makeHair } from './hair.js?v=20261225042842';
-import { makeTie } from './tie.js?v=20261225042842';
-import { makeStance, STAND } from './stance.js?v=20261225042842';
-import { makeEyes } from './eyes.js?v=20261225042842';
-import { makeReactions } from './reactions.js?v=20261225042842';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261225042842';
-import { PLAIN_LIGHT } from './rooms.js?v=20261225042842';
+import { SHAPES } from './lipsync.js?v=20261225090642';
+import { makeHabits } from './habits.js?v=20261225090642';
+import { makeHands, makeTalk } from './hands.js?v=20261225090642';
+import { makeCreases } from './creases.js?v=20261225090642';
+import { makeMouth, EXTRA } from './mouth.js?v=20261225090642';
+import { makeLayers } from './layers.js?v=20261225090642';
+import { makeHair } from './hair.js?v=20261225090642';
+import { makeTie } from './tie.js?v=20261225090642';
+import { makeStance, STAND } from './stance.js?v=20261225090642';
+import { makeEyes } from './eyes.js?v=20261225090642';
+import { makeReactions } from './reactions.js?v=20261225090642';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261225090642';
+import { PLAIN_LIGHT } from './rooms.js?v=20261225090642';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -113,7 +113,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let baseDist = 1;
   const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = view ? view.zoom : 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
   function place() { const cy = CLIP || view ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
-  const finish = view?.finish(THREE, renderer);
+  const finish = view?.finish?.(THREE, renderer);
   if (view) view.refit = fit; // hud.js changed how much of her shows
   const ro = new ResizeObserver(fit);
   ro.observe(canvas.parentElement);

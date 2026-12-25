@@ -21,6 +21,9 @@ const KEY = 'reina-room';
 export const thumb = (r) => (r.id === 'plain' ? '' : `./rooms/${r.id}-small.webp?r=${V}`);
 export function savedRoom() { let id = ''; try { id = localStorage.getItem(KEY) || ''; } catch (_) {} return ROOMS.find((r) => r.id === id) || ROOMS[0]; }
 
+// for hud.js, which paints the room into its own picture so that it can be recorded
+export const forFilm = (r) => ({ ...r, src: r.id === 'plain' ? '' : `./rooms/${r.id}.webp?r=${V}`, light: r.light || PLAIN_LIGHT, keep() { try { localStorage.setItem(KEY, r.id); } catch (_) {} } });
+
 export function startRooms(box, { onLight, onFail } = {}) {
   const calm = window.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
   let set = null, asked = 0, room = null, shift = 0;
