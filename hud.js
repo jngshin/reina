@@ -3,7 +3,7 @@
 //   ?hud=1   the glasses page: a square, black page (black is clear glass on these displays) with her, her words and a
 //            small listening light. Made for the 600 x 600 display of the Meta Ray-Ban Display. Enter (a pinch) talks.
 //   ?film=1  the filming page: the same picture added over a camera or a video, in a 9:16 frame with a Record button.
-//            Everything she says is live; only the "through the lens" part is simulated, and the video says so.
+//            Everything she says is live; only the "through the lens" part is simulated.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
 const q = new URLSearchParams(location.search);
@@ -175,7 +175,6 @@ export function startHud(app) {
     const t = drawn = performance.now(); g.setTransform(1, 0, 0, 1, 0, 0);
     if (!FILM) { g.fillStyle = '#000'; g.fillRect(0, 0, D, D); display(t); return; }
     world(t); if (worn) glasses(); const at = worn ? INLENS : BOX, k = at.s / D; g.setTransform(k, 0, 0, k, at.x, at.y); display(t); g.setTransform(1, 0, 0, 1, 0, 0);
-    g.font = `500 26px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.85)'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.fillText('simulated view', 48, 190); g.shadowBlur = 0;
   }
 
   const api = { busy: () => false, draw, say: words.say, clear: words.clear, tell(t) { hint = t; hintTill = performance.now() + 6000; if (note) { note.textContent = t; clearTimeout(api.nt); api.nt = setTimeout(() => { note.textContent = ''; }, 9000); } } };
