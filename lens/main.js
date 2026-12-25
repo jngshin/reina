@@ -2,8 +2,8 @@
 // her small 3D model (model.js) in the glasses layout (hud.js). Last, the phone app itself is opened out of sight (mind.bin, made
 // from ../index.html) to do the thinking, the memory, the listening and the voice. There is one Reina: nothing about how she thinks lives here.
 // tools/glasses/build.mjs packs this file and all it imports into her.bin, so run that after a change.
-import { startHud } from '../hud.js?v=20261225204041';
-import { makeModel } from './model.js?v=20261225204041';
+import { startHud } from '../hud.js?v=20261225221916';
+import { makeModel } from './model.js?v=20261225221916';
 
 const { base, V, body, text } = window.reinaStart, LOCK = 'reina.modelkey', KEYS = ['reina.apikey', 'reina.elkey'];
 const has = (k) => { try { return !!localStorage.getItem(k); } catch (_) { return false; } };

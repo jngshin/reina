@@ -7,8 +7,8 @@
 //   act-*       her reactions, played through once
 //
 // Eyes and mouth are laid over the loop. Three points on her face (`at`) are known for every picture, so they follow her head.
-import { makeEyes } from '../eyes.js?v=20261225204041';
-import { makeReactions, LIBRARY } from '../reactions.js?v=20261225204041';
+import { makeEyes } from '../eyes.js?v=20261225221916';
+import { makeReactions, LIBRARY } from '../reactions.js?v=20261225221916';
 
 const LOOK_AT = { you: [0, 0], left: [-9, 0], right: [9, 0], up: [5, 9], down: [-2, -9] }; // degrees, as in render.mjs
 const rand = (a, b) => a + Math.random() * (b - a), ease = (from, to, tau, dt) => from + (to - from) * (1 - Math.exp(-dt / tau));

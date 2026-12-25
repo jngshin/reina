@@ -55,13 +55,13 @@ const FAKEFAV=/\bmy (own |personal |absolute |all[- ]time |new |second |total )*
 const ASKPROOF=/\b(show|give|send|bring|get|find) me\b[^.?!]*\b(proof|sources?|evidence|receipts|link|it|that)\b|\b(need|want|waiting for|like|you have|you'?ve got|you got) (to see )?(some |any |the |a |an |actual |real |hard )*(proof|sources?|evidence|receipts)\b(?! (that|for|of) (i|we)\b)|\bneed to see (that|it|this)\b|\b(where'?s|where is|what'?s|what is) (the|your) (proof|source|evidence)\b|^\W*(proof|sources?|evidence|receipts)\W*$|\bprove it\b/i;
 
 // drops the sentences that break one of these; if nothing is left, a plain line takes their place
-export function tidy(t,{askedProof=false,live=false}={}){
+export function tidy(t,{askedProof=false,live=false,drop=null}={}){
  // "roommate" is what they are to each other, not a name for them
  t=t.replace(/,\s*(?:roommate|room ?mate|roomie|roomy)(?=\s*(?:[.,!?…—"”]|$))/gi,'').replace(/(^|[.!?…]\s+)(?:roommate|roomie),\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase());
- const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x);
+ const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||!!drop&&drop(x);
  const all=sents(t);if(!all.some(bad))return t;
  const kept=all.filter(x=>!bad(x)).join('').trim();
  if(kept)return kept;
  if(live)return '';
- return all.some(x=>FAKEFAV.test(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
+ return all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
 }
