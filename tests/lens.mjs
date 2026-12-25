@@ -28,7 +28,7 @@ const brain = (p) => p.frames().find((f) => f.url() === 'about:srcdoc'), phase =
 const say = (p, t) => brain(p).evaluate((t) => { document.querySelector('#msg').value = t; document.querySelector('#f').requestSubmit(); }, t), marked = (p, m, t = 60000) => p.waitForFunction((m) => performance.getEntriesByName(m)[0]?.startTime, m, { timeout: t }).then((h) => h.jsonValue());
 const shot = async (p, n) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await p.screenshot({ path: path.join(shots, n + '.png') }); } }, kb = (l) => Math.round(l.reduce((a, x) => a + x[1], 0) / 1024);
 
-const ONLY = process.env.ONLY; // loading, linking or checks
+const ONLY = process.env.ONLY; // loading, linking, games or checks
 async function loading() {
   const p = await open('/lens/'), shell = await p.waitForFunction(() => { const i = document.querySelector('#still'); return !i || i.complete && i.naturalWidth && performance.now(); }, null, { timeout: 60000 }).then((h) => h.jsonValue()); ok(shell < 3000, 'her still picture is up after', `${(shell / 1000).toFixed(1)} s`); await shot(p, 'still'); const seen = await marked(p, 'reina-visible'), first = p.got.filter((x) => x[2] <= p.t0 + seen + 60);
   ok(kb(first) < 300 && first.length < 16, 'first load', `${kb(first)} KB in ${first.length} requests, she is on screen after ${(seen / 1000).toFixed(1)} s`); await shot(p, 'first');
@@ -51,9 +51,15 @@ async function linking() { // the phone shows the codes, the glasses read them: 
   const t = Date.now(); await p.keyboard.press('Enter'); await p.waitForSelector('#brain', { state: 'attached', timeout: 40000 }); const s = await p.evaluate(() => [localStorage['reina.apikey'], localStorage['reina.elkey'], JSON.parse(localStorage['reina.v1']).notes]);
   ok(s[0] === 'sk-ant-test' && s[1] === 'el-test' && s[2] === 'Likes cats.', 'keys and memory arrive by camera', `${codes.length} codes in ${((Date.now() - t) / 1000).toFixed(1)} s`); ok(!/sk-ant|el-test/.test(p.url() + phone.url()), 'no key in an address'); ok(!p.errs.length && !phone.errs.length, 'no errors', [...p.errs, ...phone.errs].join(' | ')); await p.context().close(); await phone.context().close();
 }
+async function games() { // their code is only fetched when one is played
+  const p = await open('/lens/', { slow: false }); await p.waitForSelector('#brain', { state: 'attached' }); await p.waitForFunction(() => document.querySelector('#brain').contentDocument?.body?.dataset.phase, null, { timeout: 30000 }); await p.keyboard.press('Enter'); await phase(p, 'listening');
+  const has = (n) => p.got.some((x) => x[0].endsWith(n)); ok(!has('minigames.bin') && !has('mystery.bin'), 'no game code before a game');
+  await say(p, "Let's play rock paper scissors"); await phase(p, 'speaking'); ok(has('minigames.bin') && await brain(p).evaluate(() => /"kind":"rps"/.test(localStorage['reina.v1'])), 'rock paper scissors starts'); await phase(p, 'listening');
+  await say(p, "Never mind, let's play a murder mystery"); await phase(p, 'speaking'); ok(has('mystery.bin') && await brain(p).evaluate(() => !!JSON.parse(localStorage['reina.v1']).mystery), 'the murder mystery starts'); ok(!p.errs.length, 'no errors', p.errs.join(' | ')); await p.context().close();
+}
 async function checks() {
   const p = await open('/lens/check.html', { slow: false }); for (const [b, re] of [['claude', /Claude answered/], ['voice', /playing after/], ['listen', /Microphone: loudest/], ['awake', /Awake 0:0[1-9]/], ['device', /Drawing \d+/]]) { await p.click(`[data-t=${b}]`); await p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#log').textContent), re.source, { timeout: 15000 }).then(() => ok(true, 'test page: ' + b), async () => ok(false, 'test page: ' + b, await p.textContent('#log'))); }
   await shot(p, 'check'); await p.focus('[data-t=claude]'); await p.keyboard.press('ArrowDown'); ok(await p.evaluate(() => document.activeElement.dataset.t) === 'listen', 'swipes move between the buttons'); ok(await p.evaluate(() => document.documentElement.scrollHeight <= 600), 'fits the display'); ok(!p.errs.length, 'no errors', p.errs.join(' | ')); await p.context().close();
 }
-try { await Promise.all([loading, linking, checks].filter((f) => !ONLY || f.name === ONLY).map((f) => f()).map((x) => x.catch((e) => ok(false, 'stopped:', e.stack.slice(0, 600))))); } finally { await browser.close(); server.close(); }
+try { await Promise.all([loading, linking, games, checks].filter((f) => !ONLY || f.name === ONLY).map((f) => f()).map((x) => x.catch((e) => ok(false, 'stopped:', e.stack.slice(0, 600))))); } finally { await browser.close(); server.close(); }
 console.log(bad ? `${bad} FAILED` : 'PASS'); process.exit(bad ? 1 : 0);

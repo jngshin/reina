@@ -70,7 +70,7 @@ let last = performance.now();
 function tick(now) {
   requestAnimationFrame(tick); if (document.hidden) { last = now; return; }
   if (now - last < 30) return;
-  figure.update(Math.min(0.1, (now - last) / 1000)); last = now; hud.draw();
+  figure.pace?.(now - last); figure.update(Math.min(0.1, (now - last) / 1000)); last = now; hud.draw();
 }
 
 let mind = null;

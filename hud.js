@@ -223,7 +223,8 @@ export function startHud(app) {
   function display(t) { // her, her words and the light, as the glasses would add them to the view
     const a = layout(), { words: at, k } = a; words.width(at.width / k); where = a;
     g.globalCompositeOperation = FILM ? 'source-over' : 'lighter'; // in the film her picture carries how solid she is
-    if (worn) { g.save(); g.clip(holes); } g.drawImage(app.canvas, a.x, a.y, a.w, a.h); if (worn) g.restore(); g.globalCompositeOperation = 'lighter';
+    const lead = a.h * (app.canvas.lead || 0); // the glasses' model (lens/model.js) has room for her hand on that side
+    if (worn) { g.save(); g.clip(holes); } g.drawImage(app.canvas, a.x - lead, a.y, a.w + lead, a.h); if (worn) g.restore(); g.globalCompositeOperation = 'lighter';
     if (!app.ready()) { g.font = `500 ${22 * k}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', a.x + a.w / 2, a.y + a.h / 2); }
     light(t, a.light, k);
     const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking);

@@ -8,11 +8,11 @@
 //   3. paints what each spot of her looks like in the real app's light into one picture, so the glasses need only a simple shader
 //   4. packs it: whole numbers, each stored as the difference from a guess that lens/model.js makes too
 // It also needs the `xz` and `python3` (with Pillow and AVIF) commands.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url'; import { webcrypto } from 'node:crypto';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { webcrypto } from 'node:crypto'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { onStage, root, NP } from './stage.mjs';
 const out = path.resolve(process.argv[2] || path.join(root, 'lens/reina.bin')), T = await import(pathToFileURL(path.join(NP, 'three/build/three.core.js'))), { MeshoptSimplifier: Simple, MeshoptEncoder: Order } = await import(pathToFileURL(path.join(NP, 'meshoptimizer/index.js')));
 await Simple.ready; await Order.ready;
-const PAINT = 2048, ATLAS = +(process.env.ATLAS || 1536), QUALITY = +(process.env.QUALITY || 55), work = fs.mkdtempSync(path.join(os.tmpdir(), 'reina-'));
+const PAINT = 2048, ATLAS = +(process.env.ATLAS || 1536), QUALITY = +(process.env.QUALITY || 55), work = isMainThread && fs.mkdtempSync(path.join(os.tmpdir(), 'reina-'));
 
 // How each material is treated. tris: how many triangles to aim for (none = keep all that are seen). at: where its picture goes
 // in the atlas, in 1024ths: x, y, width, height. blend: see-through, drawn last, in this order. line: width of its outline in metres.
@@ -75,15 +75,17 @@ async function measure() {
 
   // act her out
   const face = wanted.find((o) => /Face_00_SKIN/.test(matOf(o).name)), tie = wanted.find((o) => /_Tie_/.test(matOf(o).name)), frames = [], run = (s) => { for (let i = Math.round(s * 48); i > 0; i--) F.step(1 / 48); };
-  const snap = () => { F.camera.updateMatrixWorld(); vrm.scene.updateMatrixWorld(true); const w = new Float32Array(order.length * 16); order.forEach((o, i) => o.matrixWorld.toArray(w, i * 16)); frames.push({ w: b64(w), face: Array.from(face.morphTargetInfluences), tie: b64(new Float32Array(tie.geometry.attributes.position.array)), vp: new T.Matrix4().multiplyMatrices(F.camera.projectionMatrix, F.camera.matrixWorldInverse).toArray() }); };
+  const snap = () => { F.camera.updateMatrixWorld(); vrm.scene.updateMatrixWorld(true); const w = new Float32Array(order.length * 16); order.forEach((o, i) => o.matrixWorld.toArray(w, i * 16)); frames.push({ w: b64(w), face: Array.from(face.morphTargetInfluences), tie: b64(new Float32Array(tie.geometry.attributes.position.array)), vp: new T.Matrix4().multiplyMatrices(F.camera.projectionMatrix, F.camera.matrixWorldInverse).toArray() });
+    if (frames.length % 4 === 1) for (const turn of [-0.24, 0.24]) frames.push({ ...frames.at(-1), vp: new T.Matrix4().fromArray(frames.at(-1).vp).multiply(new T.Matrix4().makeRotationY(turn)).toArray() }); }; // she turns to you when you talk, and away when she's annoyed
+  const watch = (s) => { for (let i = Math.round(s / 0.1); i > 0; i--) { run(0.1); snap(); } };
   R.eye = null; if (R.quick) { run(0.5); snap(); R.wanted = wanted; return { nodes, meshes, human, expressions, colliders, joints, sheet, frames }; } // while working on this file: QUICK=1
   R.av.setMood('neutral'); run(3); for (let i = 0; i < 16; i++) { run(0.7); snap(); }
   const say = (m) => { R.voice = { level: 0.2, mouth: { shut: false, ...m }, speech: null, next: null, left: null }; };
   for (const mood of ['neutral', 'smug', 'annoyed', 'flustered', 'happy', 'thinking']) { R.av.setMood(mood); for (const m of [{ aa: 0.95, jaw: 0.95 }, { ih: 0.95, ee: 0.2, jaw: 0.1 }, { ou: 1, jaw: 0.1 }, { ro: 0.72, aa: 0.2, jaw: 0.75 }, { ih: 0.2, aa: 0.24, tg: 1, jaw: 0.2 }, { aa: 0.62, ee: 0.45, jaw: 0.75 }]) { say(m); run(0.35); snap(); } }
   R.av.setMood('happy'); say({ aa: 0.5 });
-  for (const g of ['offer', 'beat', 'one', 'two', 'three', 'self', 'you', 'small', 'wave', 'brush', 'shrug', 'wide']) for (const side of [1, -1]) { F.talk.play(g, { side, len: 1.4, both: /shrug|wide/.test(g) }); for (const s of [0.2, 0.2, 0.3, 0.5, 0.5, 0.2]) { run(s); snap(); } run(0.8); }
+  for (const g of ['offer', 'beat', 'one', 'two', 'three', 'self', 'you', 'small', 'wave', 'brush', 'shrug', 'wide']) for (const side of [1, -1]) { F.talk.play(g, { side, len: 1.4, both: /shrug|wide/.test(g) }); watch(2.4); run(0.3); }
   R.voice = null; R.av.setMood('neutral'); run(2);
-  for (const n of ['surprised', 'ponder', 'aha', 'hmph']) for (let k = 0; k < 3; k++) for (const half of [0.2, 0.8]) { R.luck = half; R.av.perform(n, k); R.luck = null; for (let i = 0; i < 8; i++) { run(0.28); snap(); } run(1.5); }
+  for (const n of ['surprised', 'ponder', 'aha', 'hmph']) for (let k = 0; k < 3; k++) for (const half of [0.2, 0.8]) { R.luck = half; R.av.perform(n, k); R.luck = null; watch(3); run(0.8); }
   for (const e of [[-9, 0], [9, 0], [5, 9], [-2, -9]]) { R.eye = e; for (const s of [0, 0.5, 1]) { R.shut = s; run(0.1); snap(); } } R.shut = 0; R.eye = [0, 0]; run(3);
   R.wanted = wanted;
   return { nodes, meshes, human, expressions, colliders, joints, sheet, frames };
@@ -149,7 +151,7 @@ const KEY_SHARE = 0.8, SUN = new T.Vector3(1.5, 1.3, 1).normalize().toArray(); /
 
 // 1. What is ever seen: every frame is drawn into a small depth picture here, on the CPU.
 function look(D, holes) {
-  const S = 640, zb = new Float32Array(S * S), id = new Int32Array(S * S), inv = D.nodes.map((n) => new T.Matrix4().fromArray(n.bind).invert()), sk = new Float64Array(D.nodes.length * 12), tmp = new T.Matrix4();
+  const S = 700, zb = new Float32Array(S * S), id = new Int32Array(S * S), inv = D.nodes.map((n) => new T.Matrix4().fromArray(n.bind).invert()), sk = new Float64Array(D.nodes.length * 12), tmp = new T.Matrix4();
   for (const m of D.meshes) m.seen = new Uint32Array(m.I.length / 3);
   for (const F of D.frames) {
     const W = f32(F.w), tie = f32(F.tie); for (let i = 0; i < inv.length; i++) { const e = tmp.fromArray(W, i * 16).multiply(inv[i]).elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) sk[i * 12 + r * 4 + c] = e[c * 4 + r]; }
@@ -158,7 +160,7 @@ function look(D, holes) {
       let P = /_Tie_/.test(m.mat) ? tie : m.P; if (m.morphs.length && on.length) { P = m.P.slice(); for (const [i, w] of on) { const d = m.morphs[i]; if (d) for (let k = 0; k < P.length; k++) P[k] += d[k] * w; } }
       const X = m.X ||= new Float32Array(m.n * 3), hole = holes[m.mat];
       for (let v = 0; v < m.n; v++) { let x = 0, y = 0, z = 0; const a = P[v * 3], b = P[v * 3 + 1], c = P[v * 3 + 2]; for (let k = 0; k < 4; k++) { const w = m.sw[v * 4 + k]; if (!w) continue; const o = m.si[v * 4 + k] * 12; x += w * (sk[o] * a + sk[o + 1] * b + sk[o + 2] * c + sk[o + 3]); y += w * (sk[o + 4] * a + sk[o + 5] * b + sk[o + 6] * c + sk[o + 7]); z += w * (sk[o + 8] * a + sk[o + 9] * b + sk[o + 10] * c + sk[o + 11]); }
-        const w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; X[v * 3] = ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w * 0.47 + 0.5) * S; X[v * 3 + 1] = (0.5 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w * 0.47) * S; X[v * 3 + 2] = w; }
+        const w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; X[v * 3] = ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w * 0.42 + 0.56) * S; /* her canvas is wider on the left, for her hand: LEAD in lens/model.js */ X[v * 3 + 1] = (0.5 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w * 0.47) * S; X[v * 3 + 2] = w; }
       for (let t = 0; t < m.I.length / 3; t++) {
         const a = m.I[t * 3] * 3, b = m.I[t * 3 + 1] * 3, c = m.I[t * 3 + 2] * 3, ax = X[a], ay = X[a + 1], bx = X[b], by = X[b + 1], cx = X[c], cy = X[c + 1], d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(d) < 1e-9) continue;
         const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)), x1 = Math.min(S - 1, Math.floor(Math.max(ax, bx, cx) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)), y1 = Math.min(S - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
@@ -234,13 +236,18 @@ function pack(parts, D, nodeOf) {
   return { info, streams: Object.values(S).map((s) => Uint8Array.from(s.b)), names: Object.keys(S), total };
 }
 
-await onStage({ size: 100 }, async (page) => {
+async function lookAll(D, holes) { // shared out over the processor's cores
+  const n = Math.max(1, Math.min(8, os.availableParallelism())), all = await Promise.all(Array.from({ length: n }, (_, i) => new Promise((done, fail) => new Worker(fileURLToPath(import.meta.url), { workerData: { D: { nodes: D.nodes, meshes: D.meshes, frames: D.frames.filter((_, k) => k % n === i) }, holes } }).once('message', done).once('error', fail))));
+  D.meshes.forEach((m, i) => { m.seen = all[0][i].map((_, t) => all.reduce((s, a) => s + a[i][t], 0)); });
+}
+if (!isMainThread) { look(workerData.D, workerData.holes); parentPort.postMessage(workerData.D.meshes.map((m) => m.seen)); }
+else await onStage({ size: 100 }, async (page) => {
   const acted = process.env.ACTED, known = acted && fs.existsSync(acted); // ACTED=file: remembers which triangles were seen, so that the next run needn't act it all out again
   if (process.env.QUICK || known) await page.evaluate(() => { R.quick = true; });
   const D = await page.evaluate(measure), holes = await page.evaluate(alphas); for (const k in holes) holes[k] = { w: holes[k][0], h: holes[k][1], d: new Uint8Array(buf(holes[k][2])) };
   for (const m of D.meshes) { m.part = partOf(m.mat); for (const k of ['P', 'N', 'U', 'sw']) m[k] = f32(m[k]); m.I = new Uint32Array(buf(m.I)); m.si = new Uint16Array(buf(m.si)); m.morphs = m.morphs.map(f32); }
   D.meshes.forEach((m, i) => { m.at = i; }); D.meshes = D.meshes.filter((m) => m.part >= 0);
-  if (known) JSON.parse(fs.readFileSync(acted)).forEach((x, i) => { D.meshes[i].seen = x; }); else look(D, holes); if (acted && !known) fs.writeFileSync(acted, JSON.stringify(D.meshes.map((m) => [...m.seen]))); const parts = thin(D);
+  if (known) JSON.parse(fs.readFileSync(acted)).forEach((x, i) => { D.meshes[i].seen = x; }); else await lookAll(D, holes); if (acted && !known) fs.writeFileSync(acted, JSON.stringify(D.meshes.map((m) => [...m.seen]))); const parts = thin(D);
   parts.forEach((p) => { let b = [9, 9, -9, -9]; for (const v of p.I) { const u = p.U[v * 2], w = p.U[v * 2 + 1]; b = [Math.min(b[0], u), Math.min(b[1], w), Math.max(b[2], u), Math.max(b[3], w)]; } p.box = b; });
   // the bones that still carry something, their ancestors, and those her movement needs
   const need = new Set([0, ...Object.values(D.human)]), kept = new Set(); parts.forEach((p) => { for (const v of p.I) for (let k = 0; k < 4; k++) if (p.W[v * 4 + k] > 0.03) kept.add(p.J[v * 4 + k]); });

@@ -142,7 +142,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too
-    restPose(); stance = makeStance(THREE, bone);
+    restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 0);
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
     onReady?.(vrm);

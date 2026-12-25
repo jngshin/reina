@@ -16,6 +16,7 @@ function forFilm(src, LOOP) {
   swap('look.set(Math.tan(eyeX * DEG)', 'look.set(Math.tan((eyeX - 6) * DEG)'); // turned as she is here, her irises would otherwise sit in the corners of her eyes
   swap('function doBlink() {', 'function doBlink() { if (R.eye) return;');
   swap("setExpr('blink', Math.max(", "setExpr('blink', Math.max(R.shut || 0, ");
+  swap('manual ? -1 : 0', '-1'); // the leg she stands on in the glasses
   swap('voice = window.reinaVoice?.() || null;', 'voice = R.voice || null;');
   swap('pickMood(dt); moveIdle(dt); moveBody(dt); moveFace(dt);', 'pickMood(dt); if (!R.still) { moveIdle(dt); moveBody(dt); } moveFace(dt);');
   swap('hairDt += dt; hairTurn = !hairTurn;', 'if (!R.still) hairDt += dt; hairTurn = !hairTurn;');

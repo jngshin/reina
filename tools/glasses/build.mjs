@@ -43,7 +43,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const g of ['mystery', 'minigames']) { const d = tight(await bundle(`lens/small/${g}-whole.js`)); fs.writeFileSync(path.join(root, `lens/${g}.bin`), d); console.log(`${g}.bin`.padEnd(13), (d.length / 1024).toFixed(1).padStart(6), 'KB, only when played'); }
   // the page itself, with the opener written into it
   const opener = await build({ entryPoints: [path.join(root, 'lens/small/start.js')], bundle: true, format: 'iife', minify: true, write: false, target: 'es2022', logLevel: 'error' }), page = path.join(root, 'lens/index.html');
-  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/<script id="start">[\s\S]*?<\/script>/, () => `<script id="start">${opener.outputFiles[0].text.trim()}</script>`)); sizes['index.html'] = zlib.gzipSync(fs.readFileSync(page), { level: 9 }).length;
-  for (const n of ['reina.bin', 'still.avif', 'icon.png']) if (fs.existsSync(path.join(root, 'lens', n))) sizes[n] = fs.statSync(path.join(root, 'lens', n)).size;
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/<script id="start">[\s\S]*?<\/script>/, () => `<script id="start">${opener.outputFiles[0].text.trim()}</script>`).replace(/(<img id="still"[^>]* src=")[^"]*/, (_, a) => `${a}data:image/avif;base64,${fs.readFileSync(path.join(root, 'lens/still.avif')).toString('base64')}`)); sizes['index.html'] = zlib.gzipSync(fs.readFileSync(page), { level: 9 }).length;
+  for (const n of ['reina.bin', 'icon.png', 'sw.js']) if (fs.existsSync(path.join(root, 'lens', n))) sizes[n] = fs.statSync(path.join(root, 'lens', n)).size;
   const all = Object.values(sizes).reduce((a, b) => a + b, 0); for (const n in sizes) console.log(n.padEnd(12), (sizes[n] / 1024).toFixed(1).padStart(7), 'KB'); console.log('in all'.padEnd(12), (all / 1024).toFixed(1).padStart(7), 'KB'); if (all > 300 * 1024) console.log('MORE THAN 300 KB');
 }
