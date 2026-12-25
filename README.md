@@ -23,6 +23,8 @@ Tie movement is in `tie.js`: the tie hangs from its knot as a short chain, stays
 
 The pictures were painted with Z-Image-Turbo (Apache 2.0, commercial use allowed) over rough versions of each room. `tools/rooms/paint.py` runs it, `paint-jobs.json` has the wording for every picture except the study, `lights.py` gives lamps and distant windows a natural glow, and `pack.py` softens the pictures slightly and writes the WebP files. When a picture changes, raise `V` in `rooms.js`.
 
+The night study is made the newer way, at real size for the upright recording pages: `scene.py` lays the room out in Blender with the camera she is filmed with and also saves how far away everything is, `jobs.py` and `paint.py` paint over it twice (small, then 1664 x 1344), and `lens.py` puts the far view softly out of focus. In a light pool's `glow`, `air` is how much of it also spills over her.
+
 ## Tour guide
 
 `tour.js` lets her see through a camera. The Tour button opens the phone's back camera and position, puts the view behind her and moves her to the corner. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look.

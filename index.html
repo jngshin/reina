@@ -108,7 +108,7 @@ select.ib{max-width:160px;background:var(--panel);font-size:14px}
 .fit[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
 .fitPic{display:block;aspect-ratio:3/4;border-radius:9px;background:var(--panel) var(--fits,none) 0 0/400% auto no-repeat}
 .rooms{position:absolute;inset:0;overflow:hidden;container-type:size;pointer-events:none}
-.roomSet{position:absolute;inset:0;opacity:0;transition:opacity .7s}.roomSet.on{opacity:1}
+.rooms.air{z-index:1}.roomSet{position:absolute;inset:0;opacity:0;transition:opacity .7s}.roomSet.on{opacity:1}
 .roomPic{position:absolute;left:50%;top:50%;width:max(107cqw,107cqh*1.2414);aspect-ratio:1152/928;transform:translate(-50%,-50%);will-change:transform}
 .roomPic img{display:block;width:100%;height:100%}
 .roomGlow{position:absolute;aspect-ratio:1;translate:-50% -50%;animation:waver 4s ease-in-out infinite alternate}
@@ -171,6 +171,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
   <div class="rooms" id="rooms" aria-hidden="true"></div>
+  <div class="rooms air" id="roomsAir" aria-hidden="true"></div>
   <div class="nameplate"><h1>Reina</h1><p>Your roommate</p><small id="verTag" style="display:block;color:var(--mute);font-size:10px;opacity:.7"></small></div>
   <div class="mood" id="moodTag">composed</div>
   <div class="callbar"><button class="tourAsk" id="tourAsk" type="button">What’s that?</button><button class="call" id="call" type="button"><span class="dot"></span><span id="callL">Talk to Reina</span></button><button class="hang" id="hang" type="button" aria-label="Stop talking">End</button><button class="tourBtn" id="tourBtn" type="button" aria-pressed="false">Tour</button></div>
@@ -2478,7 +2479,7 @@ function spinLine(){
    loaded on its own, so the chat and her model work even if the pictures don't */
 if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225100150').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
- rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
+ rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
  box.addEventListener('toggle',()=>{
   if(!box.open||grid.children.length)return;
