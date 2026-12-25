@@ -7,8 +7,8 @@
 //   act-*       her reactions, played through once
 //
 // Eyes and mouth are laid over the loop. Three points on her face (`at`) are known for every picture, so they follow her head.
-import { makeEyes } from '../eyes.js?v=20261225201036';
-import { makeReactions, LIBRARY } from '../reactions.js?v=20261225201036';
+import { makeEyes } from '../eyes.js?v=20261225204041';
+import { makeReactions, LIBRARY } from '../reactions.js?v=20261225204041';
 
 const LOOK_AT = { you: [0, 0], left: [-9, 0], right: [9, 0], up: [5, 9], down: [-2, -9] }; // degrees, as in render.mjs
 const rand = (a, b) => a + Math.random() * (b - a), ease = (from, to, tau, dt) => from + (to - from) * (1 - Math.exp(-dt / tau));
@@ -52,8 +52,11 @@ export function makeFigure({ base, version = '', voice = () => null, scene = () 
   /* ---------- what she does ---------- */
   const eyes = makeEyes(), reactions = makeReactions();
   let mood = 'neutral', shown = 'neutral', moodAge = 99, hush = 9, talks = false, sinceTalk = 99;
-  let clock = 0, blinkT = -1, nextBlink = 2, look = 'you', lastLook = 'you', lookMix = 1, seen = 0, act = null;
-  let mouth = 0, lastMouth = 0, mouthMix = 1, open = 0, peak = 0.08, fast = 0, slow = 0, beatT = 9, beatSize = 0, sinceBeat = 9, nodT = 9, nodSize = 0, lastNod = 9, nodded = false, sway = 0, nod = 0;
+  let clock = 0, blinkT = -1, nextBlink = 2, look = 'you', seen = 0, act = null;
+  let mouth = 0, open = 0, peak = 0.08, fast = 0, slow = 0, beatT = 9, beatSize = 0, sinceBeat = 9, nodT = 9, nodSize = 0, lastNod = 9, nodded = false, sway = 0, nod = 0, chin = 0;
+  // Nothing on her face switches: each picture has a share, and the shares slide to where they should be. first: all of it on one.
+  const share = { look: { you: 1 }, mouth: { 0: 1 }, row: { 0: 1 }, lid: 0 };
+  const slide = (s, to, step) => { s[to] ??= 0; for (const k in s) if ((s[k] = Math.max(0, Math.min(1, s[k] + (k === String(to) ? step : -step)))) === 0 && k !== String(to)) delete s[k]; };
   const moves = [];
 
   function play(name, take = 0) { if (!info?.acts[name] || !acts[name]) return false; act = { name, t: 0, fps: info.acts[name].fps, n: info.acts[name].at.length }; moves.push({ name, take: info.acts[name].take ?? take, at: Date.now() }); if (moves.length > 8) moves.shift(); return true; }
@@ -76,11 +79,12 @@ export function makeFigure({ base, version = '', voice = () => null, scene = () 
     // eyes
     const e = eyes.update(dt, { talking: talks, listening: s.you, thinking: shown === 'thinking', mood: shown, ending: talks ? v.left ?? null : null, aim: null });
     let to = 'you', d = 5.5 ** 2; for (const k in LOOK_AT) if (k !== 'you') { const q = (e.goalX - LOOK_AT[k][0]) ** 2 + (e.goalY - LOOK_AT[k][1]) ** 2; if (q < d || (Math.hypot(e.goalX, e.goalY) > 6 && q < 400 && to === 'you')) { d = q; to = k; } }
-    if (to !== look) { lastLook = look; look = to; lookMix = 0; } lookMix = Math.min(1, lookMix + dt / 0.05);
-    nextBlink -= dt; if ((e.blink || nextBlink <= 0) && blinkT < 0) { blinkT = 0; nextBlink = talks ? rand(1.4, 3.6) : rand(2, 5.4); } if (blinkT >= 0 && (blinkT += dt) > 0.29) blinkT = -1;
+    look = to; slide(share.look, look, dt / 0.1); slide(share.row, info.face.moods.indexOf(shown), dt / 0.22);
+    nextBlink -= dt; if ((e.blink || nextBlink <= 0) && blinkT < 0) { blinkT = 0; nextBlink = talks ? rand(1.4, 3.6) : rand(2, 5.4); } if (blinkT >= 0 && (blinkT += dt) > 0.36) blinkT = -1;
+    const lid = blinkT < 0 ? 0 : blinkT < 0.13 ? blinkT / 0.13 : blinkT < 0.16 ? 1 : 1 - (blinkT - 0.16) / 0.2; share.lid = lid * lid * (3 - 2 * lid);
     // mouth
     peak = Math.max(level, 0.05, peak * Math.exp(-dt / 4)); open = ease(open, talks ? Math.min(1, level / (peak * 0.12)) : 0, level > open * peak ? 0.02 : 0.06, dt);
-    const m = talks ? nearestMouth(v.mouth, level) : 0; if (m !== mouth) { lastMouth = mouth; mouth = m; mouthMix = 0; } mouthMix = Math.min(1, mouthMix + dt / 0.055);
+    mouth = talks ? nearestMouth(v.mouth, level) : 0; slide(share.mouth, mouth, dt / 0.1);
     // small nods: on stressed words while she talks, at your pauses while she listens
     fast = ease(fast, level, 0.05, dt); slow = ease(slow, level, 0.6, dt); sinceBeat += dt; beatT += dt; nodT += dt; lastNod += dt;
     if (talks && sinceBeat > 0.55 && fast > 0.02 && fast > slow * 1.2 && (v.speech ? v.speech.strong : true)) { sinceBeat = rand(-0.5, 0.1); beatT = 0; beatSize = rand(1, 2.4); }
@@ -94,7 +98,9 @@ export function makeFigure({ base, version = '', voice = () => null, scene = () 
   /* ---------- drawing ---------- */
   const work = document.createElement('canvas'), w = work.getContext('2d', { alpha: false });
   const cell = (sheet, i, cols, alpha) => { w.globalAlpha = alpha; w.drawImage(sheet, (i % cols) * S, Math.floor(i / cols) * S, S, S, 0, 0, S, S); w.globalAlpha = 1; };
-  function patch(sheet, [x, y, pw, ph], row, col, alpha) { w.globalAlpha = alpha; w.drawImage(sheet, col * pw, row * ph, pw, ph, x, y, pw, ph); w.globalAlpha = 1; }
+  // Several small pictures of the same place, mixed by their shares into one: each goes over the ones before it with its part of the sum so far.
+  let speech = 0;
+  function blend(sheet, [x, y, pw, ph], list, alpha) { let sum = 0; if (alpha > 0.01) for (const [row, col, k] of list) { if (k < 0.004) continue; sum += k; w.globalAlpha = alpha * k / sum; w.drawImage(sheet, col * pw, row * ph, pw, ph, x, y, pw, ph); } w.globalAlpha = 1; }
   function paint() {
     if (work.width !== S) work.width = work.height = S;
     const F = info.face, whole = api.moving, per = 16, n = info.idle.at.length, p = whole ? (clock * info.idle.fps) % n : 0, i = Math.floor(p), j = (i + 1) % n, f = p - i;
@@ -102,28 +108,27 @@ export function makeFigure({ base, version = '', voice = () => null, scene = () 
     w.setTransform(1, 0, 0, 1, 0, 0); w.globalAlpha = 1;
     if (whole) { cell(idle[Math.floor(i / per)], i % per, 4, 1); if (f > 0.02) cell(idle[Math.floor(j / per)], j % per, 4, f); } else w.drawImage(first, 0, 0);
     if (act) { // in over a tenth of a second, out over a quarter
-      const q = act.t * act.fps, a = Math.min(act.n - 1, Math.floor(q)), b = Math.min(act.n - 1, a + 1), P = info.acts[act.name].at; acting = Math.min(1, act.t / 0.12, (act.n / act.fps - act.t) / 0.25);
+      const q = act.t * act.fps, a = Math.min(act.n - 1, Math.floor(q)), b = Math.min(act.n - 1, a + 1), P = info.acts[act.name].at; acting = Math.min(1, act.t / 0.2, (act.n / act.fps - act.t) / 0.35); acting = acting * acting * (3 - 2 * acting);
       cell(acts[act.name], a, 6, acting); if (b > a && q - a > 0.02) cell(acts[act.name], b, 6, acting * (q - a)); at = mix(at, mix(P[a], P[b], q - a), acting);
     }
     w.setTransform(...carry(F.at, at));
-    const row = F.moods.indexOf(shown), plain = shown === 'neutral', C = F.looks, on = 1 - acting;
+    const C = F.looks, on = 1 - acting, eyes = [], mouths = [], total = (o) => Object.values(o).reduce((x, y) => x + y, 0) || 1, rows = total(share.row), looks = total(share.look), lips = total(share.mouth);
     // a reaction brings its own eyes; its mouth gives way only while there are words
-    if (on > 0.02) {
-      const lid = blinkT < 0 ? '' : blinkT < 0.05 ? 'half' : blinkT < 0.14 ? 'shut' : blinkT < 0.22 ? 'half' : '';
-      if (lid) patch(eyePics, F.eyes, row, C.indexOf(lid), on);
-      else if (!plain || look !== 'you' || lookMix < 1) { if (lookMix < 1) patch(eyePics, F.eyes, row, C.indexOf(lastLook), on); patch(eyePics, F.eyes, row, C.indexOf(look), on * lookMix); }
+    const half = share.lid < 0.5 ? share.lid * 2 : 2 - share.lid * 2, shut = Math.max(0, share.lid * 2 - 1), open_ = 1 - half - shut, words = talks && hush < 0.3;
+    for (const r in share.row) {
+      const k = share.row[r] / rows; for (const l in share.look) eyes.push([r, C.indexOf(l), k * open_ * share.look[l] / looks]); eyes.push([r, C.indexOf('half'), k * half], [r, C.indexOf('shut'), k * shut]);
+      for (const m in share.mouth) mouths.push([F.moods[r] === 'thinking' ? 0 : r, +m, k * share.mouth[m] / lips]);
     }
-    const mr = shown === 'thinking' ? 0 : row, speaking = talks && (mouth || lastMouth || hush < 0.3);
-    if (speaking || (!plain && on > 0.02)) { const a = speaking ? 1 : on; if (mouthMix < 1) patch(mouthPics, F.mouth, mr, lastMouth, a); patch(mouthPics, F.mouth, mr, mouth, a * mouthMix); }
+    blend(eyePics, F.eyes, eyes, on); speech = Math.max(0, Math.min(1, speech + (words ? 0.25 : -0.12))); blend(mouthPics, F.mouth, mouths, Math.max(on, speech));
     // a nod: her head dips, her neck gives way
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.translate(S / 2, S); g.rotate(sway); g.translate(-S / 2, -S); g.imageSmoothingQuality = 'medium';
-    const chin = Math.round(at[2][1] + S * 0.065), neck = Math.round(S * 0.24), dip = nod * S / 264;
-    if (dip < 0.1) g.drawImage(work, 0, 0);
+    const neck = Math.round(S * 0.24), dip = nod * S / 264; if (dip < 0.02) chin = Math.round(at[2][1] + S * 0.065); // where she gives way stays put for the whole nod
+    if (dip < 0.02) g.drawImage(work, 0, 0);
     else { g.drawImage(work, 0, chin, S, S - chin, 0, chin, S, S - chin); g.drawImage(work, 0, chin, S, neck, 0, chin + dip, S, neck - dip); g.drawImage(work, 0, 0, S, chin, 0, dip, S, chin + 0.5); }
   }
 
   const api = {
-    canvas, ready: false, moving: false, load, loadIdle, loadActs, update, get busy() { return talks || !!act || blinkT >= 0 || nodT < 0.6 || lookMix < 1; },
+    canvas, ready: false, moving: false, load, loadIdle, loadActs, update, 
     // the same calls index.html makes on the 3D figure (avatar.js), so her brain doesn't know the difference
     avatar: {
       setMood(m) { m = info?.face.moods.includes(m) ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = clock < 1 ? 99 : 0; } },
