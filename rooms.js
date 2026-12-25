@@ -1,6 +1,6 @@
 // Reina's backgrounds. Each one is a painted picture that slides a little when she is spun, plus the light that falls on
 // her there. Pictures are made by tools/rooms (see README).
-const V = 5; // raise when any picture in rooms/ changes, so phones drop their cached copy
+const V = 6; // raise when any picture in rooms/ changes, so phones drop their cached copy
 
 // light: colour, strength, position (x right, y up, z toward you). key = main light, rim = edge from behind, fill = the room's own glow
 export const PLAIN_LIGHT = { key: [0xfff3e6, 1.9, [1.5, 1.3, 1.0]], rim: [0xdde8ff, 1.1, [-0.9, 1.5, -1.4]], fill: [0xffffff, 0, [-1.5, 0.9, -0.9]], hemi: [0xfff6ee, 0x9a9cb8, 0.3] };
@@ -11,7 +11,8 @@ export const ROOMS = [
   { id: 'study', name: 'Night study', glow: [{ x: 33.8, y: 37, size: 44, color: '255,168,84', slow: 5.2, air: 0.4 }, { x: 65.9, y: 51, size: 16, color: '255,170,90', slow: 1.7, air: 0.3 }],
     light: { key: [0xfff0e0, 1.35, [-1.2, 1.0, 0.9]], rim: [0xffb878, 0.9, [-1.6, 0.3, -1.6]], fill: [0x88a8ff, 0.6, [1.6, 0.8, -1.2]], hemi: [0xffeada, 0x56507a, 0.24] } },
   { id: 'apartment', name: 'Apartment', focus: 45, glow: [{ x: 16, y: 38, size: 46, color: '255,176,92', slow: 5.6 }], light: { key: [0xffe9d2, 1.45, [1.5, 1.3, 1.0]], rim: [0x9cb8ff, 0.8, [1.4, 1.4, -1.3]], fill: [0xffb068, 0.7, [-1.5, 1.0, -0.9]], hemi: [0xffe8d2, 0x6a5a80, 0.22] } },
-  { id: 'kitchen', name: 'Kitchen', focus: 43, glow: [{ x: 14.5, y: 20, size: 42, color: '255,176,92', slow: 6 }], light: { key: [0xffead2, 1.5, [1.5, 1.3, 1.0]], rim: [0x9cb8ff, 0.7, [1.4, 1.4, -1.3]], fill: [0xffb468, 0.8, [-1.5, 1.3, -0.9]], hemi: [0xffe8d0, 0x6e5c74, 0.22] } },
+  { id: 'kitchen', name: 'Kitchen', glow: [{ x: 33.5, y: 23, size: 44, color: '255,184,104', slow: 6, air: 0.4 }],
+    light: { key: [0xffeedc, 1.45, [-1.1, 1.4, 0.9]], rim: [0xffbc7c, 0.9, [-1.6, 0.9, -1.6]], fill: [0x88a8ff, 0.5, [1.6, 0.8, -1.2]], hemi: [0xffecd8, 0x625874, 0.26] } },
   { id: 'beach', name: 'Beach', focus: 52, glow: [{ x: 13.7, y: 93, size: 24, color: '255,176,92', slow: 2.6 }, { x: 75.5, y: 89.5, size: 18, color: '255,176,92', slow: 2.1 }], light: { key: [0xffe6dc, 1.45, [1.5, 1.3, 1.0]], rim: [0xffa07c, 0.9, [0.9, 1.3, -1.4]], fill: [0xc890c8, 0.5, [-1.5, 0.9, -0.9]], hemi: [0xf4dce6, 0x7a5a78, 0.24] } },
   { id: 'cityscape', name: 'Cityscape', glow: [{ x: 4, y: 88, size: 24, color: '255,170,90', slow: 3.4 }],
     light: { key: [0xffebdc, 1.35, [1.5, 1.3, 1.0]], rim: [0xc8b4ff, 0.8, [1.3, 1.4, -1.3]], fill: [0xffb070, 0.6, [-1.5, 0.8, -0.9]], hemi: [0xf4e6e4, 0x5c5480, 0.24] } },
