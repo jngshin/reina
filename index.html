@@ -38,7 +38,7 @@ body.hud #her,body.hud.tour #her{inset:0 auto auto 0;width:var(--her,264px);heig
 .filmBar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 10px}
 .filmBar .ib{background:#1a0c14d9;border-color:#ffffff40;color:#fff}.filmBar .ib[aria-pressed=true]{background:var(--gold);color:#2a0f1c}.filmBar .filmRec{background:#c22f45;border-color:#c22f45;font-weight:600;min-width:96px;font-variant-numeric:tabular-nums}.filmBar .filmRec.on{background:#fff;color:#a01c30}
 .filmNote{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:calc(env(safe-area-inset-top) + 10px);z-index:5;max-width:min(92vw,460px);font-size:14px;line-height:1.4;text-align:center;color:#fff;background:#1a0c14e6;border-radius:12px;padding:8px 12px}.filmNote:empty{display:none}
-.filmDone{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:14px}.filmDone::backdrop{background:#000b}.filmDone video{display:block;height:min(68dvh,640px);max-width:100%;border-radius:10px;margin:0 auto 12px}.filmDone .row{justify-content:center}
+.filmDone{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:14px}.filmDone::backdrop{background:#000b}.filmDone video{display:block;height:min(68dvh,640px);max-width:100%;border-radius:10px;margin:0 auto 12px}.filmDone .row{justify-content:center}.filmDone .row[hidden]{display:none}.filmDone .row+.row{margin-top:8px}.filmDone a.ib{color:var(--ink);text-decoration:none}.filmDone p{margin:0 auto 12px;max-width:34ch;text-align:center;font-size:14px;line-height:1.4}.filmDone video{height:min(56dvh,640px)}.filmTakes{display:grid;gap:8px;margin-bottom:12px;max-height:60dvh;overflow:auto}
 @media(min-aspect-ratio:1/1){.filmBar{left:auto;right:16px;bottom:16px;flex-direction:column;align-items:stretch;width:130px;padding:0}}
 .app{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);height:calc(100dvh - env(safe-area-inset-top))}
 .stage{position:relative;background:radial-gradient(120% 90% at 50% 30%,#4b2236 0%,#2c1220 55%,var(--deep) 100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}
@@ -340,20 +340,20 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261225010851';
-import {lips,timedReader} from './lipsync.js?v=20261225010851';
-import {fetchBook} from './phones.js?v=20261225010851';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225010851';
-import {createMystery,wantsMystery} from './mystery.js?v=20261225010851';
-import {createTour,phoneSource} from './tour.js?v=20261225010851';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261225010851';
-const APP_VERSION='20261225010851';
-import {createFollowups,HEAVY} from './followups.js?v=20261225010851';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225010851';
-import {jokeNote} from './jokes.js?v=20261225010851';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261225010851';
+import Anthropic from './anthropic-sdk.js?v=20261225015611';
+import {lips,timedReader} from './lipsync.js?v=20261225015611';
+import {fetchBook} from './phones.js?v=20261225015611';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261225015611';
+import {createMystery,wantsMystery} from './mystery.js?v=20261225015611';
+import {createTour,phoneSource,asksToLook} from './tour.js?v=20261225015611';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261225015611';
+const APP_VERSION='20261225015611';
+import {createFollowups,HEAVY} from './followups.js?v=20261225015611';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261225015611';
+import {jokeNote} from './jokes.js?v=20261225015611';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261225015611';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
-async function checkVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
+async function checkVersion(){if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
 try{const u=new URL(location.href);if(u.searchParams.has('fit')){u.searchParams.delete('fit');window.history.replaceState(null,'',u.href)}}catch(e){}
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)checkVersion()});
 // also check every minute while the app sits idle, so a new version lands without closing the tab
@@ -394,7 +394,7 @@ function makeClient(k){client=k?new Anthropic({apiKey:k,dangerouslyAllowBrowser:
 makeClient(getKey());
 
 /* ---------- face + log ---------- */
-let avatar=null,rooms=null,hud=null;
+let avatar=null,rooms=null;var hud=null; // var: checkVersion above reads it before this line runs
 function setMood(m){if(!MOODS[m])m='neutral';face.dataset.mood=m;badge();avatar?.setMood(m)}
 // the badge shows what she's doing while listening or thinking, and her mood otherwise
 function badge(){let t=MOODS[face.dataset.mood]||'composed';try{if(live&&phase==='listening')t='listening';else if(phase==='thinking')t='thinking…'}catch(e){}moodTag.textContent=t}
@@ -512,6 +512,16 @@ async function pushLog(x,final){
   else{noteErr('log',new Error('session '+a+', transcript '+t));if(n)n.textContent='Log send failed (session '+a+', transcript '+t+'). Check the key and that the reina-logs repo exists.'}
  }catch(e){noteErr('log',e)}
 }
+// a filmed take, sent only when its button is tapped: to takes/ in the private log repository, in pieces GitHub accepts
+async function sendTake(name,blob,progress){
+ let k='';try{k=localStorage.getItem(LOGKEY)||''}catch(e){}if(!k)throw new Error('no log key in this browser');
+ const SIZE=15e6,n=Math.max(1,Math.ceil(blob.size/SIZE));
+ for(let i=0;i<n;i++){progress(i/n);
+  const content=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.slice(f.result.indexOf(',')+1));f.onerror=()=>no(f.error);f.readAsDataURL(blob.slice(i*SIZE,(i+1)*SIZE))});
+  const url='https://api.github.com/repos/'+LOGREPO+'/contents/takes/'+name+(n>1?'.part'+String(i+1).padStart(2,'0')+'of'+String(n).padStart(2,'0'):''),h={Authorization:'Bearer '+k,Accept:'application/vnd.github+json'};
+  const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'take '+name,content})});
+  if(!r.ok&&!(r.status===422&&(await fetch(url,{headers:{...h,Accept:'application/vnd.github.object+json'},cache:'no-store'})).ok))throw new Error('GitHub '+r.status)} // 422: this piece is already there from an earlier try
+ progress(1)}
 // send every few minutes while active, and when you leave the app
 // one send at a time; a send asked for while one is running waits and goes right after
 let logBusy=false,logAgain=null,logT=0;
@@ -926,7 +936,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':tourNow?.note||''}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':(tourNow?.note||'')+waitCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['kids','Kids','sons and daughters: names and ages'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>'Birthday, '+b.who+(b.rel?' ('+b.rel+')':'')+': '+b.md)).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
@@ -1177,6 +1187,7 @@ const G_BYE=/\b(gotta|got to|have to|need to|should|must|better) (probably |real
 const G_USER_HOLDS=/\b(i'?ll think|i'?m thinking|i('| wi)ll pick|you guess|you ask|i think of|let me think of|my turn to (think|pick|choose|hold)|let me (pick|choose)|i(?:'?m| am) (picking|choosing)(?! (the|your|my|our) (hints?|rules?|category|topic))|i (get to |want to |wanna )?(pick|choose)|you('| a)re guessing|you be the guesser|(be|get to be) the one (picking|who picks|that picks))\b/i;
 const MINE_LIE=/\b(you guess|guess mine|my turn|i go first|i('| wi)ll (go|tell|give|say)|i('| ha)ve got)\b/i; // two truths the other way round
 const G_AGAIN=/^\s*(yes|yeah|yep|sure|ok(ay)?|again|another( one| round)?|one more|next( one| round)?|go|let'?s go|play again|new round|do it)\b/i;
+let waitMore=0,waitCue=''; // the "let me see" said ahead of a look or a lookup
 let gameCue='',idleCue='',preLine='',preEl=null,setupMs=0;
 // a line that has to be exact (a trivia question, a suspect's words) is added after her own words by the app, so she can't bend it or give it away
 let tailLine='',tailStop=null,tailBrief=false,tailCount=false,tailMine=false,tailMax=0,tailBan=null;
@@ -1342,6 +1353,8 @@ const three=r=>`1) ${r.statements[0]} 2) ${r.statements[1]} 3) ${r.statements[2]
    Picking a secret or writing a round takes a model call, so the moment a game is asked for she answers at once
    (from the app, no waiting), ponders while it's prepared, and the game's own "ready" line follows. */
 const SETUP_LINES={
+ look:["Hm, let me see...","Hold on, let me take a look...","Okay, give me a second to look...","Let me see that...","One second, I'm looking..."],
+ lookup:["Give me a second, let me look that up...","Hold on, let me check...","One moment, let me find out...","Okay, let me look into that..."],
  '20q':["Ooh, okay. Let me think of something...","Fine, you're on. Give me a second to pick one...","Yay, let's play. Let me come up with something...","Alright, hold on, I'm picking something good...","Sure. Let me think of a good one...","Okay, okay. One moment, I'm choosing...","Ha, deal. Let me pick something..."],
  who:["Ooh, fun. Let me pick who I am...","Okay, give me a second to become someone...","Fine. Let me decide who I'll be...","Alright, hold on, I'm choosing someone good..."],
  trivia:["Oh, you're on. Let me find some questions...","Trivia? Bad idea for you. One second...","Okay, let me dig up a good one...","Ha. Give me a moment to get the questions ready..."],
@@ -1350,6 +1363,7 @@ const SETUP_LINES={
  riddle:["Let me think of a good one...","A riddle. One second...","Okay, let me pick a riddle..."],
  hang:["Okay, let me think of a word...","Hangman. Give me a second to pick a word...","Let me find a good word..."],
  again:["Again? Okay, let me think of a new one...","Round two. Give me a second...","Fine, another one. Let me pick...","Okay, a fresh one coming up. One second..."]};
+const LOOK_MORE=['Still looking...','Hang on, nearly there...','Bear with me...'];
 const SETUP_MORE=["Almost there...","Still thinking. It has to be a good one...","Hang on, nearly got it...","Bear with me..."];
 function setupLine(k){const a=SETUP_LINES[k]||SETUP_LINES['20q'],last=(S.setupLast||{})[k];let x;do{x=pickOne(a)}while(x===last&&a.length>1);(S.setupLast=S.setupLast||{})[k]=x;return x}
 // which game this message is about to start (only ones that need setting up), or ''
@@ -1769,7 +1783,7 @@ $('tourBtn').addEventListener('click',async()=>{
  ensureAudio();const b=$('tourBtn');b.disabled=true; // sound has to be unlocked inside the tap
  try{await tour.start()}catch(e){noteErr('camera',e);sys(e?.name==='NotAllowedError'?'The tour needs your camera. Allow it for this page in your browser’s settings, then tap Tour again.':'The camera didn’t start ('+(e?.name||e?.message)+'). Tap Tour again.')}
  b.disabled=false;tourUI();if(!tour.on)return;
- sys(filmed?'Video ready. She sees it too, so you can ask about it.':hud?'Camera on. She sees what you see. Photos go to Claude when you talk, and your location to Wikipedia and OpenStreetMap.':'Tour on. Point your camera at something and ask her, or tap “What’s that?”. Photos go to Claude when you talk, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.');
+ sys(filmed?'Video ready. She sees it too, so you can ask about it.':hud?'Camera on. She waits until you ask, like “what’s this?”. Photos go to Claude when you talk, and your location to Wikipedia and OpenStreetMap.':'Tour on. Point your camera at something and ask her, or tap “What’s that?”. Photos go to Claude when you talk, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.');
  if(!live)startLive();
 });
 $('tourAsk').addEventListener('click',()=>{ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};tourForce=true;send('What’s that?',live)});
@@ -1819,15 +1833,18 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
  try{
   newsDigest=null;
   {const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';let gk='';try{gk=gameStarting(q0)}catch(e){}
+   // a look or a lookup takes a few seconds, so she says so at once instead of going quiet
+   const reuse=researchTurn&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3,playing=S.game||(S.mystery&&S.mystery.stage==='play');
+   const wait=gk||playing?'':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&(tourForce||asksToLook(q0))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':'';
    let more=0,t0=Date.now();
-   setupSaid=!!gk;if(gk){preLine=setupLine(gk);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;say(preLine);try{avatar?.react?.('ponder','')}catch(e){}
-    more=setTimeout(()=>{if(my!==turn)return;const m=pickOne(SETUP_MORE);preLine+=' '+m;el.textContent=preLine;say(m)},7000)}
+   setupSaid=!!gk;if(gk||wait){preLine=setupLine(gk||wait);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;say(preLine);try{avatar?.react?.('ponder','')}catch(e){}
+    more=setTimeout(()=>{if(my!==turn)return;const m=pickOne(wait?LOOK_MORE:SETUP_MORE);preLine+=' '+m;el.textContent=preLine;say(m)},7000)}
    moveCue='';{const mv=gk?null:askedMove(q0);if(mv&&mv.name){let ok=false;try{ok=avatar?.perform?.(mv.name,mv.take)}catch(e){}moveCue=ok?` They asked you to do a move, and you are doing it right now on their screen: ${MOVES[mv.name][mv.take]}. Go along with it in a few words, in your own way (a little reluctant is fine). Don't describe the move at length.`:''}else if(mv)moveCue=' They asked for a gesture or move you don\'t have (you can do: a finger up, a hand to your chin, a surprised jolt, a hmph). Say in a few words, in your own way, that you don\'t do that one, and offer one you do if it fits. Never say you have no hands or body.'}
    const kind0=S.game&&S.game.kind,g0=S.game;
    try{await gamePrep(q0);if(S.game&&S.game!==g0&&S.game.kind!==kind0||S.game&&S.game!==g0&&!g0){const r=S.game.kind==='mine'&&S.game.stage==='guess'?'':rulesFor(S.game.kind)+(S.game.kind==='rps'?` Best of ${NUMW[S.game.best]}.`:'');if(r&&!(S.game.kind==='rps'&&/rock/i.test(tailLine)&&/paper/i.test(tailLine)))tailLine=tailLine?r+' '+tailLine:r;
      // no "let me think" went out ahead (a rematch in unusual words, a riddle, hangman): it opens this line instead
      if(!gk&&SETUP_LINES[S.game.kind]&&S.game.kind!=='mystery'){tailLine=setupLine(S.game.kind)+' '+tailLine;setupSaid=true}else if(['rps','chain'].includes(S.game.kind))setupSaid=true}if(S.revealNext){const rv=S.revealNext;S.revealNext=null;tailLine=tailLine?rv+' '+tailLine:rv;if(!gameCue)gameCue=' The last game has ended; its answer is read out right after your words, so don\'t say it.';}}catch(e){S.revealNext=null;gameCue='';tailLine='';noteErr('game',e);if(gk)gameCue=' The game they asked for could not be set up just now. Say so in a few words, light and in character (never blame tech in detail), and offer to try again or play something else.'}
-   clearTimeout(more);if(gk){setupMs=Date.now()-t0;try{const x=curSess();(x.setups=x.setups||[]).push({game:gk,ms:setupMs,at:new Date().toISOString()});if(x.setups.length>40)x.setups.shift();saveSess()}catch(e){}if(gameCue)try{avatar?.react?.('aha','')}catch(e){}}}
+   if(wait)waitMore=more;else clearTimeout(more);if(gk){setupMs=Date.now()-t0;try{const x=curSess();(x.setups=x.setups||[]).push({game:gk,ms:setupMs,at:new Date().toISOString()});if(x.setups.length>40)x.setups.shift();saveSess()}catch(e){}if(gameCue)try{avatar?.react?.('aha','')}catch(e){}}}
   {const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>m.content);noHonest=!gameCue&&rs.some(x=>/\bhonestly\b/i.test(x));noMate=rs.some(x=>/, roommate[.,!?…]/i.test(x));noName=gameCue?'':(S.msgs.filter(m=>m.role==='assistant').slice(-3).map(m=>(m.content.match(/, ([A-Z][a-z]+)[.,!?…]/)||[])[1]).find(n=>n&&(memoryBlock()+S.msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ')).includes(n))||'');noMenu=!gameCue&&rs.slice(-3).some(x=>/\bor\b[^.!?…]*\?["”’)]*\s*$/.test(x))}
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
@@ -1841,6 +1858,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   parseFix=!!gameCue;if(gameCue)turnHint=gameLen||(turnHint==='long'?'long':'medium');
   if(my!==turn)return;
   if(newsTurn||researchTurn){const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';newsDigest=researchTurn&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3?{ok:true,digest:lastDigest}:await newsLookup(researchTurn&&FOLLOW_ASK.test(q0)?realAsk()+' ('+q0+')':q0,researchTurn?'research':'news');if(my!==turn)return}
+  clearTimeout(waitMore);waitCue=preLine&&!setupSaid?` You already said "${preLine}" out loud while they waited, so go straight to the answer: no "let me see", no "hold on", no greeting.`:'';
   curText='';
   stream=client.messages.stream({
    model:MODEL,max_tokens:bigTalk||gameCue?500:300,
@@ -2253,9 +2271,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&act
 call.addEventListener('click',()=>{if(live)endLive();else startLive()});
 // recording view: space starts or stops talking (not while typing)
 if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261225010851').then(({startHud})=>{
+ import('./hud.js?v=20261225015611').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
-  hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,
+  hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    look:()=>{if(tour.on)$('tourAsk').click();else $('tourBtn').click()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)$('tourBtn').click();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()}});
@@ -2350,7 +2368,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261225010851',pct);
+  return unlock('./models/reina.vrm.enc?v=20261225015611',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2367,7 +2385,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225010851')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261225015611')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(mk&&window.crypto?.subtle){
@@ -2384,8 +2402,8 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  fetchBook('./pronounce.txt?v=20261225010851'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261225010851'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225010851'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261225015611'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261225015611'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261225015611'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2394,7 +2412,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225010851').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261225015611').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};

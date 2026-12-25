@@ -78,7 +78,23 @@ function makeWords() {
   };
 }
 
-// app: { canvas, phase(), live(), talk(), look(), interrupt(), fresh(), sound() , ready(), camera(file or null), video, note(where, error) }
+/* ---------- takes, kept on this device second by second until they're deleted ----------
+   A failed save, a reload or a crash can't lose one: every piece is stored the moment the recorder hands it over. */
+const store = (() => {
+  const wait = (q) => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+  let db = null;
+  const open = () => db || (db = new Promise((ok, no) => { const q = indexedDB.open('reina-takes', 1); q.onupgradeneeded = () => { q.result.createObjectStore('takes', { keyPath: 'id' }); q.result.createObjectStore('parts', { autoIncrement: true }).createIndex('take', 'take'); }; q.onsuccess = () => ok(q.result); q.onerror = () => { db = null; no(q.error); }; }));
+  const on = async (name, mode, f) => { const t = (await open()).transaction(name, mode); const out = await f(t.objectStore(name)); return out; };
+  return {
+    put: (take) => on('takes', 'readwrite', (o) => wait(o.put(take))),
+    part: (take, blob) => on('parts', 'readwrite', (o) => wait(o.add({ take, blob }))),
+    list: async () => (await on('takes', 'readonly', (o) => wait(o.getAll()))).sort((a, b) => (a.id < b.id ? 1 : -1)),
+    video: async (take) => new Blob((await on('parts', 'readonly', (o) => wait(o.index('take').getAll(take.id)))).map((p) => p.blob), { type: take.type }),
+    async drop(id) { await on('takes', 'readwrite', (o) => wait(o.delete(id))); const keys = await on('parts', 'readonly', (o) => wait(o.index('take').getAllKeys(id))); await on('parts', 'readwrite', (o) => Promise.all(keys.map((k) => wait(o.delete(k))))); },
+  };
+})();
+
+// app: { canvas, phase(), live(), talk(), look(), interrupt(), fresh(), sound() , ready(), camera(file or null), video, send(name, blob, progress), note(where, error) }
 export function startHud(app) {
   const words = makeWords(), out = document.createElement('canvas'), g = out.getContext('2d', { alpha: false });
   out.id = 'hudView'; out.width = FILM ? W : D; out.height = FILM ? H : D; document.body.append(out);
@@ -121,7 +137,7 @@ export function startHud(app) {
     g.font = `500 26px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.85)'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.fillText('simulated view', 48, 190); g.shadowBlur = 0;
   }
 
-  const api = { draw, say: words.say, clear: words.clear, tell(t) { hint = t; hintTill = performance.now() + 6000; if (note) { note.textContent = t; clearTimeout(api.nt); api.nt = setTimeout(() => { note.textContent = ''; }, 9000); } } };
+  const api = { busy: () => false, draw, say: words.say, clear: words.clear, tell(t) { hint = t; hintTill = performance.now() + 6000; if (note) { note.textContent = t; clearTimeout(api.nt); api.nt = setTimeout(() => { note.textContent = ''; }, 9000); } } };
   let note = null;
   setInterval(() => { if (!document.hidden && performance.now() - drawn > 400) draw(); }, 200); // until her model is in, she isn't drawing frames yet
   const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || '');
@@ -142,12 +158,14 @@ export function startHud(app) {
   const button = (text, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = text; b.onclick = () => { act(); b.blur(); }; bar.append(b); return b; };
   const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'video/*'; pick.hidden = true;
   const bCam = button('Camera', () => app.camera(null)), bVid = button('Use a video', () => pick.click());
-  const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bFresh = button('Fresh take', () => app.fresh());
+  const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', list); bTakes.hidden = true;
+  const count = () => store.list().then((l) => { bTakes.textContent = `Takes (${l.length})`; bTakes.dataset.n = l.length; }).catch((e) => app.note('takes', e)); count();
   bRec.classList.add('filmRec');
   pick.onchange = () => { const f = pick.files[0]; pick.value = ''; if (f) app.camera(f); };
   document.body.append(bar, note, pick);
 
   let rec = null, began = 0, wanted = false;
+  api.busy = () => !!rec || wanted || !!document.querySelector('.filmDone'); // no page refresh in the middle of a take or a save
   const type = () => ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((x) => window.MediaRecorder?.isTypeSupported?.(x));
   async function toggle() {
     if (rec) { rec.stop(); return; }
@@ -158,31 +176,56 @@ export function startHud(app) {
     if (!wanted) return; wanted = false;
     const sound = app.sound(); if (!sound) { api.tell('The microphone didn’t start, so there would be no sound. Tap Talk, then Record.'); return; }
     if (app.video.src) app.video.currentTime = 0; // a chosen video starts from its beginning with each take
-    const pic = out.captureStream(30), parts = [];
+    const pic = out.captureStream(30), parts = []; let kept = Promise.resolve();
+    const take = { id: new Date().toISOString(), type: kind.split(';')[0], saved: false };
     try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: 12e6, audioBitsPerSecond: 160e3 }); }
     catch (e) { rec = null; app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
-    rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    rec.ondataavailable = (e) => { if (!e.data.size) return; parts.push(e.data); kept = kept.then(() => store.part(take.id, e.data)).catch((x) => { app.note('takes', x); take.lost = true; }); };
     rec.onerror = (e) => app.note('film', e.error || e);
-    rec.onstop = () => { const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); if (parts.length) done(new Blob(parts, { type: m.split(';')[0] })); };
-    began = Date.now(); rec.start(1000);
+    rec.onstop = () => { const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
+      kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).finally(() => done(take, new Blob(parts, { type: take.type }))); };
+    store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000);
   }
-  function done(blob) { // iPhone saves through its share sheet, which needs a tap of its own; computers download
-    document.querySelector('.filmDone')?.close?.();
-    const name = 'reina-glasses-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
-    const box = document.createElement('dialog'); box.className = 'filmDone'; const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true;
-    const row = document.createElement('div'); row.className = 'row'; const mk = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = t; b.onclick = f; row.append(b); };
-    mk('Save video', async () => {
-      if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-      const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  const el = (tag, text, cls) => { const x = document.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; };
+  function sheet() { document.querySelector('.filmDone')?.close(); const box = el('dialog', '', 'filmDone'); document.body.append(box); return box; }
+  async function list() { // every take still on this device
+    const box = sheet(), rows = el('div', '', 'filmTakes'), close = el('button', 'Close', 'ib'); box.onclose = () => box.remove(); close.type = 'button'; close.onclick = () => box.close();
+    for (const t of await store.list()) { const b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (t.saved ? '' : ' · not saved yet'), 'ib'); b.type = 'button'; b.onclick = async () => { const v = await store.video(t); if (v.size) done(t, v); else { await store.drop(t.id); count(); list(); } }; rows.append(b); }
+    if (!rows.children.length) rows.append(el('p', 'No takes on this device.'));
+    box.append(rows, close); box.showModal();
+  }
+  function done(take, blob) {
+    const name = 'reina-glasses-' + take.id.slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
+    const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.'), more = el('div', '', 'row');
+    v.src = url; v.controls = true; v.playsInline = true; say.setAttribute('role', 'status'); more.hidden = true;
+    const mk = (to, t, f) => { const b = el('button', t, 'ib'); b.type = 'button'; b.onclick = () => f(b); to.append(b); return b; };
+    const saved = () => { take.saved = true; if (!take.lost) store.put(take).catch(() => {}); };
+    const phone = matchMedia('(pointer:coarse)').matches;
+    // iPhone browsers differ: some pass a video to the share menu, some refuse. The first try has to come straight from the tap.
+    const plan = (why) => { more.hidden = false; say.textContent = why; };
+    mk(row, 'Save video', () => {
+      if (!phone) { const a = el('a'); a.href = url; a.download = name; a.click(); saved(); return; }
+      if (!navigator.share) { plan('This browser has no share menu. Your take is safe. Try one of these:'); return; }
+      const slow = setTimeout(() => plan('If no menu opened, try one of these. Your take is safe.'), 2500);
+      navigator.share({ files: [file] }).then(() => { saved(); say.textContent = 'Shared. It stays here too until you delete it.'; more.hidden = true; }, (e) => {
+        if (e.name === 'AbortError') { say.textContent = 'Not saved yet. Your take is still here.'; return; }
+        app.note('save', e); plan(`The share menu refused the video (${e.name}). Your take is safe. Try one of these:`);
+      }).finally(() => clearTimeout(slow));
     });
-    mk('Close', () => box.close()); box.onclose = () => { box.remove(); URL.revokeObjectURL(url); };
-    box.append(v, row); document.body.append(box); box.showModal();
+    const open = el('a', 'Open video', 'ib'); open.href = url; open.target = '_blank'; open.rel = 'noopener'; more.append(open);
+    const down = el('a', 'Download', 'ib'); down.href = url; down.download = name; more.append(down);
+    mk(more, 'Send to Claude', async (b) => { // goes to the private log repository, with the key already saved in this browser
+      b.disabled = true; try { await app.send(name, blob, (k) => { say.textContent = `Sending… ${Math.round(k * 100)}%. Keep this page open.`; }); saved(); say.textContent = 'Sent to your private log. Tell Claude “take sent” and it can give you the file.'; }
+      catch (e) { app.note('send', e); say.textContent = `Sending failed (${e.message}). Your take is still here.`; } b.disabled = false; });
+    let sure = false; mk(row, 'Delete', async (b) => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } await store.drop(take.id).catch(() => {}); count(); box.close(); });
+    mk(row, 'Close', () => box.close()); box.onclose = () => { box.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+    box.append(v, say, row, more); box.showModal();
   }
   setInterval(() => {
     const s = rec ? Math.floor((Date.now() - began) / 1000) : 0;
     bRec.textContent = rec ? `Stop ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : wanted ? 'Starting…' : 'Record'; bRec.classList.toggle('on', !!rec);
     const p = app.phase(); bTalk.textContent = busy() ? 'Cut in' : app.live() ? (p === 'listening' ? 'Listening' : 'Talking') : 'Talk'; bTalk.setAttribute('aria-pressed', app.live());
-    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = !!rec;
+    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
   }, 200);
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) rec.stop(); }); // keep what was filmed
   document.addEventListener('keydown', (e) => {
