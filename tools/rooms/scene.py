@@ -97,15 +97,15 @@ def plant(x, y, z, h, r, m=None, pot=(.35, .14, .07)):
     cyl(x, y, z, z+h*.35, r*.42, mat(pot, .8), r*.55); leaves(x, y, z+h*.7, r, 90, m or mat((.05, .16, .05), .6), .07, h/r*.32)
 def skyplane(stops, y=300):
     "sky seen past everything: stops are (height above eye level as a share of the distance, colour)"
-    bpy.ops.mesh.primitive_plane_add(size=600, location=(0, y, 1.28), rotation=(math.pi/2, 0, 0)); o = bpy.context.object; m = bpy.data.materials.new('sky'); m.use_nodes = True; n = m.node_tree.nodes; n.clear(); e = n.new('ShaderNodeEmission'); g = n.new('ShaderNodeValToRGB'); c = n.new('ShaderNodeTexCoord'); q = n.new('ShaderNodeSeparateXYZ'); u = n.new('ShaderNodeOutputMaterial'); ma = n.new('ShaderNodeMapRange'); lo, hi = stops[0][0], stops[-1][0]; ma.inputs[1].default_value = .5+lo*y/600; ma.inputs[2].default_value = .5+hi*y/600
+    bpy.ops.mesh.primitive_plane_add(size=2*y, location=(0, y, 1.28), rotation=(math.pi/2, 0, 0)); o = bpy.context.object; m = bpy.data.materials.new('sky'); m.use_nodes = True; n = m.node_tree.nodes; n.clear(); e = n.new('ShaderNodeEmission'); g = n.new('ShaderNodeValToRGB'); c = n.new('ShaderNodeTexCoord'); q = n.new('ShaderNodeSeparateXYZ'); u = n.new('ShaderNodeOutputMaterial'); ma = n.new('ShaderNodeMapRange'); lo, hi = stops[0][0], stops[-1][0]; ma.inputs[1].default_value = .5+lo/2; ma.inputs[2].default_value = .5+hi/2
     l = m.node_tree.links; l.new(c.outputs['Generated'], q.inputs[0]); l.new(q.outputs[1], ma.inputs[0]); l.new(ma.outputs[0], g.inputs[0]); l.new(g.outputs[0], e.inputs[0]); l.new(e.outputs[0], u.inputs[0]); el = g.color_ramp.elements; el[0].position = 0; el[0].color = (*stops[0][1], 1); el[1].position = 1; el[1].color = (*stops[-1][1], 1)
     for a, k in stops[1:-1]: t = el.new((a-lo)/(hi-lo)); t.color = (*k, 1)
     o.data.materials.append(m); o.visible_shadow = False
-def towers(y, n, lo, hi, w, c, k=.5, spread=.33):
+def towers(y, n, lo, hi, w, c, k=.5, spread=.33, pane=.011):
     "a row of buildings; k = how many windows are lit"
     b = mat(c, 1)
     for i in range(n):
-        x = (i/(n-1)*2-1)*spread*y+R.uniform(-1, 1)*w*.4; ww = w*R.uniform(.7, 1.4); t = 1.28+R.uniform(lo, hi)*y; box(x-ww/2, x+ww/2, y, y+w, -80, t, b, 0); u = y*.011; q = t-u*1.5
+        x = (i/(n-1)*2-1)*spread*y+R.uniform(-1, 1)*w*.4; ww = w*R.uniform(.7, 1.4); t = 1.28+R.uniform(lo, hi)*y; box(x-ww/2, x+ww/2, y, y+w, -80, t, b, 0); u = y*pane; q = t-u*1.5
         while q > t-.5*y and q > -.2*y:
             for j in range(int(ww/u/1.5)):
                 if R.random() < k*.5: a = x-ww/2+u*(.7+j*1.5); box(a, a+u*.7, y-.2, y-.1, q, q+u*.8, mat((1, R.choice([.55, .66, .78]), R.choice([.2, .32, .5])), 1, R.choice([.5, 1.2, 2.4])), 0)
@@ -152,18 +152,18 @@ if L == 'beach':
     [cyl(x, 4.6, 0, 2.3, .035, WOOD) for x in (-1.25, .72)]; bulbs([(-1.25, 4.6, 2.25), (.72, 4.6, 2.25), (2.2, 4.6, 2.3)], 8); la = mat((1, .6, .26), .9, 3)
     [(ball(x, y, z, .10, la, 1.25, False), light(x, y, z, 7, .08)) for x, y, z in ((.42, 4.6, 1.60), (.55, 4.9, .14), (-.9, 5.2, .14))]; tube([(.42, 4.6, 1.72), (.42, 4.6, 2.03)], .004, DARK)
 if L == 'cityscape':
-    skyplane([(-.05, (.42, .16, .14)), (.02, (.62, .22, .13)), (.06, (.26, .11, .22)), (.12, (.08, .07, .22)), (.26, (.018, .028, .10))]); towers(220, 26, .01, .10, 9, (.05, .035, .09), .28); towers(120, 13, .0, .15, 8, (.022, .02, .055), .28); towers(60, 7, -.08, .06, 7, (.012, .012, .035), .25)
+    skyplane([(-.05, (.42, .16, .14)), (.02, (.95, .36, .16)), (.07, (.50, .19, .26)), (.14, (.15, .11, .30)), (.26, (.03, .045, .16))], 700); towers(420, 30, .015, .10, 13, (.24, .13, .22), 0); towers(300, 24, .0, .15, 11, (.115, .075, .17), .16, .33, .0065); towers(190, 15, -.02, .125, 8, (.05, .04, .11), .16, .33, .007); towers(110, 9, -.16, -.03, 9, (.025, .024, .065), .2, .33, .008)
     box(-4, 4, -1, 4.9, -.1, 0, mat((.12, .07, .05), .9), 0); [box(-3, 3, 4.75, 4.8, z, z+.04, DARK, .004) for z in (.12, 1.04)]; [cyl(-2.9+i*.12, 4.775, .14, 1.05, .008, DARK) for i in range(49)]; [cyl(x, 4.2, 0, 2.5, .03, WOOD) for x in (-1.5, 1.5)]
     bulbs([(-1.5, 4.2, 2.45), (1.5, 4.2, 2.45)], 9, .03); bulbs([(-1.9, 4.9, 2.1), (.2, 4.9, 2.42), (1.9, 4.9, 2.15)], 7, .026); [plant(x, y, 0, h, r) for x, y, h, r in ((-1.05, 4.4, 1.5, .33), (-.62, 4.55, .8, .24), (.95, 4.45, 1.25, .33), (.62, 4.6, .7, .2))]
     box(-.60, -.25, 4.1, 4.45, .42, .45, WOOD); la = mat((1, .6, .26), .9, 4); box(-.49, -.37, 4.2, 4.32, .46, .66, la, .01); light(-.43, 4.1, .7, 8, .08); light(1.6, 2.6, 2.6, 6, .4)
 if L == 'park':
     skyplane([(-.03, (.42, .16, .22)), (.02, (.55, .20, .24)), (.09, (.20, .10, .26)), (.26, (.03, .035, .13))]); gr = mat((.035, .07, .025), 1); box(-60, 60, -1, 120, -.2, 0, gr, 0); st = mat((.17, .13, .12), .9); [box(-1.0+.02*i*i*.12, 1.0+.02*i*i*.12, i*1.0, i*1.0+.99, -.01, .012, st, .004) for i in range(1, 46)]
-    [box(x, x+R.uniform(4, 9), 95, 99, 0, R.uniform(4, 10), mat((.045, .03, .07), 1), 0) for x in range(-45, 45, 7)]; bk = mat((.045, .025, .022), .95); bl = [mat(c, .9) for c in ((.70, .30, .36), (.80, .42, .46), (.58, .22, .30))]
+    [leaves(x+R.uniform(-1, 1), R.uniform(52, 70), R.uniform(2.6, 4.2), R.uniform(3.0, 4.6), 500, mat(R.choice([(.36, .15, .24), (.26, .12, .24), (.12, .11, .17), (.42, .19, .26)]), 1, .25), .5, .75) for x in range(-34, 35, 3)]; [leaves(x, 34+abs(x)*.3, 1.0, 1.7, 260, mat((.05, .06, .07), 1, .3), .3, .6) for x in range(-20, 21, 3) if abs(x-4) > 4]; bk = mat((.045, .025, .022), .95); bl = [mat(c, .9) for c in ((.70, .30, .36), (.80, .42, .46), (.58, .22, .30))]
     for x, y, h, l in ((-1.75, 6.2, 2.3, 1), (1.95, 7.2, 2.4, 1), (-2.6, 10, 2.8, 1), (3.1, 11.5, 3, 1), (-3.8, 16, 3.4, 1), (4.6, 18, 3.5, 1), (-5.5, 25, 4, 1), (6.5, 27, 4, 1), (-9, 36, 5, 1), (9, 38, 5, 1)):
         d = -1 if x > 0 else 1; tube([(x, y, 0), (x+.05*d, y, h*.35), (x+.22*d, y, h*.7), (x+.5*d, y, h)], .13+y*.004, bk, .06)
         for i in range(5): a = R.uniform(-1.4, 1.4); e = (x+.5*d+a+d*.3, y+R.uniform(-.8, .8), h+R.uniform(.1, .9)); tube([(x+.25*d, y, h*.72), ((x+e[0])/2+.1*d, y, h*.95), e], .045, bk, .012); leaves(*e, R.uniform(.6, .95), 900, R.choice(bl), .042+y*.0022, .6)
     for x, y in ((-.56, 5.6), (1.35, 9.5), (-1.45, 13.5), (1.75, 19), (-1.9, 27)): cyl(x, y, 0, .12, .07, DARK); cyl(x, y, .1, 2.0, .022, DARK); cyl(x, y, 2.0, 2.04, .07, DARK); g = cyl(x, y, 2.04, 2.24, .055, mat((1, .66, .32), .9, 5), .085); g.visible_shadow = False; cyl(x, y, 2.24, 2.33, .11, DARK, .01); light(x, y, 2.14, 26, .08)
-    box(.95, 1.9, 6.0, 6.35, .40, .44, WOOD); box(.95, 1.9, 6.36, 6.4, .5, .86, WOOD); [box(a, a+.05, 6.0, 6.4, 0, .42, DARK) for a in (1.0, 1.8)]; V = [(R.uniform(-3, 3), R.uniform(3, 14)) for _ in range(900)]; pm = bl[1]; [leaves(a, b, .02, .02, 1, pm, .025) for a, b in V[:260]]; light(1.8, 2.8, 2.8, 14, .4, (1, .75, .6))
+    box(.95, 1.9, 6.0, 6.35, .40, .44, WOOD); box(.95, 1.9, 6.36, 6.4, .5, .86, WOOD); [box(a, a+.05, 6.0, 6.4, 0, .42, DARK) for a in (1.0, 1.8)]; V = [(R.uniform(-3, 3), R.uniform(3, 14)) for _ in range(900)]; pm = bl[1]; [leaves(a, b, .02, .02, 1, pm, .025) for a, b in V[:260]]; light(1.8, 2.8, 2.8, 14, .4, (1, .75, .6)); [light(a, b, 3.2, 60, .8, (1, .62, .42)) for a, b in ((-2.4, 9), (2.6, 13), (-3, 20), (3, 26))]
 if L == 'study':
     Y = 5.5; wall_with_hole(Y, .26, 1.5, .92, 2.55); window(.26, 1.5, Y+.03, .92, 2.55, 3, 3); city(); shelf(-2.6, .06, Y-.3, z1=2.95, cols=4)
     curtain(.05, .3, Y-.1, 2.72); curtain(1.46, 1.8, Y-.1, 2.72); cyl(.9, Y-.1, 2.71, 2.72, .01, BRASS)
@@ -172,11 +172,15 @@ if L == 'study':
     desk(.2, 1.5, 4.55, 5.2); [box(.72, .96, 4.8, 4.96, .75+i*.034, .783+i*.034, COL[i*2], .003) for i in range(4)]; box(1.05, 1.35, 4.7, 4.92, .75, .77, PAPER)
     cyl(.43, 4.8, .75, .77, .06, BRASS); cyl(.43, 4.8, .77, 1.1, .009, BRASS); box(.33, .53, 4.795, 4.805, 1.09, 1.105, BRASS, .003); [candle(.43+d, 4.8, z) for d, z in ((-.095, 1.1), (0, 1.13), (.095, 1.1))]
     light(-1.6, 3.0, 2.4, 10, .4)
-S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = .22
+S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.10, .11, .2, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = .9 if L == 'park' else .22
 if ref: person()
-cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, 0, 1.28); cam.rotation_euler = (math.pi/2, 0, 0); cd.sensor_fit = 'VERTICAL'; cd.angle = 2*math.atan(.2275); cd.clip_end = 300
+cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, 0, 1.28); cam.rotation_euler = (math.pi/2, 0, 0); cd.sensor_fit = 'VERTICAL'; cd.angle = 2*math.atan(.2275); cd.clip_end = 900
 S.render.engine = 'CYCLES'; S.cycles.samples = int(sys.argv[-1]) if sys.argv[-1].isdigit() and len(sys.argv) > 4 else 48; S.cycles.use_denoising = True; S.render.resolution_x = W; S.render.resolution_y = round(W*928/1152); S.view_settings.view_transform = 'AgX'; S.view_settings.exposure = .9; S.render.filepath = out; bpy.ops.render.render(write_still=True)
 if not ref: # how far away everything is, so the finished painting can be put in and out of focus like a real lens would
     m = bpy.data.materials.new('far'); m.use_nodes = True; n = m.node_tree.nodes; n.clear(); g = n.new('ShaderNodeNewGeometry'); q = n.new('ShaderNodeSeparateXYZ'); e = n.new('ShaderNodeEmission'); u = n.new('ShaderNodeOutputMaterial'); l = m.node_tree.links; l.new(g.outputs['Position'], q.inputs[0]); l.new(q.outputs[1], e.inputs[0]); l.new(e.outputs[0], u.inputs[0])
     S.view_layers[0].material_override = m; S.world.node_tree.nodes['Background'].inputs[1].default_value = 0; S.cycles.samples = 4; S.cycles.use_denoising = False; S.cycles.max_bounces = 0; S.render.image_settings.file_format = 'OPEN_EXR'; S.render.image_settings.color_depth = '32'; S.render.filepath = out[:-4]+'-far.exr'
     bpy.ops.render.render(write_still=True); im = bpy.data.images.load(out[:-4]+'-far.exr'); import numpy as np; a = np.empty(im.size[0]*im.size[1]*4, 'f4'); im.pixels.foreach_get(a); np.save(out[:-4]+'-far.npy', a.reshape(im.size[1], im.size[0], 4)[::-1, :, 0].astype('f4'))
+    if L == 'cityscape': # evening haze: the further a tower is, the more it takes on the colour of the sky behind it
+        from PIL import Image
+        z = np.load(out[:-4]+'-far.npy'); im = (np.asarray(Image.open(out).convert('RGB')).astype('f4')/255)**2.2; h, w = z.shape; v = np.linspace(0, 1, h)[:, None, None]; far = (z > 60) & (z < 650)
+        haze = np.array([.10, .07, .22])*(1-v)+np.array([.42, .17, .21])*v; t = (np.clip((z-80)/420, 0, 1)**.8*.55+.04)[..., None]; low = np.exp(-((v-.56)/.10)**2)*.16; t = np.clip(t+low, 0, .8); Image.fromarray((np.where(far[..., None], im*(1-t)+haze*t, im)**(1/2.2)*255).clip(0, 255).astype('u1')).save(out)
