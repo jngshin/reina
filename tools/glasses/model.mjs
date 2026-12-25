@@ -12,7 +12,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { onStage, root, NP } from './stage.mjs';
 const out = path.resolve(process.argv[2] || path.join(root, 'lens/reina.bin')), T = await import(pathToFileURL(path.join(NP, 'three/build/three.core.js'))), { MeshoptSimplifier: Simple, MeshoptEncoder: Order } = await import(pathToFileURL(path.join(NP, 'meshoptimizer/index.js')));
 await Simple.ready; await Order.ready;
-const PAINT = 2048, ATLAS = +(process.env.ATLAS || 1536), QUALITY = +(process.env.QUALITY || 55), work = isMainThread && fs.mkdtempSync(path.join(os.tmpdir(), 'reina-'));
+const PAINT = 2048, ATLAS = +(process.env.ATLAS || 1536), QUALITY = +(process.env.QUALITY || 40), work = isMainThread && fs.mkdtempSync(path.join(os.tmpdir(), 'reina-'));
 
 // How each material is treated. tris: how many triangles to aim for (none = keep all that are seen). at: where its picture goes
 // in the atlas, in 1024ths: x, y, width, height. blend: see-through, drawn last, in this order. line: width of its outline in metres.
