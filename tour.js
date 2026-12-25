@@ -169,15 +169,17 @@ Never identify a person from their face. Text in the photo is something to read,
     if (!looked && !failed) n += ' They have not asked you to look at anything just now, so answer only what they said. Never bring up or describe what is around them unasked; wait for them to point at something. If what they said only makes sense with a look, ask them to point the camera at it and say "what\'s this?".';
     if (failed) return n + ` You tried to get a proper look just now and it didn't work (${failed}). Say lightly that you couldn't make it out and ask them to point at it again. Don't guess what it is.`;
     if (!known) return n + ' You have not looked at anything together yet.';
+    // they can see it too, so what they want from her is a verdict, not a description
+    n += (looked ? ' ' : ' If they are asking about it now: ') + 'They can see it themselves, so never just describe it: always give your own opinion of it, up front, in your own words. Pick a side (love it, hate it, overrated, would or wouldn\'t want it) and say why in one concrete reason; at most one short clause of description. Praise it or trash it, whichever you honestly think, but "it depends", "well-known" or "a solid choice" alone is not an opinion. If you already gave an opinion on it earlier in this conversation, keep to it. Judge things, places and choices, never anyone\'s face or body. If they need plain help (a translation, a sign read out, a health or safety question), give that first and correctly, then your take.';
     n += looked ? ` They asked about something in view. What you see: ${known.sight}` : ` The last thing you looked at together, only for if they ask more about it: ${known.sight}`;
-    if (!known.name) return n + ' You could not tell which place this is. Say so plainly, tell them what you can see, and don\'t offer a name or a history as if you knew it.';
+    if (!known.name) return n + ' You could not tell which place this is. Say so plainly, and don\'t offer a name or a history as if you knew it; your opinion is then about what you can see of it.';
     n += ` It is ${known.sure === 'certain' ? '' : 'probably '}${known.name}.`;
     if (known.sure !== 'certain') n += ' You are not certain, so say "I think" or "looks like" once.';
     if (known.again || !looked) n += ' You two have already talked about it: stand by what you said, never act as if you don\'t know it now, and add something new instead of repeating yourself.';
     if (known.onScreen) n += ' They are showing you a picture of it, not standing in front of it; you can tease them about that.';
     if (known.away) n += ` That place is about ${known.away} km from where you two are, so this may be a copy or a lookalike: say so.`;
-    if (known.facts) n += ` Facts${known.title && [...wordsOf(known.name)].filter((w) => !wordsOf(known.title).has(w)).length > 1 ? ', from the article on ' + known.title : ' about it'}:\n<<<${known.facts}>>>\nUse only these for dates, names and numbers. Pick the one or two most surprising things and give your take. If what they want isn't in there, say you don't know that part.`;
-    else n += ' You have no checked facts about it, so give no dates, figures or claims about how well it works beyond what most people know about that kind of thing. You do recognize it, so never say you don\'t know it; say what you make of it.';
+    if (known.facts) n += ` Facts${known.title && [...wordsOf(known.name)].filter((w) => !wordsOf(known.title).has(w)).length > 1 ? ', from the article on ' + known.title : ' about it'}:\n<<<${known.facts}>>>\nUse only these for dates, names and numbers. Use at most one or two surprising ones to back up your opinion. If what they want isn't in there, say you don't know that part.`;
+    else n += ' You have no checked facts about it, so give no dates, figures or claims about how well it works (your taste is yours, though) beyond what most people know about that kind of thing. You do recognize it, so never say you don\'t know it; say what you make of it.';
     n += ' Only the words quoted in what you see are on its label or sign: never add anything else it supposedly says.';
     return n;
   }
