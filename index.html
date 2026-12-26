@@ -213,6 +213,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
     <div class="row"><input id="logKey" type="password" placeholder="github_pat_…" style="flex:1;min-width:0" autocomplete="off"><button class="ib" id="logSave" type="button">Save</button></div><p id="logNote" style="font-size:12px;color:var(--mute)"></p><div class="row"><button class="ib" id="trDl" type="button">Download all transcripts</button></div></details>
    <details id="recBox" style="margin:6px 0"><summary>Chat logs and recordings</summary><p style="font-size:12px;color:var(--mute)">Every conversation's text, and its audio (your voice and hers), is kept only on this device. Tap Text or Audio to download one.</p><div class="row"><button class="ib" id="trDl2" type="button">Download all chats as text</button></div><div id="recList" style="font-size:13px"></div></details>
    <label class="chk"><input type="checkbox" id="mwt"> Keep listening while she talks, so you can cut in by speaking. Turn off if she keeps interrupting herself; then tap her face to cut in.</label>
+   <label class="chk"><input type="checkbox" id="v4"> Newer voice engine: smoother and more expressive, same voice and same price. Turn off to go back to how she sounded before.</label>
    <div class="row"><button class="ib" id="keyBtn" type="button">Claude key</button><button class="ib" id="elBtn" type="button">Voice key</button><button class="ib" id="reset" type="button">New chat</button><button class="ib" id="forget" type="button">Erase her memory</button></div><p style="font-size:12px;color:var(--mute)">New chat clears this conversation and any game in progress; she still remembers you. Erase her memory makes her forget everything about you.</p>
   </div>
   <div id="log" aria-live="polite"></div>
@@ -591,6 +592,7 @@ async function prepQuirk(){
  quirkBusy=false;
 }
 function quirkDue(){
+ if(quirkCue||newsCue)return false; // one given back by an undone draft goes first
  if(!S.quirkNext){S.quirkNext=Date.now();} // first one can happen right away
  return Date.now()>=S.quirkNext&&!!S.nextQuirk;
 }
@@ -696,6 +698,7 @@ async function newsCheck(){
 try{if(!localStorage.getItem('reina.newsReset2')){if(S.news&&!S.news.stories?.length)S.news=null;localStorage.setItem('reina.newsReset2','1')}}catch(e){}
 setTimeout(newsCheck,25000);setInterval(newsCheck,3600e3);
 function bigNews(){ // a historic-level story she hasn't brought up yet
+ if(quirkCue||newsCue)return;
  const used=S.newsUsed||[];return (S.news?.stories||[]).find(x=>(x.i>=9||(x.p&&x.i>=5))&&!used.includes(x.h));
 }
 let turnHint=null; // set per turn from your message: what length the app thinks fits
@@ -822,7 +825,7 @@ let lastIgnored='none';function ignored(w){lastIgnored=w+' @'+new Date().toLocal
 function diag(){const d=document.getElementById('diag'),f=document.getElementById('diagFull');if(!d)return;
  {const ab=document.getElementById('aboutInfo');if(ab)ab.textContent=aboutTxt()}{const l=document.getElementById('lookInfo');if(l&&S.look&&!l.textContent)l.textContent='Her look: '+S.look}
  const mic=micStream?(micStream.active?'on':'ended'):'not started';
- const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr+'\nlast ignored sound: '+lastIgnored;
+ const txt='v'+APP_VERSION+' · mic '+mic+' · sound '+(actx?actx.state:'locked')+' · voice key '+(elKey?'yes':'no')+(elOff?' (error)':'')+(S.voice?'':' · voice off')+'\nears '+(earsNew()?'v3 live':sttOn()?'v2':'on phone')+' · voice engine '+(v4On()?'v4 turbo':'flash')+'\nthis visit: voice '+use.ttsChars+' chars ≈ '+Math.round(use.ttsChars/2)+' credits · listening '+Math.round(use.sttMs/1000)+' s · last error: '+lastErr+'\nlast ignored sound: '+lastIgnored;
  if(f){let b='';try{b='\n3D '+(avatar?.stats?.()||'not loaded')+' · lip sync '+(timingOff?'by loudness':'by letters')}catch(e){}f.textContent=txt+b}
  d.textContent=lastErr==='none'?'':'Problem: '+lastErr+' · details in Settings';d.style.display=lastErr==='none'?'none':'block'}
 function noteErr(where,e){lastErr=where+': '+(e&&(e.name||'')+' '+(e.message||e.status||''))+' @'+new Date().toLocaleTimeString();diag()}
@@ -1065,6 +1068,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261226072028'; import {readSwitch} from './modes.js?v=20261226072028';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -1134,7 +1138,7 @@ async function elWhole(text,signal,prev){
 }
 async function elOpen(text,signal,prev){
  if(LENS)return elWhole(text,signal,prev);
- const plain=async()=>{const r=await elFetch('/stream',text,signal,prev);if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()};
+ const plain=async()=>{const late=new Promise((_,no)=>setTimeout(()=>no(new Error('voice request timed out')),5000));const r=await Promise.race([late,elFetch('/stream',text,signal,prev)]);if(!r.ok){const e=new Error('el '+r.status);e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}return r.body.getReader()};
  if(timingOff)return plain();
  const cut=new AbortController(),stop=()=>cut.abort();signal.addEventListener('abort',stop);
  let slow=false;const tm=setTimeout(()=>{slow=true;cut.abort()},2200);
@@ -1144,6 +1148,18 @@ async function elOpen(text,signal,prev){
   if(r.status!==429)timingOff=true;
  }catch(e){clearTimeout(tm);if(signal.aborted)throw e;if(!slow||++timingSlow>=2)timingOff=true}
  return plain();
+}
+// Queue sound right behind what is already playing. After a gap, start slightly late so a slow network packet can't leave a hole.
+const LEAD=0.12;
+function playPcm(f,rs){
+ const d=rs.push(f);if(!d.length)return null;
+ const ab=actx.createBuffer(1,d.length,actx.sampleRate);ab.getChannelData(0).set(d);return playBuf(ab);
+}
+function playBuf(ab){
+ const src=actx.createBufferSource();src.buffer=ab;src.connect(voiceOut());
+ const at=elT>actx.currentTime+0.005?elT:actx.currentTime+LEAD;
+ src.start(at);elSources.push(src);src.onended=()=>{const i=elSources.indexOf(src);if(i>=0)elSources.splice(i,1)};
+ elT=at+ab.duration;return at;
 }
 function elAt(when,fn){const id=setTimeout(fn,Math.max(0,(when-actx.currentTime)*1000));elTimers.push(id)}
 function elSay(t,shown){
@@ -1159,25 +1175,24 @@ function elSay(t,shown){
   if(gen!==elGen)return;
   let reader;
   try{reader=await open}catch(e){markStart();if(gen===elGen&&e.name!=='AbortError')elFail(e,t,onStart);return}
-  let left=null,first=true,startAt=0;
+  let left=null,first=true;const rs=makeResampler(EL_RATE,actx.sampleRate);
   try{
    for(;;){
     const {value,done,al}=await reader.read();
     if(done||gen!==elGen)break;
-    let bytes=value,ab=LENS?value:null;
-    if(!ab){
-    if(left){const m=new Uint8Array(left.length+bytes.length);m.set(left);m.set(bytes,left.length);bytes=m;left=null}
-    if(bytes.length%2){left=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1)}
-    if(!bytes.length)continue;
-    const n=bytes.length/2,dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
-    ab=actx.createBuffer(1,n,EL_RATE);const ch=ab.getChannelData(0);
-    for(let i=0;i<n;i++)ch[i]=dv.getInt16(i*2,true)/32768;
+    let at;
+    if(LENS)at=playBuf(value); // already decoded: the glasses get each sentence whole
+    else{
+     let bytes=value;
+     if(left){const m=new Uint8Array(left.length+bytes.length);m.set(left);m.set(bytes,left.length);bytes=m;left=null}
+     if(bytes.length%2){left=bytes.slice(bytes.length-1);bytes=bytes.slice(0,bytes.length-1)}
+     if(!bytes.length)continue;
+     const n=bytes.length/2,dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),pcm=new Float32Array(n);
+     for(let i=0;i<n;i++)pcm[i]=dv.getInt16(i*2,true)/32768;
+     at=playPcm(pcm,rs);if(at===null)continue;
     }
-    const src=actx.createBufferSource();src.buffer=ab;src.connect(voiceOut());
-    const at=Math.max(actx.currentTime+0.03,elT);src.start(at);elSources.push(src);
-    elT=at+ab.duration;
     if(first)lips.add([' '],[0],at);if(al)lips.add(al.chars,al.starts,at);
-    if(first){first=false;startAt=at;markStart();elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
+    if(first){first=false;markStart();elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
    }
   }catch(e){markStart();if(e.name!=='AbortError'&&gen===elGen)elFail(e,t,onStart);return}
   if(gen!==elGen)return;
@@ -1211,15 +1226,96 @@ function elStop(){
  elSources.forEach(x=>{try{x.stop()}catch(e){}});elSources=[];elTimers.forEach(clearTimeout);elTimers=[];
  elChain=Promise.resolve();elLastStart=Promise.resolve();elT=0;lips.clear();
  if(elGain){elGain.gain.cancelScheduledValues(actx.currentTime);elGain.gain.setValueAtTime(1,actx.currentTime)}
+ mouthDrop();
 }
+/* ---------- newer voice (Eleven v4 Turbo): one connection carries the whole reply ----------
+   Each sentence is sent once the one before it starts playing, so cutting her off doesn't pay for lines she never says.
+   If anything goes wrong, whatever she hasn't said yet goes through the older voice above. */
+const V4_RATE=24000;
+let v4Off=false,v4Fails=0,v4Skip=false,mouth=null; // v4Skip: finish this reply with the older voice
+function v4On(){return !LENS&&S.v4!==false&&!v4Off} // the glasses' link is too slow for her newer voice's plain sound
+function mouthDrop(){if(mouth){mouth.stop();mouth=null}}
+// connect while Claude is still thinking, so the connection costs no waiting time
+function mouthWarm(){
+ mouthDrop();v4Skip=false;if(!v4On()||!elReady()||!S.voice)return;
+ const gen=elGen,rs=makeResampler(V4_RATE,actx.sampleRate);
+ const m=mouth=new Mouth({key:elKey,voice:EL_VOICE,rate:V4_RATE,getStability:()=>voiceFor(face.dataset.mood).stability,
+  onAudio:(pcm,al)=>{if(gen===elGen&&m===mouth)mouthAudio(m,pcm,al,rs)},
+  onFinal:()=>{if(gen===elGen&&m===mouth)mouthFinal(m)},
+  onFail:e=>{if(gen===elGen&&m===mouth)mouthFail(m,e)}});
+ Object.assign(m,{items:[],sent:0,begun:0,chars:0,heard:0,secs:0,endWanted:false});
+}
+const inked=t=>t.replace(/\s+/g,'').length;
+function mouthSay(t,onStart){
+ if(!mouth||mouth.closed||mouth.endWanted){const on=mouth&&mouth.on;mouthWarm();mouth.on=on}
+ mouth.items.push({t,onStart});
+ if(!mouth.on){mouth.on=true;speakingCount++;if(!S.micWhileTalking)pauseMic()} // counted once per reply, next to a "hmm" or a sigh still playing
+ mouthPump(mouth);
+}
+function mouthPump(m){
+ if(m.sent<m.items.length&&m.sent===m.begun){
+  const it=m.items[m.sent++];it.from=m.chars;m.chars+=inked(it.t);
+  spoken+=' '+it.t;said.push({at:Date.now(),t:it.t});use.ttsChars+=it.t.length+1;m.say(it.t);
+ }
+ if(m.endWanted&&m.sent===m.items.length)m.end();
+}
+function mouthBegin(m,it){
+ if(it.on)return;it.on=it.armed=true;m.begun++;
+ face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');
+ hud?.say(it.t);it.onStart?.(it.t);mouthPump(m);
+}
+function mouthAudio(m,pcm,al,rs){
+ const dur=pcm.length/V4_RATE,at=playPcm(pcm,rs);if(at===null)return;
+ v4Fails=0;
+ // the timing data says which letter is spoken when; show each sentence as its first letter plays
+ const gen=elGen,arm=(it,when)=>{if(it.armed)return;it.armed=true;elAt(when,()=>{if(gen===elGen&&m===mouth)mouthBegin(m,it)})};
+ const cs=al&&al.chars,raw=al&&al.char_start_times_ms;
+ // seconds from the start of this chunk; if the service counts from the start of the reply instead, shift them
+ const base=raw&&raw.length&&m.secs>0&&raw[0]/1000>=m.secs-0.05?m.secs:0,ts=raw&&raw.map(x=>Math.max(0,x/1000-base));m.secs+=dur;
+ if(!m.lip){m.lip=true;lips.add([' '],[0],at)}if(cs&&ts)lips.add(cs,ts,at); // her lips follow the same timings
+ if(cs&&ts)cs.forEach((c,i)=>{if(!c.trim())return;const it=m.items.find(x=>x.from===m.heard);m.heard++;if(it){const off=ts[i]||0;arm(it,at+(off<=dur?off:0))}});
+ if(m.items[0])arm(m.items[0],at);
+ // timing missing or a few letters short: move on to the next sentence as the sound queued so far runs out.
+ // A one-off line outside a reply has nothing following it, so it also closes here.
+ clearTimeout(m.drain);m.drain=setTimeout(()=>{const it=m.items[m.begun];if(m===mouth&&m.sent>m.begun&&(!m.heard||m.heard<it.from))mouthBegin(m,it);if(m===mouth&&!stream&&!m.endWanted){m.endWanted=true;mouthPump(m)}},Math.max(0,(elT-0.2-actx.currentTime)*1000));
+ clearTimeout(m.stall);m.stall=setTimeout(()=>{if(m===mouth&&(m.endWanted||m.sent<m.items.length))mouthFail(m,new Error('stopped sending sound'))},(elT-actx.currentTime)*1000+6000);
+}
+function mouthFinal(m){
+ elAt(elT,()=>{
+  if(m!==mouth)return;
+  for(const it of m.items)if(!it.on)mouthBegin(m,it);
+  mouth=null;elFinishOne();
+ });
+}
+function mouthFail(m,e){
+ m.stop();mouth=null;v4Skip=true;
+ const rest=m.items.filter(it=>!it.armed);
+ console.warn('v4 voice',e);
+ if(!m.gotAudio&&(++v4Fails>=2||/model|voice|permission|auth|unsupported|invalid/i.test(e.message))){v4Off=true;sys('Her newer voice engine isn’t working ('+(elWhyShort(e))+'), so she’s using the earlier one for now.')}
+ // let what is already playing finish, then carry on with the older voice
+ const armed=m.items.filter(it=>it.armed&&!it.on);
+ armed.forEach(it=>elAt(elT-0.05,()=>{if(!it.on){it.on=true;hud?.say(it.t);it.onStart?.(it.t)}}));
+ if(m.on)elAt(elT,elFinishOne);
+ rest.forEach(it=>elSay(it.t,it.onStart));
+}
+function elWhyShort(e){return String(e&&e.message||e).slice(0,120)}
+// the reply is complete: lets the connection close once everything has been said
+function sayEnd(){
+ if(!speakGate.open){speakGate.q.push([null]);return}
+ if(!mouth)return;
+ if(!mouth.items.length){mouthDrop();return}
+ mouth.endWanted=true;mouthPump(mouth);
+}
+
 // her reply can be drafted while you pause, but she only starts talking once your turn is confirmed
 let speakGate={open:true,q:[]};
 function closeGate(){speakGate={open:false,q:[],at:Date.now()};clearTimeout(closeGate.t);closeGate.t=setTimeout(()=>{if(!speakGate.open){noteErr('gate',new Error('reply held too long, released'));openGate()}},10000)}
 function openGate(){const g=speakGate;if(g.open)return;g.open=true;g.openedAt=Date.now();g.q.splice(0).forEach(a=>say(...a));if(!isSpeaking()&&phase==='thinking'&&!stream)setPhase(live?'listening':'idle')}
 function say(text,onStart){
+ if(text===null){sayEnd();return}
  if(!speakGate.open){speakGate.q.push([text,onStart]);return}
  const t=text.replace(/\*[^*]+\*/g,' ').replace(/\s+/g,' ').trim();if(!t||!S.voice)return;
- if(elReady()){elSay(t,onStart);return}
+ if(elReady()){if(v4On()&&!v4Skip)mouthSay(t,onStart);else elSay(t,onStart);return}
  return; // one voice only: without her ElevenLabs voice she replies in text
  spoken+=' '+t;speakingCount++;
  if(!S.micWhileTalking)pauseMic();
@@ -1238,7 +1334,7 @@ window.reinaSigh={
  ready(){loadSigh()},
  play(){
   if(modeOn()==='listen')return false; // not over their song
-  if(!sighBuf||!S.voice||actx.state!=='running'||(phase!=='idle'&&phase!=='listening')||isSpeaking()||inSpeech||liveEl)return false;
+  if(!sighBuf||!S.voice||actx.state!=='running'||(phase!=='idle'&&phase!=='listening')||isSpeaking()||inSpeech||earOpen||liveEl)return false;
   const src=actx.createBufferSource(),gen=elGen,at=actx.currentTime+0.03,end=at+sighBuf.duration;src.buffer=sighBuf;src.connect(voiceOut());src.start(at);
   speakingCount++;if(!S.micWhileTalking)pauseMic();elSources.push(src);elT=end;
   const me=sighNow={src,gen,at,end};elAt(end,()=>{if(sighNow===me)sighNow=null;if(gen===elGen&&!me.off)elFinishOne()});
@@ -1276,7 +1372,10 @@ function playCue(t){
  hud?.say(t);face.classList.add('talk');elAt(elT,()=>{if(gen===elGen)elFinishOne()});return true;
 }
 let lastThink='',thinkAt=-9; // at most one "hmm" every four replies
-function thinkCue(){const a=THINK.filter(t=>t!==lastThink&&cueBufs.has(t)),t=a.length?pickOne(a):'';return t&&playCue(t)?lastThink=t:''}
+// the mic can pick up that "hmm" while your turn is still being confirmed: take it off the end of what you said
+let cueAt=0;
+function unCue(t){if(!t||Date.now()-cueAt>5000)return t;const c=words(lastThink),p=t.trim().split(/\s+/);for(let n=c.length;n;n--)if(p.length>n&&words(p.slice(-n).join(' ')).join(' ')===c.slice(0,n).join(' '))return p.slice(0,-n).join(' ');return t}
+function thinkCue(){if(earsNew()&&earOpen&&earQuiet<250)return '';const a=THINK.filter(t=>t!==lastThink&&cueBufs.has(t)),t=a.length?pickOne(a):'';return t&&playCue(t)?(cueAt=Date.now(),lastThink=t):''}
 // hellos, thanks and quick remarks get a quick answer, not a "hmm"
 function worthThought(t){t=(t||'').trim();const n=t.split(/\s+/).length;return !/\bhow (are|r) (you|u)\b|\bhow('?s| is) it going\b|^(hey|hi|hello|thanks|thank you|good (morning|night|evening))\b[^?]*$/i.test(t)&&(/\?/.test(t)?n>=3:n>=6)}
 function logCue(o){try{const x=curSess();(x.cues=x.cues||[]).push({at:new Date().toISOString(),...o});if(x.cues.length>60)x.cues.shift();saveSess()}catch(e){}}
@@ -1832,7 +1931,7 @@ const mystery=createMystery({S,save,bill,model:MODEL,backups:BACKUP_CASES,client
  leaving:t=>plainOut(t)&&(G_LEAVE.test(t)||G_QUIT.test(t))||G_STOP.test(t)&&!/\b(pause|later|for now|come back|save it)\b/i.test(t),
  log:o=>{const x=curSess();(x.mystery=x.mystery||[]).push(o);saveSess()},
  // says a line of its own as soon as nobody is talking (gives up after 3 minutes; the case is still there)
- announce:(t,mood)=>{const t0=Date.now();const go=()=>{if(Date.now()-t0>180e3)return;if((phase!=='idle'&&phase!=='listening')||isSpeaking()||inSpeech||liveEl||document.hidden)return void setTimeout(go,1000);
+ announce:(t,mood)=>{const t0=Date.now();const go=()=>{if(Date.now()-t0>180e3)return;if((phase!=='idle'&&phase!=='listening')||isSpeaking()||inSpeech||earOpen||liveEl||document.hidden)return void setTimeout(go,1000);
   setMood(mood);bubble('r',t);S.msgs.push({role:'assistant',content:'[mood:'+mood+'] '+t});S.last=Date.now();note('r',t);save();spoken='';try{say(t)}catch(e){}};go()}});
 
 /* ---------- conversation turn ---------- */
@@ -1845,6 +1944,7 @@ function setPhase(p){
  badge();
  callL.textContent=live?({listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[p]||'Listening'):'Talk to Reina';
 }
+let lastReply=null; // the latest finished reply, while she may still be saying it
 // reactions she tagged in this reply: each goes to her body as soon as the words after it have arrived
 let reactsSeen=0,sceneCalm=false;
 function noteReacts(raw,final,spoken){
@@ -1857,7 +1957,7 @@ function interrupt(){
  hush();
  if(stream){try{stream.abort()}catch(e){}stream=null}
  turn++;
- if(curText&&phase==='thinking'){curEl?.remove();curText=''}
+ if(phase==='thinking'){curEl?.remove();curEl=null;curText='';restoreTurnState()}
  if(phase==='speaking')S.lenBias=Math.max(-1,(S.lenBias||0)-0.1);
  if(curText){
   const p=parse(curText);
@@ -1865,7 +1965,13 @@ function interrupt(){
   if(said){note('r',said+' —');S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+said+' —'});if(curEl)fill(curEl,said+' —')}
   else curEl?.remove();
  }
- curEl=null;curText='';save();
+ else if(phase==='speaking'&&lastReply&&S.msgs[S.msgs.length-1]===lastReply.msg){
+  // the whole reply had arrived but you only heard part of it: remember just that part
+  const {msg,el,pre,line}=lastReply,said=el.textContent==='…'?'':el.textContent,p=parse(msg.content);
+  if((said||pre)&&(pre+said).length<p.text.length){msg.content=(p.mood?'[mood:'+p.mood+'] ':'')+pre+said+' —';if(said)fill(el,said+' —');else el.remove();if(line)line.text=pre+said+' —';saveSess()}
+ }
+ else if(curEl&&!curText)curEl.remove(); // cut in on "let me pick something": no empty bubble left behind
+ lastReply=null;curEl=null;curText='';save();
  setPhase(live?'listening':'idle');
  return true;
 }
@@ -1922,7 +2028,7 @@ let songName=null;
 async function nameSong(talk){const said=S.msgs.slice(-12).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).concat('(They sang.)',talk?'Them: '+talk:[]).join('\n');
  try{return ((await Promise.race([quickJSON(TITLE(said),{type:'object',properties:{title:{type:'string'}},required:['title'],additionalProperties:false}),new Promise(ok=>setTimeout(()=>ok(null),4000))]))?.title||'').slice(0,120)}catch(e){noteErr('song',e);return ''}}
 // on while the mode is on and the microphone is open
-function listenSync(){if(modeOn()==='listen'&&live)listener.start();else listener.stop()}
+function listenSync(){if(modeOn()==='listen'&&live){listener.start();earPre=[];earSaid=null}else listener.stop()}
 async function songSung(song){
  const at=songAt=Date.now();liveEl?.remove();liveEl=null;if(S.mode)S.mode.idle=0;
  // they went on singing before she had answered: one song, one message
@@ -2024,6 +2130,7 @@ function fixName(t){return t.replace(NAME_CALL,(m,a)=>a+'Reina').replace(NAME_SU
 async function send(text,voice,redo){
  text=fixName((text||'').trim());if(!text&&!redo)return;
  if(!client){openSetup();return}
+ if(draft){if(draft.sent)dropDraft();else draft.sent=true} // typed or tapped while a draft was waiting: this goes first
  if(!voice&&!speakGate.open)openGate();
  if(STOP_ASK.test(text)&&!((S.game||S.mystery&&S.mystery.stage==='play')&&!isSpeaking())){interrupt();try{hush()}catch(e){}if(!speakGate.open)openGate();const l=S.msgs[S.msgs.length-1];if(l&&l.role==='user')l.content+=' '+text;else S.msgs.push({role:'user',content:text});bubble('u',text);note('u',text);S.last=Date.now();save();setPhase(live?'listening':'idle');setMood('neutral');return}
  if(/\b(respond|reply|answer|talk) (to me )?(in|by|with|over) text|don'?t (talk|speak) out loud|stop (talking|speaking) out loud|text only|no voice|mute (your )?voice|type (to me|your (answers|replies))\b/i.test(text)&&S.voice){S.voice=false;save();try{spkUI()}catch(e){}hush();sys('Voice off: she’ll answer in text. Say “talk to me again” or tap the speaker to turn it back on.')}
@@ -2031,6 +2138,7 @@ async function send(text,voice,redo){
  if(phase==='thinking'||phase==='speaking')interrupt();
  // filming: a chat from earlier in the day is over, so it can't leak into this one (never in the middle of a take)
  if(FILM&&!redo&&S.msgs.length&&Date.now()-S.last>10*60e3&&!hud?.busy?.())freshTake();
+ turnSnap=null; // cues from earlier turns are spent; only this turn's can be given back
  const lv=text.match(/\[closeness:\s*([1-5])\]/i);if(lv)S.level=+lv[1];
  const last=S.msgs[S.msgs.length-1];
  if(redo&&!(last&&last.role==='user'))return;
@@ -2052,13 +2160,14 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
  setMood('thinking');setPhase('thinking');
  let queued=0;
  ensureAudio();if(!elReady())warnNoVoice();
+ mouthWarm();
  const speakNow=voice||live||elReady();
  const holdText=speakNow&&elReady()&&S.voice; // show her words as she says them
  const el=curEl;let shown='';
  const sayPart=t=>say(t,x=>{if(my!==turn&&!el.isConnected)return;shown=(shown+' '+x.trim()).trim();fill(el,shown);log.scrollTop=log.scrollHeight});
  const flush=(t,final)=>{
   const body=parse(t).text;let rest=body.slice(queued),m;
-  const re=final?/^[\s\S]+$/:/^[\s\S]*?[.!?…]+["”’)]*\s|^[\s\S]*?—\s/; // wait for the space after, so "huh..." isn't split mid-ellipsis
+  const re=final?/^[\s\S]+$/:/^[\s\S]*?(?:[!?]+|[^.]\.)["”’)]*\s/; // full sentences only: breaking at "..." or a dash would chop the pause in two
   // group short bits like "Oh!" with the next sentence so she says them in one breath
   while(rest&&(m=rest.match(re))){let piece=m[0];if(!final){while(piece.trim().length<40){const more=rest.slice(piece.length).match(re);if(!more)break;piece+=more[0]}if(piece.trim().length<40&&piece.length===m[0].length&&rest.slice(piece.length).trim())break}sayPart(piece);queued+=piece.length;rest=body.slice(queued);if(final)break}
  };
@@ -2140,12 +2249,13 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(tailLine){addQ=tailLine;p.text=(p.text+' '+addQ).trim()}
   if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow){flush(curText,true);if(addQ){let buf='';for(const x of sents(addQ)){buf=buf?buf+' '+x:x;if(buf.length>=40){sayPart(buf);buf=''}}if(buf)sayPart(buf)}}else say(p.text);
-  {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now();const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
+  sayEnd();
+  {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now(),limit=v4On()?6500:3500;const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=limit&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null&&!gameCue){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
   try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
   parseFix=false;echoSrc='';noHonest=noMenu=false;noName='';
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+(preLine?preLine+' ':'')+keepTag(p.text,curText)});S.noCount=p.no?(S.noCount||0)+1:0;
-  note('r',(preLine?preLine+' ':'')+p.text);preLine='';if(placeCue)places.said(p.text);
+  note('r',(preLine?preLine+' ':'')+p.text);lastReply=holdText?{msg:S.msgs[S.msgs.length-1],el,pre:preLine?preLine+' ':'',line:sess?.lines?.[sess.lines.length-1]}:null;preLine='';if(placeCue)places.said(p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
@@ -2155,7 +2265,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(S.userCount%16===0||/\b(birthday|bday|born on|born in|my (job|boss|work|major|school|college|class|teacher|best friend|bestie|girlfriend|boyfriend|wife|husband|partner|fianc\w*|mom|mother|dad|father|sister|brother|sis|bro|siblings?|parents|grandma|grandpa|aunt|uncle|cousin|son|daughter|kids?|children|baby|husband's|wife's|dog|cat|puppy|kitten|pet|bird|hamster|bunny|roommate|coworker|team|coach|league)|i play|play(ing)? (soccer|football|basketball|baseball|tennis|golf|hockey|volleyball|pickleball)|i work|i study|majoring|graduat\w*|high school|college|university|new job|got hired|got fired|quit my|promot\w*|moved to)\b/i.test(text||''))remember();
  }catch(e){
   if(my!==turn)return;
-  stream=null;face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
+  stream=null;sayEnd();face.classList.remove('talk');setMood('annoyed');curEl?.remove();curEl=null;curText='';
   setPhase(live?'listening':'idle');
   const st=e?.status;
   if(st===401){sys('Your API key was rejected. Tap the key button to paste a new one.');}
@@ -2229,7 +2339,9 @@ onmessage=async e=>{
   }
 };`;
 let worker=null,asrReady=false,asrFailed=false,asrPct=0,jobId=0;const pendingAudio=[];
+let booting=false;
 function loadEars(){
+ if(booting)return;
  if(worker||LENS)return; // the glasses can't hold a speech model
  try{worker=new Worker(URL.createObjectURL(new Blob([WORKER_SRC.replace('__TJS__','https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')],{type:'text/javascript'})),{type:'module'})}catch(e){asrFailed=true;return}
  worker.onmessage=e=>{
@@ -2247,11 +2359,9 @@ function transcribe(audio){
  if(!asrReady){loadEars();pendingAudio.push(audio);return}
  worker.postMessage({t:'asr',id:++jobId,audio},[audio.buffer]);
 }
-/* ---------- ElevenLabs Scribe (realtime speech to text), with the on-phone model as a fallback ---------- */
+/* ---------- older listening path: Scribe v2 per phrase, then the on-phone model. Used only if v3 Live (below) can't run ---------- */
 let sttOff=false;
 function sttOn(){return !!elKey&&!sttOff}
-function b64pcm(f){const b=new Uint8Array(f.length*2),v=new DataView(b.buffer);for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}
- let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
 function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});sys(LENS?why.replace(' Using the weaker on-phone listener for now.',''):why);loadEars()}
 function sttBegin(){
  const u={q:[],ws:null,open:false,ending:false,done:false,audio:[],timer:0,at:uttAt,peak:0,ms:0,hers:phase==='thinking'||phase==='speaking'||isSpeaking()};
@@ -2291,7 +2401,7 @@ function sttPartial(u,text){
  if(!liveEl)showLive();liveEl.textContent=text;
 }
 function sttSend(u,pcm,commit){
- const m=JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(pcm),commit:!!commit,sample_rate:16000});
+ const m=JSON.stringify({message_type:'input_audio_chunk',audio_base_64:pcmToB64(pcm),commit:!!commit,sample_rate:16000});
  if(u.open&&u.ws.readyState===1)u.ws.send(m);else u.q.push(m);
 }
 function sttPush(u,pcm){u.audio.push(pcm);use.sttMs+=pcm.length/16;sttSend(u,pcm,false)}
@@ -2371,6 +2481,146 @@ function onTranscript(t,u,unclear){
  owed=false;send(t,true);
 }
 
+/* ---------- listening: Scribe v3 Live ----------
+   The phone only decides when to send sound. The model hears the whole turn and decides when you're done. */
+let ears=null,earsOff=false,earOpen=false,earText='',earQuiet=0,earMs=0,earAsked=0,earPre=[],earLoud=0,earBarged=false,earClear=false,earPeak=0,earVoiced=0,earHers=false,heldSeg='',draft=null;
+// Listening mode tells singing from talking on the older path, so she hears songs there. Whatever has already started is heard out where it began.
+function earsNew(){return !LENS&&!!elKey&&!sttOff&&!earsOff&&(earOpen||listener.state==='off'&&!inSpeech)}
+// her body reacts to you talking: same signals, from this listening path
+{const scene=window.reinaScene;window.reinaScene=()=>{const x=scene();if(earsNew()){x.you=live&&!micPaused&&earOpen&&!isSpeaking();x.youMs=earMs;x.quietMs=earQuiet}return x}}
+// words she should expect: her name, and names from what she knows about you
+function keyterms(){
+ const out=new Set(['Reina']);
+ const known=[...Object.values(S.profile||{}),S.pbdayWho,S.notes].filter(Boolean).map(t=>': '+t).join(' ');
+ for(const m of known.matchAll(/[a-z,;:] ([A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+){0,2})/g))if(m[1].length>2&&m[1].length<=20&&!/^(User|He|She|They|The|I)\b/.test(m[1]))out.add(m[1]);
+ return [...out].slice(0,40);
+}
+function earsStart(){
+ if(!earsNew())return;
+ if(!ears||ears.closed)ears=new Ears({getKey:()=>elKey,getKeyterms:keyterms,onPartial:earPartial,onEager:earEager,onResumed:earResumed,onTurn:earTurn,onFail:earFail});
+ ears.open();
+}
+function earsStop(){if(ears){ears.close();ears=null}dropDraft();earReset();heldSeg=''}
+function earReset(){earOpen=false;earText='';earQuiet=0;earMs=0;earAsked=0;earLoud=0;earPre=[];earBarged=earClear=false;ears?.end()}
+function clearLive(){liveEl?.remove();liveEl=null}
+const herTurnNow=()=>phase==='thinking'||phase==='speaking'||isSpeaking();
+function earBegin(){
+ if(!ears||ears.closed)earsStart();
+ earOpen=true;uttAt=Date.now();earText='';earQuiet=0;earMs=0;earAsked=0;earBarged=false;earPeak=micS;earVoiced=0;earHers=herTurnNow();
+ earClear=!isSpeaking()&&Date.now()-lastSpeakEnd>ECHO_MS; // you started once her voice had died away, so it can't be her echo even if you use her words
+ ears.begin();const pre=earPre;earPre=[];for(const c of pre){use.sttMs+=c.length/16;ears.push(c)}
+}
+function earFrame(pcm,rms,ms,thr){
+ if(!earOpen){
+  floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
+  earPre.push(pcm);while(earPre.length*ms>700)earPre.shift(); // keep the start of your first word
+  earLoud=rms>thr?earLoud+1:0;
+  if(earLoud>=(isSpeaking()?3:2))earBegin();
+  return;
+ }
+ earMs+=ms;use.sttMs+=ms;ears.push(pcm);if(!earOpen)return;
+ if(earClear&&!earText&&isSpeaking())earClear=false; // opened by a noise, and now she's talking: it could be her
+ if(rms>Math.max(thr*0.6,earPeak*0.25)){earQuiet=0;earVoiced+=ms}else earQuiet+=ms;earPeak=Math.max(earPeak,micS);
+ if(!earText){
+  floor=floor*0.98+rms*0.02; // steady noise with no words in it: learn it
+  if(earQuiet>2000||earMs>10000){const you=earClear&&earQuiet>2000&&earPeak>=0.03&&earVoiced>=350;earReset();if(heldSeg)earSubmit('');else{payOwed();if(you)huh()}} // clearly you, but no words came through: she asks
+ }else if(earQuiet>4000&&!earAsked){earAsked=1;ears.commit()}
+ else if(earQuiet>6500)ears.force();
+}
+// Her own voice can come back through the speaker. Cut her words off the front of what was heard.
+function stripEcho(t){
+ if(!herRecent()||earClear)return t;
+ mineSet();const mine=' '+words(said.map(x=>x.t).join(' ')).join(' ')+' ',parts=t.split(/\s+/);let k=0;
+ for(let i=1;i<=parts.length;i++){const w=words(parts.slice(0,i).join(' ')).join(' ');if(w&&mine.includes(' '+w+' '))k=i;else if(w)break}
+ return k>=3?parts.slice(k).join(' '):t;
+}
+const NODDING=/^\s*((mm+|hm+|mhm+|uh|huh|yeah|yep|right|ok|okay|sure)[\s,.\-!]*)+$/i; // listening noises, not an interruption
+// she is on the closing question of her reply, so a quick "yeah" is an answer
+function answering(){return /\?\s*$/.test(spoken.trim())&&(!mouth||mouth.endWanted&&mouth.begun===mouth.items.length)}
+const CUT_IN=/^\s*(stop|wait|hold on|hey|reina|no|shut up)\b/i;
+function earPartial(raw){
+ earText=raw;const text=stripEcho(raw);if(!text||draft&&!speakGate.open)return;
+ if(!earBarged&&faint(earPeak)&&herTurnNow())return; // background talk while it's her turn
+ if(phase==='speaking'&&!earBarged&&NODDING.test(text))return;
+ if(herRecent()&&!earBarged&&!earClear){
+  const nw=novelWords(text),all=words(text);
+  if(!((CUT_IN.test(text)||STOP_ASK.test(text))&&nw.length)&&(nw.length<(herWarmMs<WARM_MS?3:2)||nw.length/Math.max(1,all.length)<0.5))return;
+  earBarged=true;
+ }
+ if(phase==='speaking'||phase!=='thinking'&&isSpeaking()){bargeReset();if(interrupt())logCut('words')}
+ else if(phase==='thinking'){if(STRAY.test(text))return;interrupt();owed=true} // you added something before she answered: she'll answer both
+ if(!liveEl)showLive();liveEl.textContent=(heldSeg+' '+text).trim();log.scrollTop=log.scrollHeight;
+}
+function heard(raw){const t=stripEcho((raw||'').replace(/\s+/g,' ').trim());return !t||(earClear?NOISE:HALLU).test(t)||!earClear&&!(NODDING.test(t)&&answering())&&isEcho(t)&&(!earBarged||words(raw).length>3&&!novelWords(raw).length)?'':t} // a loud echo can look like you cutting in, but then every word is hers
+/* A draft is her reply prepared while you may still be talking. If you carry on, it is undone as if it never happened. */
+const DRAFT_KEYS=['userCount','avgWords','lenBias','last','noCount','pad','joke','jokesTold'];
+function startDraft(t){
+ if(phase==='thinking'||phase==='speaking')interrupt();
+ const l=S.msgs[S.msgs.length-1];
+ draft={t,n:S.msgs.length,tail:l&&l.content,keys:DRAFT_KEYS.map(k=>S[k]),pads:sess?.pads?.length||0,sess,lines:sess?.lines?.length||0,turns:sess?.turns||0};
+ clearLive();closeGate();send(t,true);
+}
+function dropDraft(){
+ if(!draft)return;const d=draft;draft=null;
+ interrupt();speakGate={open:true,q:[]};
+ const added=S.msgs.slice(d.n).some(m=>m.role==='user');
+ S.msgs.length=Math.min(S.msgs.length,d.n);
+ const els=log.querySelectorAll('.m.u:not(#liveU)'),el=els[els.length-1];
+ if(added)el?.remove();else if(d.n){S.msgs[d.n-1].content=d.tail;if(el&&S.msgs[d.n-1].role==='user')el.textContent=d.tail}
+ DRAFT_KEYS.forEach((k,i)=>{S[k]=d.keys[i]});
+ restoreTurnState();
+ if(sess&&sess===d.sess){if(sess.lines)sess.lines.length=Math.min(sess.lines.length,d.lines);if(sess.pads)sess.pads.length=Math.min(sess.pads.length,d.pads);sess.turns=d.turns;saveSess()}
+ save();
+}
+// Games look each message up with their own small requests and move the score on, so they wait until you're really done.
+const GAMEY=/\b(murder|mystery|detective|trivia|(20|twenty|21|twenty[- ]one) questions|who am i|two truths|riddles?|hang ?man|rock,? ?paper|(animal|word) (game|chain)|last letter)\b/i;
+function gameTurn(t){
+ const her=[...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'';
+ return !!(S.game||S.again||S.mini||S.lobby||modeOn()||readSwitch(t,modeOn())||namesGame(t)||S.mystery&&!S.mystery.paused||S.mysteryInvite?.open||[G_START20,G_START2T,G_STARTWHO,G_STARTTRIV,GAMEY].some(r=>r.test(t))||GAMEY.test(her));
+}
+function earEager(raw){
+ if(raw)earText=raw;
+ const t=(heldSeg+' '+heard(raw)).trim();
+ if(!live||draft||!t||straySound(t)||phase==='speaking'||STOP_ASK.test(t))return;
+ if(NEWS_ASK.test(t)||RESEARCH_ASK.test(t)||CLAIM_ASK.test(t)||Date.now()-(S.lastNewsAt||0)<4*60e3||FOLLOW_ASK.test(t)&&S.msgs.slice(-4).some(m=>RESEARCH_ASK.test(m.content)))return; // may need a paid web search: wait until you're really done
+ if(mayNeedCheck(t,parse([...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'').text))return; // she may look this up first
+ if(asksTaste(t,S.lastTaste?.at))return; // her pick is searched for once and kept for good
+ if(accepts(t,parse([...S.msgs].reverse().find(m=>m.role==='assistant')?.content||'').text)||places.follow(t))return; // "okay" to singing for her, or a place she may have to look up
+ if(FILM&&S.msgs.length&&Date.now()-S.last>10*60e3)return; // this message starts a new chat
+ if(gameTurn(t)||tour.on)return; // on a tour each question takes a photo and a paid look
+ startDraft(t);
+}
+function earResumed(raw){
+ raw=unCue(raw);if(draft&&raw&&Date.now()-cueAt<5000&&words(heldSeg+' '+raw).join(' ')===words(draft.t).join(' '))return; // only her own "hmm"
+ if(draft)dropDraft();
+ const t=stripEcho(raw||'');if(t&&live){if(!liveEl)showLive();liveEl.textContent=(heldSeg+' '+t).trim()}
+}
+function earTurn(raw){
+ raw=unCue(raw);
+ // very long turns are split by the server while you're still talking: hold that part and keep listening
+ if(earOpen&&earMs>30000&&earQuiet<250&&raw&&!draft){heldSeg=(heldSeg+' '+heard(raw)).trim();earText='';earMs=0;return}
+ if(phase==='speaking'&&!earBarged&&!(answering()&&NODDING.test(raw))){if(raw)ignored('while she talked "'+raw+'"');earReset();return} // "mm-hm" or her own echo doesn't stop her
+ if(raw&&earHers&&!earBarged&&!draft&&faint(earPeak)){ignored('background "'+raw+'"');youP*=0.85;earReset();if(!herTurnNow())payOwed();return}
+ const t=heard(raw);if(t&&earClear)learnYou(earPeak);earReset();if(!live){heldSeg='';return}
+ earSubmit(t);
+}
+function earSubmit(t){
+ t=(heldSeg+' '+t).trim();heldSeg='';
+ if(draft){
+  if(t&&words(t).join(' ')===words(draft.t).join(' ')){draft=null;owed=false;clearLive();openGate();return}
+  dropDraft();
+ }
+ clearLive();
+ if(!t||straySound(t)){if(t)ignored('stray "'+t+'"');payOwed();return}
+ owed=false;if(phase==='thinking'||phase==='speaking')interrupt();
+ speakGate={open:true,q:[]};send(t,true);
+}
+function earFail(e,audio){
+ earsOff=true;ears=null;dropDraft();const wasOpen=earOpen;earReset();heldSeg='';clearLive();
+ sys('Her newer listening isn’t working ('+elWhyShort(e)+'), so she’s using the earlier one for now.');
+ if(wasOpen&&audio.length&&sttOn()){const u=sttBegin();audio.forEach(c=>sttPush(u,c));sttEnd(u,true)}
+}
+
 let micStream=null,actx=null,proc=null,micPaused=false,liveEl=null;
 const words=s=>s.toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 // everything she said in the last 30 s, so her own voice coming back through the speaker is recognised
@@ -2420,11 +2670,7 @@ function logCut(how,extra){
 }
 function bargeReset(){overMs=0;quietMs=0;if(ducked){ducked=false;duck(false)}bargeT0=0}
 let uttP=0,floor=0.004,inSpeech=false,loud=0,silentMs=0,speechMs=0,chunks=[],pre=[],barged=false,utt=null;
-function down(b,sr){
- const r=sr/16000,n=Math.floor(b.length/r),o=new Float32Array(n);
- for(let i=0;i<n;i++){const s=Math.floor(i*r),e=Math.max(s+1,Math.floor((i+1)*r));let a=0;for(let j=s;j<e&&j<b.length;j++)a+=b[j];o[i]=a/(e-s)}
- return o;
-}
+let micRs=null;
 let songSeen=false,earSaid=null; // what the last stretch of sound was, while she listens for a song
 function onFrame(buf){
  recGate(buf.length/actx.sampleRate*1000);
@@ -2432,7 +2678,7 @@ function onFrame(buf){
  const sr=actx.sampleRate,ms=buf.length/sr*1000;
  let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
  const rms=Math.sqrt(sum/buf.length);
- const pcm=down(buf,sr);
+ const pcm=micRs.push(buf);
  const herTurn=isSpeaking(),song=listener.state!=='off';
  const out=herTurn?outLevel():0;
  if(echoG===null)echoG=S.echoG||0.5; // start cautious; it learns this device's speakers during her first reply and keeps it
@@ -2450,13 +2696,15 @@ function onFrame(buf){
   if(rms>thr&&micS>thr*0.7){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
   talkP=overMs?Math.max(talkP,micS):0;
   if(overMs>=130&&!ducked&&!faint(talkP)){ducked=true;duck(true)} // drop her volume as soon as you start
-  if(overMs>=280&&(!youP||talkP>=youP*CLEAR)&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=0;ducked=false;barged=true;interrupt();
+  if(overMs>=280&&(!youP||talkP>=youP*CLEAR)&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=0;ducked=false;barged=true;const waiting=phase==='thinking'&&!draft;if(draft)dropDraft();else interrupt();
+   if(earsNew()){if(!earOpen)earBegin();earBarged=true;if(waiting)owed=true;showLive()}else{
    // she's quiet now: make sure what you're saying is being transcribed, from the start of it
    if(!inSpeech){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();if(song){listener.begin();ear.reset();songSeen=false;pre.forEach(c=>ear.feed(c))}pre=[];silentMs=0;loud=3}
-   speechMs=Math.max(speechMs,300);if(sttOn()&&!utt){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}showLive();
+   speechMs=Math.max(speechMs,300);if(sttOn()&&!utt){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}showLive()}
    logCut('voice',{mic:lv,her:ov,echo:+echoG.toFixed(2)})}
   else if(ducked&&quietMs>=250){bargeReset()} // a cough or a bump: back to normal
  }else if(overMs||ducked)bargeReset();
+ if(earsNew()){earFrame(pcm,rms,ms,herTurn?thr:Math.max(0.007,floor*2.2));return} // the model can hear quieter speech than the older path
  if(!inSpeech){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
@@ -2485,12 +2733,27 @@ function onFrame(buf){
 }
 function pauseMic(){micPaused=true}
 function resumeMic(){micPaused=false}
+// Collect mic sound on the audio thread. On the page's own thread, drawing the 3D model could swallow bits of words.
+const MIC_SRC=`registerProcessor('mic',class extends AudioWorkletProcessor{
+ constructor(){super();this.b=new Float32Array(2048);this.n=0}
+ process(i){const c=i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(2048);this.n=0}}}return true}
+})`;
+async function micNode(){
+ try{
+  await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([MIC_SRC],{type:'text/javascript'})));
+  const n=new AudioWorkletNode(actx,'mic',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'});
+  n.port.onmessage=e=>onFrame(e.data);return n;
+ }catch(e){
+  console.warn('mic worklet unavailable',e);
+  const n=actx.createScriptProcessor(2048,1,1);n.onaudioprocess=e=>onFrame(e.inputBuffer.getChannelData(0));return n;
+ }
+}
 async function openMic(){
  if(micStream&&micStream.active)return true;
  micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
  const src=actx.createMediaStreamSource(micStream);
- proc=actx.createScriptProcessor(2048,1,1);
- proc.onaudioprocess=e=>onFrame(e.inputBuffer.getChannelData(0));
+ micRs=makeResampler(actx.sampleRate,16000);
+ proc=await micNode();
  src.connect(proc);proc.connect(actx.destination);
  return true;
 }
@@ -2549,14 +2812,15 @@ function startLive(){
  ensureAudio();
  if(SY){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
  if(!sttOn())loadEars();
- live=true;micPaused=false;inSpeech=false;loud=0;herWarmMs=0;youP=talkP=uttP=0;setPhase('listening');listenSync();
+ live=true;micPaused=false;inSpeech=false;loud=0;herWarmMs=0;youP=talkP=uttP=0;setPhase('listening');
+ earReset();earsStart();listenSync();
  openMic().then(()=>{recStart();loadCues();if(!sttOn()&&!asrReady&&!asrFailed)setStatus('Getting her ears ready… '+asrPct+'%')}).catch(e=>{
   noteErr('mic',e);live=false;setPhase('idle');document.body.dataset.phase='off';listenSync();
   sys(e&&e.name==='NotAllowedError'?micHelp():'The microphone didn’t start ('+(e&&(e.name||e.message))+'). Tap Talk again.');
  });
 }
 function endLive(){
- recStop();
+ recStop();earsStop();
  // the mic stays open (but ignored) so you aren't asked for permission again this visit
  live=false;inSpeech=false;chunks=[];liveEl?.remove();liveEl=null;setTimeout(()=>{try{checkVersion()}catch(e){}},500);
  setPhase(phase);document.body.dataset.phase='off';listenSync();
@@ -2577,7 +2841,7 @@ if(LENS){
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
-   take:()=>{if(!S.msgs.length)return;if(phase==='thinking'||phase==='speaking')interrupt();freshTake()}}); // every recording starts its own chat
+   take:()=>{if(!S.msgs.length)return;if(draft)dropDraft();else if(phase==='thinking'||phase==='speaking')interrupt();freshTake()}}); // every recording starts its own chat
  }).catch(e=>noteErr('hud',e));
  if(!document.body.classList.contains('film'))endTakes();
 }else if(document.body.classList.contains('clip')){document.addEventListener('keydown',e=>{if(e.repeat||/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||''))return;if(e.code==='Space'){e.preventDefault();call.click()}else if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(live)endLive();freshTake()}});
@@ -2608,7 +2872,7 @@ $('keyForm').addEventListener('submit',async e=>{
   const c=new Anthropic({apiKey:k,dangerouslyAllowBrowser:true,maxRetries:0});
   await c.models.retrieve(MODEL);
   try{localStorage.setItem(KKEY,k)}catch(err){}
-  makeClient(k);setup.hidden=true;note.textContent='';setStatus('Ready');loadEars();if(!elKey)openEl();
+  makeClient(k);setup.hidden=true;note.textContent='';setStatus('Ready');if(!sttOn())loadEars();if(!elKey)openEl();
  }catch(err){note.textContent=err?.status===401?'That key was rejected. Check you copied all of it.':'Couldn’t check the key: '+(err?.message||'network error').slice(0,120)}
 });
 $('keyForget').addEventListener('click',()=>{try{localStorage.removeItem(KKEY)}catch(e){}makeClient('');$('keyIn').value='';$('keyNote').textContent='Key removed from this phone.'});
@@ -2628,14 +2892,14 @@ $('elForm').addEventListener('submit',async e=>{
  e.preventDefault();ensureAudio();const k=$('elKey').value.trim();
  if(k.length<20){elNote.textContent='That looks too short for an ElevenLabs key.';return}
  elNote.textContent='Checking…';
- try{await elCheck(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI()}
+ try{await elCheck(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;earsOff=false;v4Off=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI()}
  catch(err){
   if(err.status===401&&/permission|missing/i.test(err.detail||'')){ // key works but can't read voices: still usable for speech
-   elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI();return}
+   elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;earsOff=false;v4Off=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI();return}
   elNote.textContent=err.status===401?'That key was rejected. Check you copied all of it.':err.status===404?'Reina’s voice isn’t available to this account. Add it to your ElevenLabs voices, then try again.':'Couldn’t check the key ('+(err.status||err.message)+').';
  }
 });
-$('elTest').addEventListener('click',()=>{ensureAudio();if(!elKey){elNote.textContent='Paste and save the key first.';return}elOff=false;hush();spoken='';say('Reina. I’ll be in the corner of your view. Try not to make it boring.')});
+$('elTest').addEventListener('click',()=>{ensureAudio();if(!elKey){elNote.textContent='Paste and save the key first.';return}elOff=false;hush();spoken='';say('Reina. I’ll be in the corner of your view. Try not to make it boring.');sayEnd()});
 $('elForget').addEventListener('click',()=>{try{localStorage.removeItem(EKEY)}catch(e){}elKey='';hush();$('elKey').value='';elNote.textContent='Voice key removed. Reina replies in text until you add one.';elStateUI()});
 elStateUI();
 
@@ -2739,10 +3003,10 @@ msg.addEventListener('input',grow);
 // recording view: a fresh take starts an empty chat with a first-hello-of-the-day greeting (holiday wish included);
 // the real conversation is set aside and comes back when the normal page opens. Notes, profile and closeness are untouched.
 const FILM=document.body.classList.contains('film');
-function freshTake(){if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
+function freshTake(){if(draft)dropDraft();if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
  freshChat();S.holWished=null;S.takeGreet=true;S.last=Date.now();save();try{sys('Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
 function endTakes(){if(!S.takeBackup)return;try{const b=JSON.parse(S.takeBackup);Object.assign(S,b)}catch(e){}S.takeBackup=null;S.takeGreet=false;save()}
-function freshChat(){hush();places.forget();tour.forget();lastDigest=null;S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode){modeOff(true);modeUI()}save();render();setMood('neutral')}
+function freshChat(){if(draft)dropDraft();hush();places.forget();tour.forget();lastDigest=null;S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode){modeOff(true);modeUI()}save();render();setMood('neutral')}
 $('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
 $('forget').addEventListener('click',()=>{
@@ -2769,6 +3033,8 @@ $('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim()
   if(!r.ok){n.textContent='That key can’t see '+LOGREPO+' ('+r.status+'). Make sure the repo exists and the key has access to it.';return}
   try{localStorage.setItem(LOGKEY,k)}catch(e){}$('logKey').value='';n.textContent='Saved. Sessions will be sent automatically.';try{verTagUI()}catch(e){}if(sess)pushLogSafe(sess,false)}catch(e){n.textContent='Couldn’t reach GitHub: '+e.message}});
 try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
+const v4=$('v4');v4.checked=S.v4!==false;
+v4.addEventListener('change',()=>{S.v4=v4.checked;v4Off=false;save()});
 const mwt=$('mwt');mwt.checked=S.micWhileTalking;
 mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
 $('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});$('prefsDone').addEventListener('click',()=>{$('prefs').hidden=true});
@@ -2776,7 +3042,9 @@ $('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});
 $('prefs').addEventListener('focusin',e=>{setTimeout(()=>e.target.scrollIntoView?.({block:'center'}),300)});
 
 render();spkUI();setPhase('idle');document.body.dataset.phase='off';
+booting=sttOn(); // the on-phone model is a big download: with a voice key, don't fetch it at startup
 if(!client)openSetup();else loadEars();
+booting=false;
 </script>
 <div id="diag" style="background:#000b;border-radius:8px;padding:4px 8px;position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);text-align:center;font:10px/1.3 ui-monospace,monospace;color:#8a8a99;opacity:.85;pointer-events:none;z-index:50;max-width:96vw;white-space:pre-wrap"></div>
 </body>

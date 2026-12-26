@@ -23,11 +23,12 @@ export function createFollowups({S,save,ask,plain,err=()=>{}}){
  const isDue=p=>p.state==='open'&&Date.now()>=p.end&&!(p.at>(S.planArr||0)); // only once they've been away since they told her
 
  // called when they speak, with the hours since the last thing either of them said
- function arrive(gapH){if(gapH>=1/6){S.planFresh=S.userCount||0;S.planArr=Date.now()}}
+ function arrive(gapH){last=null; // she did ask, last turn: only this turn's question can be taken back
+  if(gapH>=1/6){S.planFresh=S.userCount||0;S.planArr=Date.now()}}
 
  // the part of the turn note about the list
  function note(){
-  cued=null;const L=list();if(!L.length)return'';
+  cued=last=null;const L=list();if(!L.length)return'';
   const now=Date.now(),fresh=S.planFresh!=null&&(S.userCount||0)-S.planFresh<=12,calm=!sitting().slice(-3).some(m=>HEAVY.test(m.content)),spaced=S.planAsked==null||(S.userCount||0)-S.planAsked>=4;
   const due=L.filter(isDue).sort((a,b)=>b.end-a.end);let o='';
   if(due.length&&fresh&&spaced&&calm){const p=cued=due[0];
