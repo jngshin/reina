@@ -278,7 +278,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5), bodyTilt = k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = k * (STAND.turn + STAND.twist) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5), bodyTilt = k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
     if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (k * STAND.twist + idle.body * 0.3) * DEG, lean + k * STAND.spine * DEG);
     if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG, -lean * 0.45 + (move.lean + k * STAND.chest) * DEG);
@@ -289,8 +289,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
     // Arms hang straight down from a tilted chest. The one on her resting side bends more and lies further forward.
     const lf = 0.5 - 0.5 * k, rf = 0.5 + 0.5 * k; // 1 on the side her weight is off
-    if (lu) lu.rotation.set(drift(3, 0.21) * 1.2 * DEG, (3 - lf * 5) * DEG, -1.22 - up * 0.6 - bodyTilt + drift(2, 0.29) * 0.9 * DEG);
-    if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
+    if (lu) lu.rotation.set(drift(3, 0.21) * 1.2 * DEG, (3 - lf * 5) * DEG, -1.22 - STAND.armIn * DEG - up * 0.6 - bodyTilt + drift(2, 0.29) * 0.9 * DEG);
+    if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + STAND.armIn * DEG + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
     if (ll) ll.rotation.set(0, -(4 + lf * 10) * DEG, -0.15 + drift(6, 0.19) * 1.5 * DEG); if (rl) rl.rotation.set(0, (4 + rf * 10) * DEG, 0.15 + drift(7, 0.22) * 1.5 * DEG);
 
     if (idle.up || idle.fold || idle.swing) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
@@ -333,7 +333,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25 * own0) * DEG;
     const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + (idle.tilt + said.tilt) * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
-    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + idle.nod * DEG + inhale * 0.5 * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
+    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + idle.nod * DEG + inhale * 0.5 * DEG - STAND.nod * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
     // her face stays toward you although her body is turned a little
     if (head) head.rotation.set(x * 0.65, y * 0.6 - bodyTurn * 0.5, z * 0.65 - bodyTilt * 0.5);
     if (nk) nk.rotation.set(x * 0.35, y * 0.4 - bodyTurn * 0.5, z * 0.35 - bodyTilt * 0.5);
@@ -344,7 +344,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const arms = { ...said.arms }, a = idle.arm;
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
-    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms); vrm.scene.rotation.y = spin;
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, STAND.arms); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
