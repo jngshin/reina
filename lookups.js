@@ -28,7 +28,7 @@ export function mayNeedCheck(t,lastReply){
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
-const SCHEMA={type:'object',properties:{why:{type:'string'},need:{type:'string',enum:['search','have','ask','none']},query:{type:'string'}},required:['why','need','query'],additionalProperties:false};
+const SCHEMA={type:'object',properties:{why:{type:'string'},need:{type:'string',enum:['search','place','have','ask','none']},query:{type:'string'}},required:['why','need','query'],additionalProperties:false};
 // -> {need:'search'|'have'|'ask'|'none', query}
 export async function needsCheck({text,talk,had,today,ask}){
  const j=await ask(`Today is ${today}. Reina, a companion character, is talking with someone. Her own knowledge is months out of date. Decide whether she must check something online before she answers their last message.
@@ -38,13 +38,14 @@ Their last message (speech recognition, words may be misheard): "${text}"
 Facts she already looked up in this talk: ${had||'none'}
 why: under 15 words.
 need:
-- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular place, business, neighborhood, event or person she would otherwise describe vaguely: she must not make up what it is like.
+- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
+- "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like.
 - "have": the same, but the facts above already cover it.
 - "ask": a word was clearly garbled, so it is impossible to tell what they mean. If the main subject is still clear, don't use this.
 - "none": everything else: chat, feelings, their own life, jokes, opinions, history and general knowledge that doesn't change.
-query: for "search", the web search to run, in under 12 words, about the subject itself; otherwise empty.`,SCHEMA);
- const need=['search','have','ask'].includes(j?.need)?j.need:'none';
- return need==='search'&&!j.query?{need:'none',query:''}:{need,query:String(j?.query||'').slice(0,120)};
+query: for "search", the web search to run, in under 12 words, about the subject itself; for "place", only its name, with the city if they said it; otherwise empty.`,SCHEMA);
+ const need=['search','place','have','ask'].includes(j?.need)?j.need:'none';
+ return (need==='search'||need==='place')&&!j.query?{need:'none',query:''}:{need,query:String(j?.query||'').slice(0,120)};
 }
 
 /* ---------- her words ---------- */
