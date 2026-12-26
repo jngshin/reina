@@ -68,7 +68,7 @@ export function makeHands(THREE, bone) {
   };
   const bends = (c) => [c * 1.35, c * 1.75, c * Math.min(1.05, 0.45 + c)]; // the ends stay long until the finger really curls
   const closed = flat({ curl: [0.8, 0.86, 0.9, 0.9], fan: 0, thumb: [0.5, 0.45, 0.4], thumbAt: [0.4, -0.35, 0.3, -0.4, -0.35] });
-  const loose = flat(LOOSE), carried = flat({ ...SOFT, thumbAt: [0.3, -0.35, 0.15, -0.25, -0.25] }); // carried: while she walks, the thumb along her hand
+  const loose = flat(LOOSE), carried = flat({ ...SOFT, curl: [0.2, 0.31, 0.38, 0.42], thumbAt: [0.3, -0.35, 0.15, -0.25, -0.25] }); // carried: while she walks, the thumb along her hand
   const phase = Array.from({ length: 16 }, () => Math.random() * 6.283);
   const now = { left: loose.slice(), right: loose.slice() }, vel = { left: loose.map(() => 0), right: loose.map(() => 0) };
   let t = 0;
