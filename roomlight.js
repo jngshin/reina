@@ -4,7 +4,7 @@
 // fall: from = where the light comes from on screen [x right, y up], near / far = how much of red, green, blue each side
 // keeps, edge = [colour, strength] on the light's side, back = the same on the other side, low = what is left at her
 // waist, shine = the colour of the bright band in her hair, flicker = how much a fire makes that light move (0 = still)
-import { flame } from './fire.js?v=20261226000211';
+import { flame } from './fire.js?v=20261226001851';
 
 const PLAIN_FALL = { from: [1, 0.5], near: [1, 1, 1], far: [1, 1, 1], edge: [0xffffff, 0], back: [0xffffff, 0], low: [1, 1, 1], shine: [1, 1, 1], flicker: 0 };
 const LAST = 'gl_FragColor = vec4( col, diffuseColor.a );';

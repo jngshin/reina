@@ -20,8 +20,17 @@ export const MODES = {
     playing: ['Game mode. We\'re already in the middle of one, so carry on.'],
     note: () => ' Game mode is on: you are here to play and you want to win. Be quick, playful and competitive, and keep side talk to a sentence or two. No game is running right now. The app starts and runs every game, so never start one yourself and never make up a riddle, a question, a secret, rules or a score. When there is nothing else to answer, ask in a few words what they want to play next, but never twice in a row, and let it go if they talk about something else.',
   },
+  listen: {
+    name: 'Listening mode', button: 'Listening', about: 'You sing. She listens, and says something when you’re done.', mood: 'happy',
+    say: /\b(?:listen(?:ing|er)?|sing(?:ing)?|sing[- ]?along|karaoke|karioke|caraoke|carry ?okie|concert)[- ]?mode\b/i,
+    also: /\b(?:listen to|hear) me (?:sing|hum|rap)\b|\blet me (?:sing|hum)\b|\b(?:i'?m|i am|i'?ll|i will|i want to|i wanna|i'?d like to|can i|could i|may i)(?: gonna| going to| about to| just)*\s+(?:sing|singing)\b(?! (?:in|at|with|along)\b)/i,
+    on: ['I can\'t sing, but I\'d love to listen. Go ahead.', 'You sing, I listen. I won\'t interrupt.', 'All right, I\'m listening. Whenever you\'re ready.'],
+    deaf: ['I\'d love to listen, but your mic is off. Start a call first, then sing.'],
+    note: () => ' Listening mode is on: they want to sing to you. You can\'t sing, and you are glad to listen. Right now they are talking, not singing, so answer in a few words and leave them room to start. You only know a song was sung when a note like this one says so: never say you heard one otherwise.',
+  },
 };
 const LINES = {
+  sung: ['Okay, listening mode\'s off.', 'Fair enough. Show\'s over, listening mode\'s off.'],
   off: ['Back to normal.', 'All right, just me again.', 'Okay, mode\'s off. Just me.'],
   none: ['No mode\'s on. It\'s just me.'],
   done: ['Fair enough. Game mode\'s off.', 'Okay, we\'ll leave it there. Game mode\'s off.', 'All right, game mode\'s off. Good games.'],
@@ -35,7 +44,7 @@ const pick = (k, a) => { let i = Math.floor(Math.random() * a.length); if (i ===
 // kind: a key of the mode's own lines, or of LINES
 export const modeLine = (id, kind) => pick(id + kind, MODES[id]?.[kind] || LINES[kind]);
 // what she always knows about modes, so she never claims to have switched by herself
-export const MODE_FACT = `\nYou have modes that the app switches when they ask you to: ${list.join(' and ')}. That's all of them. Never say you've switched into or out of one, or that you're in one, unless this turn's note says it's on.`;
+export const MODE_FACT = `\nYou have modes that the app switches when they ask you to: ${list.slice(0, -1).join(', ')} and ${list.at(-1)}. That's all of them. Never say you've switched into or out of one, or that you're in one, unless this turn's note says it's on.`;
 
 const NORMAL = /\b(?:normal|regular|default|everyday|roommate|standard|usual) mode\b|\bback to (?:normal|regular|being (?:normal|yourself|you|my roommate)|just you)\b|\bjust be (?:yourself|normal|my roommate|reina)\b|\bno mode\b/i;
 const OFF = /\b(?:exit|leave|quit|stop|end|close|turn off|switch off|out of|off|no more|done with|disable|deactivate|cancel|drop)\b/i;
@@ -70,7 +79,7 @@ export function readSwitch(t, now = '') {
 export async function askSwitch(t, now, { quick, before = '' }) {
   const r = readSwitch(t, now); if (!r?.maybe) return r && { ...r, how: 'words' };
   const ids = Object.keys(MODES);
-  const j = await quick(`Reina is a voice companion with modes that are switched by asking her. Tour guide mode ("tour"): she becomes the person's guide to the real places around them. Game mode ("game"): she is set up to play spoken games. On right now: ${now || 'none, she is her normal self'}.
+  const j = await quick(`Reina is a voice companion with modes that are switched by asking her. Tour guide mode ("tour"): she becomes the person's guide to the real places around them. Game mode ("game"): she is set up to play spoken games. Listening mode ("listen"): the person sings and she listens; she can't sing herself. On right now: ${now || 'none, she is her normal self'}.
 Her last words: "${before.slice(-200)}"
 The person now says (speech recognition, may mishear, for example "tour guy mode"): "${t.slice(0, 400)}"
 want:
