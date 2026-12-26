@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261226222605';
-import { makeHabits } from './habits.js?v=20261226222605';
-import { makeHands, makeTalk } from './hands.js?v=20261226222605';
-import { makeCreases } from './creases.js?v=20261226222605';
-import { makeMouth, EXTRA } from './mouth.js?v=20261226222605';
-import { makeLayers } from './layers.js?v=20261226222605';
-import { makeRoomLight } from './roomlight.js?v=20261226222605';
-import { makeHair } from './hair.js?v=20261226222605';
-import { makeTie } from './tie.js?v=20261226222605';
-import { makeStance, STAND } from './stance.js?v=20261226222605';
-import { makeEyes } from './eyes.js?v=20261226222605';
-import { makeReactions } from './reactions.js?v=20261226222605';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261226222605';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226222605';
+import { SHAPES } from './lipsync.js?v=20261226225201';
+import { makeHabits } from './habits.js?v=20261226225201';
+import { makeHands, makeTalk } from './hands.js?v=20261226225201';
+import { makeCreases } from './creases.js?v=20261226225201';
+import { makeMouth, EXTRA } from './mouth.js?v=20261226225201';
+import { makeLayers } from './layers.js?v=20261226225201';
+import { makeRoomLight } from './roomlight.js?v=20261226225201';
+import { makeHair } from './hair.js?v=20261226225201';
+import { makeTie } from './tie.js?v=20261226225201';
+import { makeStance, STAND } from './stance.js?v=20261226225201';
+import { makeEyes } from './eyes.js?v=20261226225201';
+import { makeReactions } from './reactions.js?v=20261226225201';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261226225201';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226225201';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -142,7 +142,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     try { makeMouth(THREE, vrm); } catch (_) {} // without it she talks with the model's own shapes
     addFaceParts();
     padChest();
-    hair = makeHair(vrm); tie = makeTie(vrm, { light: lamps.key });
+    hair = makeHair(vrm, !!space); tie = makeTie(vrm, { light: lamps.key });
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too

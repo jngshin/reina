@@ -14,9 +14,13 @@ const LAYERS = {
   wisp:   { rate: [24, 14], damp: 0.4, fall: 0.2, wind: 1.2, bend: 9 },
 };
 const TRAIL = 0.5; // how much of a drag-to-spin her hair is left behind by: 0 = it turns stiffly with her, 1 = it stays where it was
+// calm: in a real room she walks and turns on her own feet, and hair that is thrown about there looks wrong beside real things.
+// It answers faster, settles without overshooting, bends less and is hardly left behind by a turn.
+const CALM = { rate: 1.9, damp: 1, wind: 0.6, bend: 0.3, trail: 0 };
 const DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0);
 
-export function makeHair(vrm) {
+export function makeHair(vrm, calm = false) {
+  const C = calm ? CALM : { rate: 1, damp: 0, wind: 1, bend: 1, trail: TRAIL };
   const mgr = vrm.springBoneManager, head = vrm.humanoid.getRawBoneNode('head');
   if (!mgr || !head) return { update: (dt) => mgr?.update(dt) };
   vrm.scene.updateMatrixWorld(true);
@@ -38,11 +42,11 @@ export function makeHair(vrm) {
   function tune(joints, layer, root, n) {
     const L = LAYERS[layer], own = 1 + 0.13 * Math.sin(n * 2.4 + 1); // no two locks keep quite the same time
     return joints.map((joint, i) => {
-      const k = joints.length > 1 ? i / (joints.length - 1) : 1, rate = (L.rate[0] + (L.rate[1] - L.rate[0]) * k) * own;
-      joint.limit = new VRMSpringBoneLimitCone({ angle: L.bend * DEG * (i ? 1 : 1.8) });
+      const k = joints.length > 1 ? i / (joints.length - 1) : 1, rate = (L.rate[0] + (L.rate[1] - L.rate[0]) * k) * own * C.rate;
+      joint.limit = new VRMSpringBoneLimitCone({ angle: L.bend * C.bend * DEG * (i ? 1 : 1.8) });
       joint.settings.gravityDir = new THREE.Vector3(0, -1, 0);
       return { joint, rate, calm: layer === 'fringe' || layer === 'wisp' ? 0.4 : 1, // these stay off her eyes
-         damp: L.damp, fall: L.fall, wind: L.wind * DEG * (0.5 + 0.5 * k), len: size(joint), lag: i * 0.55 + n * 1.7 - root.x * 9 };
+         damp: Math.max(C.damp, L.damp), fall: L.fall, wind: L.wind * C.wind * DEG * (0.5 + 0.5 * k), len: size(joint), lag: i * 0.55 + n * 1.7 - root.x * 9 };
     });
   }
 
@@ -76,7 +80,7 @@ export function makeHair(vrm) {
   function update(dt) {
     // her springs are worked out relative to her whole body, so on their own they'd spin with her; this leaves the ends behind
     const turned = vrm.scene.rotation.y - yaw; yaw += turned;
-    if (turned) for (const lock of locks) for (const { joint, calm } of lock) { joint._currentTail?.applyAxisAngle(UP, -turned * TRAIL * calm); joint._prevTail?.applyAxisAngle(UP, -turned * TRAIL * calm); }
+    if (turned) for (const lock of locks) for (const { joint, calm } of lock) { joint._currentTail?.applyAxisAngle(UP, -turned * C.trail * calm); joint._prevTail?.applyAxisAngle(UP, -turned * C.trail * calm); }
     const n = Math.max(1, Math.ceil(dt / 0.04));
     for (let i = 0; i < n; i++) step(dt / n);
     moveShine();
