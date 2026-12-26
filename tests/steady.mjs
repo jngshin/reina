@@ -1,5 +1,5 @@
 // node tests/steady.mjs : the room page's steady picture and its ruler (steady.js), on made-up hands and sensors.
-import { makeSteady, makeRuler } from '../steady.js';
+import { makeSteady, makeRuler, makeGround } from '../steady.js';
 let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
 class Quat { constructor(q) { this._x = q.x; this._y = q.y; this._z = q.z; this._w = q.w; } get x() { return this._x; } get y() { return this._y; } get z() { return this._z; } get w() { return this._w; } } // like three.js, whose numbers are getters
@@ -28,4 +28,9 @@ function hold(real, move, { sign = 1, delay = 0.05, shaky = 0.0005, gap = 1 / 28
 const walk = (t) => [0.02 * Math.sin(t * 5.6), 1.4 + 0.018 * Math.sin(t * 11.2) + 0.004 * Math.sin(t * 22), 0.9 * t], sway = (t) => [0.05 * Math.sin(t * 4.1), 1.1 + 0.02 * Math.sin(t * 5.3), 0.03 * Math.sin(t * 3.7)], still = (t) => [0.002 * Math.sin(t * 2), 1.2, 0.001 * Math.sin(t * 5)];
 for (const [name, real, move, o] of [['standing and walking', 1.45, walk, {}], ['sitting, moving the phone about', 1.08, sway, {}], ['an iPhone, which counts the other way', 1.45, walk, { sign: -1 }], ['slow pictures', 1.3, walk, { gap: 1 / 21, delay: 0.09 }]]) { const r = hold(real, move, o); ok(r && Math.abs(r.held / real - 1) < 0.05, name, r && `${r.held.toFixed(2)} for ${real} m after ${r.at.toFixed(1)} s, match ${r.match.toFixed(2)}`); }
 ok(hold(1.45, still) === null, 'a phone held still says nothing');
+{ // the floor in the tracking's points
+  const G = makeGround(), pt = (x, y, z) => ({ position: { x, y, z }, confidence: 0.5 }), cloud = (floor, n = 120, u = 1) => [...Array.from({ length: n }, () => pt((rnd() * 5 - 2.5) * u, floor + 0.03 * noise() * u, (-1 - rnd() * 3) * u)), ...Array.from({ length: 90 }, () => pt((0.6 + rnd()) * u, floor + 0.74 * u + 0.01 * noise(), (-2 - rnd()) * u)), ...Array.from({ length: 150 }, () => pt(rnd() * 6 - 3, floor + rnd() * 2.6 * u, -4.5 * u)), pt(0, floor - 0.8, -2), pt(1, floor - 0.7, -2)];
+  for (const [name, f, u] of [['where it was guessed', 0, 1], ['20 cm higher', 0.2, 1], ['a metre off after a fast turn', -1.1, 1], ['another scale', 0.3, 1.3]]) { const y = G.find(cloud(f, 120, u), [0, f + 1.4 * u, 0], u); ok(y !== null && Math.abs(y - f) < 0.03 * u, 'the floor, ' + name + ', with a table in the room', y?.toFixed(2)); }
+  ok(G.find(cloud(0, 120).slice(0, 5), [0, 1.4, 0], 1) === null, 'a handful of points says nothing');
+}
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);

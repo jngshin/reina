@@ -8,8 +8,8 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261226225201';
-import { makeSteady, makeRuler } from './steady.js?v=20261226225201';
+import { makeWalk } from './walk.js?v=20261226233601';
+import { makeSteady, makeRuler, makeGround } from './steady.js?v=20261226233601';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -29,23 +29,27 @@ export function makeSpace({ width, height, note }) {
   // The first guess is standing or sitting. As soon as the phone has moved a bit, the ruler knows, and corrects it (measured()).
   const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }; try { for (const [k, v] of Object.entries(JSON.parse(localStorage[HOLD] || '{}'))) if (k in held && v > 0.5 && v < 2.6) held[k] = v; } catch (_) {}
   function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
-  const steady = makeSteady(width, height), ruler = makeRuler(); let calm = null, byHand = false, sized = 0, toSize = 0, log = null;
+  const steady = makeSteady(width, height), ruler = makeRuler(), ground = makeGround(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null;
   const feel = (e) => { const a = e.acceleration; if (a && a.x !== null && eye.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], eye.q); };
   function measured(dt) {
-    const t = now() / 1000; ruler.see(t, [eye.x, eye.y, eye.z]); const m = ruler.read(t);
-    if (ruler.last && ruler.last !== log?.m) { const r = ruler.last; log = { m: r, real: +(EYE * r.scale).toFixed(2), match: +r.match.toFixed(2), force: +r.force.toFixed(2), best: Math.max(log?.best || 0, +r.match.toFixed(2)), sure: log?.sure || 0 }; if (m) log.sure++; }
-    if (m) { const h = EYE * m.scale; if (!byHand && h > 0.5 && h < 2.4) { sized = 1 / m.scale; if (Math.abs(sized / size - 1) > 0.05) toSize = sized; } }
+    const t = now() / 1000, y = ground.read(t, map, [eye.x, eye.y, eye.z], size);
+    if (y !== null && Math.abs(y - toFloor) > 0.03 * size) toFloor = y;
+    if (y !== null && !base) { base = EYE - y; if (!byHand && !sized) toSize = base / held[posture]; } // how high it really started
+    floor += (toFloor - floor) * (placed ? 1 - Math.exp(-dt / 0.35) : 1);
+    ruler.see(t, [eye.x, eye.y, eye.z]); const m = ruler.read(t);
+    if (ruler.last && ruler.last !== log?.m) { const r = ruler.last; log = { m: r, real: +((base || EYE) * r.scale).toFixed(2), match: +r.match.toFixed(2), force: +r.force.toFixed(2), best: Math.max(log?.best || 0, +r.match.toFixed(2)), sure: log?.sure || 0 }; if (m) log.sure++; }
+    if (m) { const h = (base || EYE) * m.scale; if (!byHand && h > 0.5 && h < 2.4) { sized = 1 / m.scale; if (Math.abs(sized / size - 1) > 0.05) toSize = sized; } }
     if (byHand) toSize = 0; if (!toSize || placed && her.walking) return;
     const k = placed ? 1 - Math.exp(-dt / 0.5) : 1; resize(size * (toSize / size) ** k); if (Math.abs(toSize / size - 1) < 0.004) { toSize = 0; keep(); }
   }
   function resize(s) { const was = size; size = Math.min(2.8, Math.max(0.6, s)); if (placed && size !== was) her.putAt(her.spot.x * was / size, her.spot.z * was / size, her.spot.h); }
-  function keep() { held[posture] = EYE / size; try { localStorage[HOLD] = JSON.stringify(held); } catch (_) {} }
+  function keep() { held[posture] = (base || EYE) / size; try { localStorage[HOLD] = JSON.stringify(held); } catch (_) {} }
   // the tremble of the hand, taken out of the room and her together; what holds still is whatever is as far off as she is
   function hush(dt) {
     const m = her.camera.projectionMatrix.elements, s = her.spot, c = her.camera.position, far = placed ? Math.max(0.8, Math.min(6, Math.hypot(s.x - c.x, s.z - c.z))) * size : FIRST;
     calm = eye.q ? steady.step(dt, [eye.x, eye.y, eye.z], eye.q, m[0] * width / 2, m[5] * height / 2, far) : null;
   }
-  function aim() { const c = her.camera; c.position.set(eye.x / size, eye.y / size, eye.z / size); if (eye.q) c.quaternion.copy(eye.q); c.updateMatrixWorld(true); }
+  function aim() { const c = her.camera; c.position.set(eye.x / size, (eye.y - floor) / size, eye.z / size); if (eye.q) c.quaternion.copy(eye.q); c.updateMatrixWorld(true); }
   function forward() { vec.D.set(0, 0, -1).applyQuaternion(her.camera.quaternion); const l = Math.hypot(vec.D.x, vec.D.z) || 1; return [vec.D.x / l, vec.D.z / l]; }
   function put(d = FIRST) { // straight ahead of you, facing you
     const [x, z] = forward(), c = her.camera.position; her.putAt(c.x + x * d, c.z + z * d, Math.atan2(-x, -z)); placed = true; onState();
@@ -96,7 +100,7 @@ export function makeSpace({ width, height, note }) {
     const XR8 = await late(load(), 40000, 'the room tracking took too long to download');
     const box = document.createElement('canvas'); box.id = 'roomFeed'; box.width = width; box.height = height; document.body.append(box); feed = box;
     let seen = null, fail = null, ready = null; const begun = new Promise((ok, no) => { ready = ok; fail = no; });
-    XR8.XrController.configure({ scale: 'responsive', disableWorldTracking: false, enableLighting: false });
+    XR8.XrController.configure({ scale: 'responsive', disableWorldTracking: false, enableWorldPoints: true, enableLighting: false });
     const start = () => XR8.XrController.updateCameraProjectionMatrix({ cam: { pixelRectWidth: width, pixelRectHeight: height, nearClipPlane: NEAR, farClipPlane: FAR }, origin: { x: 0, y: EYE, z: 0 }, facing: { w: 1, x: 0, y: 0, z: 0 } });
     XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.XrController.pipelineModule(), {
       name: 'reina',
@@ -104,7 +108,7 @@ export function makeSpace({ width, height, note }) {
       onCameraStatusChange: ({ status, reason }) => { if (status === 'hasVideo') ready(); if (status === 'failed') fail(Object.assign(new Error(reason || 'camera'), { name: /DENY/.test(reason || '') ? 'NotAllowedError' : 'Error' })); },
       onUpdate: ({ processCpuResult }) => { seen = processCpuResult?.reality || null; },
       onRender: () => { // the picture just drawn belongs to the place just worked out, so she is drawn in the same breath
-        if (seen) { const { rotation: r, position: p, intrinsics, trackingStatus } = seen; tracking = trackingStatus || ''; pose(p.x, p.y, p.z, r); if (her && intrinsics) lens(intrinsics); }
+        if (seen) { map = seen.worldPoints; const { rotation: r, position: p, intrinsics, trackingStatus } = seen; tracking = trackingStatus || ''; pose(p.x, p.y, p.z, r); if (her && intrinsics) lens(intrinsics); }
         picture();
       },
       onException: (e) => { note('room', e); fail(e); },
@@ -121,12 +125,12 @@ export function makeSpace({ width, height, note }) {
   function picture() {
     // Once for every picture of the camera, never by the clock: the clock dropped every third one whenever the two were a hair out
     // of step, and that was much of her shaking. The same place to the last digit means the same picture as before.
-    const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < 0.1 && here === drawn) return; last = t; drawn = here;
+    const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < 0.1 && here === drawn) return; last = t; drawn = here; frames++; if (dt > 0.045) behind++;
     if (her) { if (kind === 'phone' && tracking === 'NORMAL') measured(Math.min(dt, 0.1)); aim(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
     if (wanted) { const ok = wanted; wanted = null; ok(still()); }
     onFrame();
   }
-  let wanted = null, drawn = '';
+  let wanted = null, drawn = '', frames = 0, behind = 0;
   // a phone that can't keep up draws her a little coarser, as long as that really makes it faster
   let fine = 1, slow = [], before = 0, tried = 0;
   function ease(dt) {
@@ -195,8 +199,8 @@ export function makeSpace({ width, height, note }) {
     fit(s) { // her size in the picture; her feet stay where they are
       byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return log && { ...log, m: undefined, now: +(EYE / size).toFixed(2), byHand, fine: +fine.toFixed(2) }; },
-    restart(how) { byHand = false; toSize = 0; ruler.reset(); steady.reset(); hold(how); placed = false; tracking = ''; started = now(); again(); },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return log && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, frames, behind, byHand, fine: +fine.toFixed(2) }; },
+    restart(how) { byHand = false; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); },
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
     photo: () => (!feed || session ? Promise.resolve(null) : Promise.race([new Promise((ok) => { wanted = ok; }), new Promise((ok) => setTimeout(() => ok(null), 1500))])),

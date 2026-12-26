@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261226225201';
-import { makeSpace } from './space.js?v=20261226225201';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226225201';
+import { makeFire, flame } from './fire.js?v=20261226233601';
+import { makeSpace } from './space.js?v=20261226233601';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226233601';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -389,7 +389,8 @@ export function startHud(app) {
     if (!wanted) return; wanted = false;
     const sound = app.sound(); if (!sound) { api.tell('The microphone didn’t start, so there would be no sound. Tap Talk, then Record.'); return; }
     if (app.video.src) app.video.currentTime = 0; // a chosen video starts from its beginning with each take
-    const pic = out.captureStream(30), parts = []; let kept = Promise.resolve();
+    const pic = SPACE ? out.captureStream() : out.captureStream(30), // the room page draws once per camera picture; a clock of its own would skip some
+       parts = []; let kept = Promise.resolve();
     const take = { id: new Date().toISOString(), type: kind.split(';')[0], saved: false };
     try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128e3 }); }
     catch (e) { rec = null; app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
