@@ -29,7 +29,7 @@ export function makeWalk(feet, G = WALK) {
       last = there;
       if (!there) {
         const want = far > 0.45 && left > STEP * (G.run ? 1.05 : 0.9) ? way : to.h; const bend = wrap(want - p.h); p.h += clamp(bend, (bend > 0) === (side === 'left') ? 65 * DEG : (G.run ? 40 : 22) * DEG); // the foot on the inside of a turn opens it, the other one only follows, or her legs would cross
-        const off = Math.abs(wrap(way - p.h)), long = STEP * (n ? 1 : 0.8), go = G.run && off < 0.5 ? (left < 0.55 * STEP ? left : Math.min(STEP * [0.55, 0.8, 1][Math.min(2, straight++)], left * 0.58)) : Math.min(left, off < 0.5 ? (left < 5 * STEP ? left / Math.max(1, Math.ceil(left / long - 0.12)) : long) : off < 1.2 ? 0.3 : far > 0.45 ? 0.1 : 0.22); // the same length all the way, short sideways and backward; a jog builds up and winds down over a few steps
+        const off = Math.abs(wrap(way - p.h)), long = STEP * (n ? 1 : 0.8), go = G.run && off < 0.5 ? (left < 0.55 * STEP ? left : Math.min(STEP * [0.55, 0.8, 1][Math.min(2, straight++)], left * 0.58)) : Math.min(left, off < 0.5 ? (left < 14 * STEP ? left / Math.max(1, Math.round(left / long + (left > 3 * STEP ? 0 : 0.3))) : long) : off < 1.2 ? 0.3 : far > 0.45 ? 0.1 : 0.22); // the same length all the way, short sideways and backward; a jog builds up and winds down over a few steps
         p.x += Math.sin(way) * go; p.z += Math.cos(way) * go;
         there = left - go < 1e-3 && Math.abs(wrap(to.h - p.h)) < 1e-3;
       }
@@ -54,7 +54,7 @@ export function makeWalk(feet, G = WALK) {
       else {
         const k = (t - lift) / b.air, e = along(G, k);
         x = mix(x, b.x, e); z = mix(z, b.z, e); yaw += wrap(b.yaw - yaw) * ss(k, 0.05, 0.95); h += wrap(b.h - h) * ss(k, 0.05, 0.95);
-        pitch = tip(G, G.duty + (1 - G.duty) * Math.min(k, 0.9999)) * b.m; y = above(G, k) * b.m + 0.035 * (1 - b.m) * Math.sin(Math.PI * k) ** 1.2;
+        pitch = tip(G, G.duty + (1 - G.duty) * Math.min(k, 0.9999)) * b.m; y = above(G, k) * b.m + 0.035 * (1 - b.m) * Math.sin(Math.PI * k) ** 1.2; if (k < 1) { const low = mix(mix(0.45, 1, ss(a.m, 0, 0.6)), 1, ss(k, 0.4, 1)); y *= low; if (pitch > 0) pitch *= low; } // after standing or a small step there is no swing behind it yet, so that foot stays low
         toe = -Math.max(0, pitch) * (1 - ss(k, 0, 0.3));
       }
     }

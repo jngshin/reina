@@ -26,10 +26,10 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
   let from = start || (rnd() < 0.5 ? -1 : 1), to = from, x = 1, next = R(...STAND.every), k = from;
 
   // How far she sinks: until the leg she stands on is just straight. The other knee then bends by itself.
-  function drop(at, qh, feet, ease = 0) { // ease: metres over which a leg that nearly runs out of length already pulls her down, so that it never snaps straight
+  function drop(at, qh, feet, ease = 0, soft = STAND.soft) { // ease: metres over which a leg that nearly runs out of length already pulls her down, so that it never snaps straight
     let y = Infinity;
     legs.forEach((l, i) => {
-      const j = l.up.position.clone().applyQuaternion(qh).add(at), d = feet[i], reach = l.a + l.b - STAND.soft;
+      const j = l.up.position.clone().applyQuaternion(qh).add(at), d = feet[i], reach = l.a + l.b - soft;
       y = Math.min(y, d.y + Math.sqrt(Math.max(0.2, reach * reach - (j.x - d.x) ** 2 - (j.z - d.z) ** 2)) - j.y);
     });
     return ease > 1e-4 ? -ease * Math.log(1 + Math.exp(-y / ease)) : Math.min(0, y);
@@ -41,14 +41,14 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
     const qh = Q().setFromEuler(new THREE.Euler(0, (k * STAND.turn + turned + STAND.face) * DEG, k * STAND.hip * DEG)), at = home.clone(); at.x += k * STAND.out * Math.cos(STAND.face * DEG); at.z -= k * STAND.out * Math.sin(STAND.face * DEG);
     const now = stride?.at(0), feet = legs.map((l) => (now ? onFloor(l, footOf(l, now)) : l.floor));
     if (now) { // her hips move as a real walker's do (gait.js)
-      const g = now.big, standing = home.y - legs[0].floor.y; at.lerp(V().set(home.x + now.hips.x, legs[0].floor.y + standing + (now.hips.y - standing) * (now.gait.run ? g ** 1.5 : g), home.z + now.hips.z), now.go);
+      const g = now.big, standing = home.y - legs[0].floor.y; at.lerp(V().set(home.x + now.hips.x, legs[0].floor.y + standing + (now.hips.y - standing) * g ** 1.5, home.z + now.hips.z), now.go);
       qh.slerp(joint(now.gait, 'hips', now.cycle, Q(), false, g), now.go);
     }
     if (sit) { // onto a seat behind her: her feet stay where they are (sit.js)
       const low = legs[0].floor.y - 0.089, on = smooth(sit.low); at.set(at.x + (home.x - at.x) * on, at.y + (low + sit.height + SEAT.over - at.y) * sit.low, at.z - SEAT.back * sit.back);
       qh.slerp(Q(), on * 0.7).premultiply(Q().setFromAxisAngle(V().set(1, 0, 0), sit.hips * DEG));
     }
-    const y = drop(at, qh, feet, now ? now.go * (now.gait.run ? 0.012 * Math.min(1, now.big * 3) : 0.0045 * now.big) : 0);
+    const y = drop(at, qh, feet, now ? now.go * (now.gait.run ? 0.012 * Math.min(1, now.big * 3) : 0.0025 * now.big) : 0, now ? STAND.soft - 0.003 * now.go * now.big : STAND.soft); // walking, a leg may straighten a little more
     at.y += y; hips.position.copy(at); hips.quaternion.copy(qh);
     const back = qh.clone().invert();
     for (const [i, l] of legs.entries()) {
