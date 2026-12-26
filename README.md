@@ -39,6 +39,8 @@ They sing and she listens. "Listening mode", "karaoke mode", "can I sing you som
 
 `node tests/listen.mjs` checks all of this with made-up voices, a turned clock and a stand-in for the model.
 
+"Is eye cream bullshit?" gets a yes or no and the reason. A product shown to the camera is searched once (ingredients, reviews, price) before she judges it, and follow-ups keep her first verdict. On the filming pages every recording starts its own chat. `node tests/verdicts.mjs` checks the rules.
+
 ## Tour guide
 
 `tour.js` lets her see through a camera. Tour guide mode opens the phone's back camera and position, puts the view behind her and moves her to the corner. Without a camera the mode still works from what you tell her. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look. "What's around here?" and places nearby asked for by name are answered from Wikipedia alone, without a photo.
