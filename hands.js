@@ -167,14 +167,15 @@ export function makeHands(THREE, bone) {
 
   /* arms: {left|right: {name, w, dx, dy, bend, twist}}. dx, dy move the wrist (metres), bend tips the hand forward and
      twist swings it sideways (radians); those carry the small beats on her words. */
-  function update(root, dt, arms, base) {
+  // base: where her arms rest; how much of that (0 while they swing as she walks)
+  function update(root, dt, arms, base, much = 1) {
     t += dt;
     let ready = false;
     for (const side of ['left', 'right']) {
       const a = arms[side], pose = a && POSES[a.name];
       rest(side, pose?.free ? 1 - a.w : 1);
       const under = base && RESTS[base[side]];
-      const keep = pose?.free ? 1 - a.w : 1; // where this arm rests; a gesture sets off from there
+      const keep = (pose?.free ? 1 - a.w : 1) * much; // where this arm rests; a gesture sets off from there
       if (under?.at && keep > 0.001) {
         const p = placed(side, under), hips = bone(under.from).getWorldQuaternion(Q()); hips.normalize();
         for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips);
@@ -193,7 +194,7 @@ export function makeHands(THREE, bone) {
         reach(root, side, q, far ? w * w * (3 - 2 * w) : w, !!pose.from, pose.swing, false, far ? 0.16 : 0);
         bone(side + 'Hand')?.updateMatrixWorld(true); if (dt) follow(side, dt);
       } else { held[side] = null; flow[side].p = null; flow[side].v.set(0, 0, 0); flow[side].a.set(0, 0, 0); }
-      fingers(side, under?.shape ? flat(under.shape) : loose, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
+      fingers(side, under?.shape && much > 0.5 ? flat(under.shape) : loose, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
     }
   }
   return { update };
