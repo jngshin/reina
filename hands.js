@@ -46,6 +46,8 @@ export const POSES = {
 const SOFT = { curl: [0.14, 0.2, 0.26, 0.28], fan: 0.05, thumb: [0.45, 0.35, 0.3] };
 export const RESTS = {
   behind: { from: 'hips', back: true, at: [-0.075, 0.02, -0.16], elbow: [-1, 0, -0.4], fingers: [0.8, -0.55, -0.1], palm: [0, 0.1, -1], shape: SOFT },
+  lap: { from: 'hips', at: [-0.045, 0.09, 0.165], elbow: [-0.8, -0.4, -0.6], fingers: [0.72, -0.12, 0.6], palm: [0, -1, 0.1], shape: SOFT }, // one hand over the other
+  under: { from: 'hips', at: [-0.045, 0.066, 0.18], elbow: [-0.8, -0.4, -0.6], fingers: [0.78, -0.1, 0.5], palm: [0, -1, 0.1], shape: SOFT },
 };
 
 /* ---------- bones ---------- */
@@ -180,7 +182,7 @@ export function makeHands(THREE, bone) {
       if (under?.at && keep > 0.001) {
         const p = placed(side, under), hips = bone(under.from).getWorldQuaternion(Q()); hips.normalize();
         for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips);
-        reach(root, side, p, much < 1 ? keep * keep * (3 - 2 * keep) : keep, true, 0, under.back, under.back && much < 1 ? 0.16 : 0); ready = false;
+        reach(root, side, p, much < 1 && under.back ? keep * keep * (3 - 2 * keep) : keep, true, 0, under.back, under.back && much < 1 ? 0.16 : 0); ready = false;
       }
       if (pose && !pose.free && a.w > 0.001) {
         if (!ready) { root.updateMatrixWorld(true); ready = true; }
