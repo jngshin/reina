@@ -23,37 +23,52 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
   }
   let from = start || (rnd() < 0.5 ? -1 : 1), to = from, x = 1, next = R(...STAND.every), k = from;
 
-  // k: where her weight is, from -1 (her right leg) to 1 (her left leg)
-  function place(turned) {
+  // How far she sinks: until the leg she stands on is just straight. The other knee then bends by itself.
+  function drop(at, qh, feet) {
+    let y = Infinity;
+    legs.forEach((l, i) => {
+      const j = l.up.position.clone().applyQuaternion(qh).add(at), d = feet[i], reach = l.a + l.b - STAND.soft;
+      y = Math.min(y, d.y + Math.sqrt(Math.max(0.2, reach * reach - (j.x - d.x) ** 2 - (j.z - d.z) ** 2)) - j.y);
+    });
+    return Math.min(0, y);
+  }
+  // k: where her weight is, from -1 (her right leg) to 1 (her left leg). stride: how she is walking (walk.js), if she is
+  const onFloor = (l, f) => V().set(f.x, l.floor.y + f.y, f.z), footOf = (l, w) => (l.s > 0 ? w.left : w.right), toes = [bone('leftToes'), bone('rightToes')];
+  function place(turned, stride) {
     if (legs.length < 2) return;
     const qh = Q().setFromEuler(new THREE.Euler(0, (k * STAND.turn + turned + STAND.face) * DEG, k * STAND.hip * DEG)), at = home.clone(); at.x += k * STAND.out * Math.cos(STAND.face * DEG); at.z -= k * STAND.out * Math.sin(STAND.face * DEG);
-    // she sinks until the leg she stands on is just straight; the other knee then bends by itself
-    let y = Infinity;
-    for (const l of legs) {
-      const j = l.up.position.clone().applyQuaternion(qh).add(at), d = l.floor, reach = l.a + l.b - STAND.soft;
-      y = Math.min(y, d.y + Math.sqrt(reach * reach - (j.x - d.x) ** 2 - (j.z - d.z) ** 2) - j.y);
+    const now = stride?.at(0), feet = legs.map((l) => (now ? onFloor(l, footOf(l, now)) : l.floor));
+    if (now) { // her hips swing over the foot that carries her and turn a little with each step
+      const g = now.go; at.lerp(V().set(home.x + now.load * 0.022, home.y - 0.004, home.z), g);
+      qh.slerp(Q().setFromEuler(new THREE.Euler(2 * DEG, -4 * now.stride * DEG, now.load * 2.5 * DEG)), g);
     }
-    at.y += Math.min(0, y); hips.position.copy(at); hips.quaternion.copy(qh);
+    // while she walks, her height is evened out over the moments around this one
+    let y = drop(at, qh, feet);
+    if (now) { let sum = 0; for (let i = -3; i <= 3; i++) { const w = i ? stride.at(i / 30) : now; sum += drop(at, qh, legs.map((l) => onFloor(l, footOf(l, w)))); } y = Math.min(y, sum / 7); }
+    at.y += y; hips.position.copy(at); hips.quaternion.copy(qh);
     const back = qh.clone().invert();
-    for (const l of legs) {
-      const d = l.floor.clone().sub(at).applyQuaternion(back).sub(l.up.position), len = Math.min(d.length(), l.a + l.b - 1e-4); d.normalize();
+    for (const [i, l] of legs.entries()) {
+      const f = now && footOf(l, now), aim = f ? Q().setFromEuler(new THREE.Euler(f.pitch, f.yaw, 0, 'YXZ')) : l.aim; if (toes[l.s > 0 ? 0 : 1]) toes[l.s > 0 ? 0 : 1].rotation.x = f ? f.toe : 0;
+      const d = feet[i].clone().sub(at).applyQuaternion(back).sub(l.up.position), len = Math.min(d.length(), l.a + l.b - 1e-4); d.normalize();
       const along = (l.a * l.a - l.b * l.b + len * len) / (2 * len), off = Math.sqrt(Math.max(0, l.a * l.a - along * along));
       const pole = V().set(l.s * 0.04, 0, 1); pole.addScaledVector(d, -pole.dot(d)).normalize();
       const knee = d.clone().multiplyScalar(along).addScaledVector(pole, off), shin = d.clone().multiplyScalar(len).sub(knee).normalize();
       l.up.quaternion.setFromUnitVectors(l.knee.clone().normalize(), knee.clone().normalize());
       l.lo.quaternion.setFromUnitVectors(l.shin.clone().normalize(), shin.applyQuaternion(l.up.quaternion.clone().invert()));
-      l.ft.quaternion.copy(qh).multiply(l.up.quaternion).multiply(l.lo.quaternion).invert().multiply(l.aim);
+      l.ft.quaternion.copy(qh).multiply(l.up.quaternion).multiply(l.lo.quaternion).invert().multiply(aim);
     }
   }
 
   // turned: degrees her hips are turned away on top of that.
   // free: she is only waiting. A change of legs never starts while she talks, listens or has a hand up.
-  function update(dt, free, turned = 0) {
+  function update(dt, free, turned = 0, stride = null) {
     if (x < 1) x = Math.min(1, x + dt / STAND.takes);
     else if ((next -= dt) <= 0 && free) { from = to; to = -to; x = 0; next = R(...STAND.every); }
     k = from + (to - from) * smooth(x);
-    place(turned);
+    place(turned, stride);
     return k;
   }
-  return { update, get k() { return k; }, change() { next = 0; } };
+  // where her feet rest, for planning a walk
+  const rest = () => Object.fromEntries(legs.map((l) => [l.s > 0 ? 'left' : 'right', { x: l.floor.x, z: l.floor.z, yaw: (l.s * STAND.toes + STAND.face) * DEG }]));
+  return { update, rest, get k() { return k; }, change() { next = 0; } };
 }

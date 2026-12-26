@@ -38,6 +38,13 @@ body.hud #her,body.hud.tour #her{inset:0 auto auto 0;width:var(--her,264px);heig
 .filmBar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 10px}
 .filmBar .ib{background:#1a0c14d9;border-color:#ffffff40;color:#fff}.filmBar .ib[aria-pressed=true]{background:var(--gold);color:#2a0f1c}.filmBar .filmRec{background:#c22f45;border-color:#c22f45;font-weight:600;min-width:96px;font-variant-numeric:tabular-nums}.filmBar .filmRec.on{background:#fff;color:#a01c30}
 .filmNote{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:calc(env(safe-area-inset-top) + 10px);z-index:5;max-width:min(92vw,460px);font-size:14px;line-height:1.4;text-align:center;color:#fff;background:#1a0c14e6;border-radius:12px;padding:8px 12px}.filmNote:empty{display:none}
+/* in your room (?space=1): the camera's picture fills the screen; the video keeps a little more at the sides */
+body.space #hudView{width:100vw;height:100dvh;aspect-ratio:auto;object-fit:cover;touch-action:none}#roomFeed{position:fixed;left:0;top:0;width:9px;height:16px;opacity:.01;z-index:1;pointer-events:none}
+body.space{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+.spaceStart{position:fixed;inset:0;z-index:6;background:#15110f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px 28px;text-align:center}.spaceStart[hidden]{display:none}
+.spaceStart h1{font:600 26px/1.2 inherit;font-size:26px;margin:0;text-wrap:balance}.spaceStart p{margin:0;max-width:32ch;font-size:17px;line-height:1.5;color:#e4d9ce;text-wrap:pretty}.spaceStart .ib,.spaceStart .ib:hover{background:var(--gold);color:#2a0f1c;border:0;font-size:17px;font-weight:600;min-height:52px;padding:0 26px;margin-top:8px}.spaceStart .ib[hidden]{display:none}.spaceStart .ib:disabled{opacity:.6}
+.spaceStart small{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:28px;right:28px;font-size:11px;line-height:1.4;color:#a89c90}.spaceStart a{color:inherit}
+.spaceTap{position:fixed;z-index:4;width:54px;height:22px;margin:-11px 0 0 -27px;border:2px solid #fff;border-radius:50%;pointer-events:none;animation:spaceTap .7s ease-out both}@keyframes spaceTap{from{transform:scale(.3);opacity:1}to{transform:scale(1.2);opacity:0}}
 .filmDone{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:14px}.filmDone::backdrop{background:#000b}.filmDone video{display:block;height:min(68dvh,640px);max-width:100%;border-radius:10px;margin:0 auto 12px}.filmDone .row{justify-content:center;flex-wrap:wrap}.filmDone p:empty{display:none}.filmDone p:not([role]){margin-bottom:4px;opacity:.8}.filmDone .row[hidden]{display:none}.filmDone .row+.row{margin-top:8px}.filmDone a.ib{color:var(--ink);text-decoration:none}.filmDone p{margin:0 auto 12px;max-width:34ch;text-align:center;font-size:14px;line-height:1.4}.filmDone video{height:min(56dvh,640px)}.filmTake{display:grid;grid-template-columns:1fr auto;gap:8px}.filmTakes{display:grid;gap:8px;margin-bottom:12px;max-height:60dvh;overflow:auto}
 .filmBar[hidden],.filmPlace[hidden],.filmZones[hidden]{display:none}
 .filmPlace{position:fixed;left:0;right:0;margin:0 auto;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;width:min(94vw,420px);background:#1a0c14e6;color:#fff;border-radius:16px;padding:10px 14px 12px;font-size:14px}.filmPlace p{margin:0 0 6px;text-align:center}.filmPlace label{display:grid;grid-template-columns:44px 1fr 84px;align-items:center;gap:10px;min-height:40px}.filmPlace input{width:100%;accent-color:var(--gold)}.filmPlace small{opacity:.75;font-size:12px}.filmPlace .row{display:flex;justify-content:center;gap:8px;margin-top:6px}.filmPlace .ib{background:#ffffff1f;border-color:#ffffff40;color:#fff}.filmPlace .row{flex-wrap:wrap}.filmPlace .ib[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}.filmPlace .ib.done{background:var(--gold);color:#2a0f1c}
@@ -177,7 +184,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 {let L=null;try{if(new URLSearchParams(location.search).get('brain')==='1'&&parent!==window)L=parent.reinaLens||null}catch(e){}
  if(L){window.LENS=L;document.body.classList.add('hud');window.AudioContext=parent.AudioContext;try{Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:parent.navigator.mediaDevices})}catch(e){}}}
 </script>
-<script>{const q=new URLSearchParams(location.search),f=q.get('film')==='1'||q.get('studio')==='1';if(f||q.get('hud')==='1')document.body.classList.add('hud',...(f?['film']:[]))}</script>
+<script>{const q=new URLSearchParams(location.search),f=q.get('film')==='1'||q.get('studio')==='1'||q.get('space')==='1';if(f||q.get('hud')==='1')document.body.classList.add('hud',...(f?['film']:[]))}</script>
 <script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space: talk on or off. R: fresh take (first hello of the day). + and -: zoom in or out, 0 resets. Left and Right arrows: move her frame to the left, middle or right. Record only her frame.';document.body.appendChild(h)})}</script>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
@@ -357,23 +364,23 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261226183938';
-import {lips,timedReader} from './lipsync.js?v=20261226183938';
-import {fetchBook} from './phones.js?v=20261226183938';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261226183938';
-import {createMystery,wantsMystery} from './mystery.js?v=20261226183938';
-import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261226183938';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261226183938';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261226183938';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261226183938';
-const APP_VERSION='20261226183938';
-import {createFollowups,HEAVY} from './followups.js?v=20261226183938';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261226183938';
-import {jokeNote} from './jokes.js?v=20261226183938';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261226183938';
-import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261226183938';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261226183938';
-import {createPlaces,placeNote,within} from './places.js?v=20261226183938';
+import Anthropic from './anthropic-sdk.js?v=20261226215106';
+import {lips,timedReader} from './lipsync.js?v=20261226215106';
+import {fetchBook} from './phones.js?v=20261226215106';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261226215106';
+import {createMystery,wantsMystery} from './mystery.js?v=20261226215106';
+import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261226215106';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261226215106';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261226215106';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261226215106';
+const APP_VERSION='20261226215106';
+import {createFollowups,HEAVY} from './followups.js?v=20261226215106';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261226215106';
+import {jokeNote} from './jokes.js?v=20261226215106';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261226215106';
+import {mayNeedCheck,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261226215106';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261226215106';
+import {createPlaces,placeNote,within} from './places.js?v=20261226215106';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -993,7 +1000,7 @@ function turnNote(voice){
   else if(ctry&&ctry!=='US')holNote=' The user is in country code '+ctry+'. If today is a major public or cultural holiday there, greet them for it; if not, say nothing about holidays.';
   if(holNote&&hol)S.holWished=today;
  }
- return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':modeNote()+(tourNow?.note||'')+insightCue+placeCue+waitCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||M||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
+ return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${roomNote()}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':modeNote()+(tourNow?.note||'')+insightCue+placeCue+waitCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||M||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['kids','Kids','sons and daughters: names and ages'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
 function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>'Birthday, '+b.who+(b.rel?' ('+b.rel+')':'')+': '+b.md)).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
@@ -1008,6 +1015,11 @@ function askedMove(t){if(!MOVE_ASK.test(t))return null;const n=t.toLowerCase();
  if(/\b(wave|dance|bow|clap|thumbs?|hug|jump|spin|wink|salute|heart|peace sign|flip|nod|shrug)\b/.test(n))return{name:'',ask:n};
  const m=(avatar?.moves||[]).filter(x=>Date.now()-x.at<10*60e3).pop();return m?{name:m.name,take:m.take}:/\b(gesture|move|pose)\b/.test(n)?{name:'',ask:n}:null}
 let moveCue='';
+// in their real room (?space=1) she can come closer or step back when asked
+const COME=/\b(come|walk|get|step|move|stand)\b[^.?!]{0,14}\b(here|closer|over here|to me|next to me|near me|up to me)\b/i,BACK=/\b(back up|back off|step back|move back|go back a|get back|too close|further away|farther away|give me (some )?space)\b/i;
+function roomMove(t){if(!IN_ROOM||!hud?.near)return '';const d=BACK.test(t)?2.6:COME.test(t)?1.1:0;if(!d)return '';
+ return hud.near(d)?` They asked you to ${d>2?'back up':'come closer'}, and you are walking there right now. A few words at most, in your own way.`:` They asked you to ${d>2?'back up':'come closer'}, but you are already there. Say so in a few words.`}
+const roomNote=()=>IN_ROOM?' Right now you are standing in their actual room, life-size, as they see it through their phone. You can walk around in it, come closer, step back and turn to them. You can\'t sit down, touch or carry anything there. Don\'t bring any of this up unless they do.':'';
 function bodyNote(){const m=(avatar?.moves||[]).filter(x=>Date.now()-x.at<5*60e3).slice(-3);return m.length?` Your recent body moves on their screen (yours, so own them if asked): ${m.map(x=>(MOVES[x.name]||[])[x.take]||x.name).join('; ')}.`:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
@@ -1874,7 +1886,8 @@ function interrupt(){
 /* ---------- tour guide ---------- */
 const TOUR_MODEL='claude-opus-5-6'; // one careful look per question (about 1.5 cents); she still talks with the usual model
 const phoneEyes=phoneSource($('tourView'));let filmed=null; // filming page: a chosen video can stand in for the camera
-const eyes={start:async()=>{if(!filmed)return phoneEyes.start();const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
+const IN_ROOM=new URLSearchParams(location.search).get('space')==='1'; // she stands in the room the camera sees (space.js), which has the camera already
+const eyes=IN_ROOM?{start:async()=>{},photo:()=>hud?.photo?.()||null,where:()=>null,stop(){}}:{start:async()=>{if(!filmed)return phoneEyes.start();const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
  photo:()=>phoneEyes.photo(),where:()=>filmed?null:phoneEyes.where(),
  stop(){phoneEyes.stop();const v=$('tourView');if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}filmed=null}};
 const tour=createTour({source:eyes,company:()=>modeOn()!=='tour',onError:(w,e)=>noteErr('tour '+w,e),
@@ -2084,7 +2097,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    // any other reply worth a thought: a "hmm" if she hasn't got her answer ready almost at once
    thinkTurn=!gk&&!need&&!modeSaid&&!songOver()&&voice&&live&&!sceneCalm&&!(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)&&!trailing&&S.userCount-thinkAt>3&&!asksTaste(q0,S.lastTaste?.at)&&worthThought(q0);
    if(thinkTurn)setTimeout(()=>{if(my!==turn||speakingCount||inSpeech||!sure&&!speakGate.open)return;const t=thinkCue();if(t){thinkAt=S.userCount;logCue({kind:'think',text:t})}},350);
-   moveCue='';{const mv=gk||modeSaid?null:askedMove(q0);if(mv&&mv.name){let ok=false;try{ok=avatar?.perform?.(mv.name,mv.take)}catch(e){}moveCue=ok?` They asked you to do a move, and you are doing it right now on their screen: ${MOVES[mv.name][mv.take]}. Go along with it in a few words, in your own way (a little reluctant is fine). Don't describe the move at length.`:''}else if(mv)moveCue=' They asked for a gesture or move you don\'t have (you can do: a finger up, a hand to your chin, a surprised jolt, a hmph). Say in a few words, in your own way, that you don\'t do that one, and offer one you do if it fits. Never say you have no hands or body.'}
+   moveCue='';{const mv=gk||modeSaid?null:askedMove(q0);if(mv&&mv.name){let ok=false;try{ok=avatar?.perform?.(mv.name,mv.take)}catch(e){}moveCue=ok?` They asked you to do a move, and you are doing it right now on their screen: ${MOVES[mv.name][mv.take]}. Go along with it in a few words, in your own way (a little reluctant is fine). Don't describe the move at length.`:''}else if(mv)moveCue=' They asked for a gesture or move you don\'t have (you can do: a finger up, a hand to your chin, a surprised jolt, a hmph). Say in a few words, in your own way, that you don\'t do that one, and offer one you do if it fits. Never say you have no hands or body.';else if(!gk&&!modeSaid)moveCue=roomMove(q0)}
    const kind0=S.game&&S.game.kind,g0=S.game;
    modeOnly=!!modeSaid;
    // a switch of modes is answered by the app itself, at once and without a call
@@ -2572,10 +2585,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261226183938').then(({startHud})=>{
+ import('./hud.js?v=20261226215106').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261226183938').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261226215106').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2671,7 +2685,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261226183938',pct);
+  return unlock('./models/reina.vrm.enc?v=20261226215106',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2688,7 +2702,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261226183938')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261226215106')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2705,9 +2719,10 @@ function spinLine(){
 }
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
-  fetchBook('./pronounce.txt?v=20261226183938'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261226183938'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261226183938'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
-   onReady:()=>{if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
+  const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
+  fetchBook('./pronounce.txt?v=20261226215106'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261226215106'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261226215106'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+   onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
@@ -2715,7 +2730,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261226183938').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261226215106').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
