@@ -1,6 +1,6 @@
 // Reina's backgrounds. Each one is a painted picture that slides a little when she is spun, plus the light that falls on
 // her there. Pictures are made by tools/rooms (see README).
-import { makeFire, flame } from './fire.js?v=20261225230819';
+import { makeFire, flame } from './fire.js?v=20261226000211';
 const V = 13; // raise when any picture in rooms/ changes, so phones drop their cached copy
 
 // light: colour, strength, position (x right, y up, z toward you). key = main light, rim = edge from behind, fill = the room's own glow
