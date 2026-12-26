@@ -39,7 +39,7 @@ They sing and she listens. "Listening mode", "karaoke mode", "can I sing you som
 
 `node tests/listen.mjs` checks all of this with made-up voices, a turned clock and a stand-in for the model.
 
-"Is eye cream bullshit?" gets a yes or no and the reason. A product shown to the camera is searched once (ingredients, reviews, price) before she judges it, and follow-ups keep her first verdict. On the filming pages every recording starts its own chat. `node tests/verdicts.mjs` checks the rules.
+Any real question, on any subject, gets her answer first and then the reason that decides it; hellos and small talk stay short. A product shown to the camera or asked about by name is searched once (ingredients, reviews, price) before she judges it, and follow-ups keep her first verdict. On the filming pages every recording starts its own chat. `node tests/insight.mjs` checks the rules.
 
 ## Tour guide
 

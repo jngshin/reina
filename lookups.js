@@ -9,18 +9,29 @@ const TELLS=/\b(did you (hear|see|know)|have you (heard|seen)|(do|don'?t|did) (y
 // "tell me about the Hollywood Bowl", "what do you know about...": a named place, shop or person
 const ABOUT=/\b(?:[Tt]ell me (?:more )?about|(?:do|what do|have) you (?:ever )?(?:know|heard) (?:about|of)|[Ww]hat'?s|[Ww]hat is|[Ww]here'?s|[Ww]here is) (?:the |a )?[A-Z][a-z]+/;
 const TITLE=/\b(?!(?:I|OK|TV|LA|US|USA|UK|AC|AM|PM|AI|DJ|ID|NYC|LOL|OMG|WTF)\b)[A-Z]{2,}[0-9]*\b|\b[A-Z][A-Za-z]+ (?:\d{1,4}|[IVX]{2,})\b|\b[a-z]Phone\b/;
+// "should I buy a Tesla?", "is the Dyson any good?": something people buy, judged on today's reviews and prices
+const BUY=/\b[Ss]hould (I|i|we) (buy|get|order|switch to|upgrade|try|subscribe)\b|\b(any good|worth (it|buying|getting|the (money|price|hype|upgrade)))\b|\b(is|are) (the |a |an |my |these |those )?[A-Z][\w'’&-]+[^.?!]*\b(good|legit|bullshit|overrated|better|scam)\b|\b(think|thoughts|opinion|feel) (of|about|on) (the |a |an |my )?[A-Z][\w'’&-]+/;
 // she asked for proof, or said she doesn't buy it
 const DOUBT=/\b(proof|prove it|sources?|believe (a word|that|it|you)|don'?t (buy|trust|believe)|need to see (that|it|this)|need (the )?(evidence|receipts)|show me|i('ll| will) believe it when)\b/i;
 // one of their own days, not the world's
 const OWN=/^\W*(i|we|my|our)\b(?![^.?!]*\b(heard|read|saw)\b)/i;
 const TRAIL=/(\.\.\.|…|\b(like|um+|uh+)[.,]?)\s*$/i;
 
-// "is eye cream bullshit?", "does collagen actually work?": a yes or no about an idea. "Is this legit?" is about something in view, and a person is never judged this way
-const JUDGED='(?:total |complete |just |all |kind of |actually |really |basically |even |a |an )*(?:bull ?shit|b\\.?s\\.?|scams?|legit|snake oil|gimmicks?|myths?|hoax|placebo|overrated|overhyped|pseudoscience|nonsense|worth (?:it|the money|the hype)|waste of (?:money|time)|marketing|hype|good for you|bad for you)';
-const IDEA="(?!(?:this|that|it|these|those|he|she|they|you|i|we|there|my|your|his|her|our|their)\\b)[a-z][\\w'’ -]{1,60}?";
-const VERDICT=new RegExp(`\\b(?:is|are) ${IDEA} ${JUDGED}(?![\\w])|\\b(?:do|does|did) ${IDEA} (?:(?:actually|really|even) )?(?:works?|do anything|help)\\b(?! (?:at|for|on|with|in|out|me|you)\\b)|\\b(?:do you think|you think|think) ${IDEA} (?:is|are) ${JUDGED}(?![\\w])|\\b(?:do you think|you think) ${IDEA} (?:(?:actually|really|even) )?works?\\b(?! (?:at|for|on|with|in)\\b)`,'i');
-export const asksVerdict=t=>VERDICT.test(t||'');
-export const verdictNote=` They want a verdict on an idea, with the reason. Open with the answer itself ("Yes.", "No.", "Mostly, yes."): never half and half, never "it depends". Then explain why with real insight: how it works or fails to, and the well-established fact that decides it. Then the one part that is true, or what to do instead. Three or four short sentences, about 50 words. A joke never takes the place of the reason, and don't end by asking them what they think. Use only things that are widely known, and make up no study, number or brand. If you already gave a verdict on it in this conversation, keep it and add a new reason.`;
+// A real question gets a real answer, whatever it is about and however it is put. So this lists what does NOT count: hellos, checks that she
+// is there, her day, the clock, asking her to do something, a "what?". Everything else that asks, or puts an opinion to her, does.
+const ASKS=/\?|^\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|wait)\W+)*(is|are|do|does|did|was|were|would|could|has|have)\b(?! (a|an|the|you) (good|great|nice))|\b(what|why|how|who|which|when|where|should i|explain|tell me|(your|any) (thoughts?|opinion|take)|convince me|i wonder|wondering|curious|settle (a|this))\b/i;
+const OPINES=/\b(i (really |honestly |don'?t |do )?(think|believe|bet)|in my opinion|if you ask me|(is|are) (so |way |totally |actually )?(overrated|underrated|better than|worse than|bullshit|a scam))\b/i;
+const CHAT=new RegExp('^\\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|hi|hello|yo|reina|and|but|wait|no|yeah|like)\\W+)*(?:'+[
+ "(?:how|hows|how'?s)\\b[^?]{0,12}\\b(?:you|u|ya|it going|life|things|everything|your (?:day|night|morning|week))\\b[^?]{0,12}(?:doing|been|feeling|holding up|today|tonight)?",
+ "what'?s (?:up|good|new|happening|going on)(?: with you)?", "what are you (?:doing|up to|wearing|saying)[^?]*", "(?:what(?:'?re| are)?|wh?at?)\\W*(?:cha|chu|u|you|ya) (?:doing|up to)[^?]*",
+ "(?:are|r|were) (?:you|u) (?:there|awake|ok|okay|listening|mad|ready|busy|sure|serious|kidding|done|hungry|tired)\\b[^?]*", "(?:can|could|do|did) you (?:hear|see) me\\b[^?]*", "did you (?:eat|sleep|miss me)\\b[^?]*", "do you miss me",
+ "what (?:time|day|date) is it[^?]*", "what'?s (?:the time|today'?s date|the date|your name)", "(?:can|could|will|would) you (?:please )?(?:sing|play|stop|wait|be quiet|call|text|send|open|turn|set|repeat|say)\\b[^?]*",
+ "(?:what|huh|really|why|who|seriously|you know(?: what)?|right|yeah|excuse me|what did you say|say (?:that )?again|what happened|guess what|what'?s wrong(?: with you)?|what the (?:fuck|hell|heck))"].join('|')+')\\W*$','i');
+export function wantsInsight(t){
+ t=(t||'').trim();const n=t.split(/\s+/).filter(Boolean).length;
+ return n>=2&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)&&n>=3||OPINES.test(t)&&n>=4);
+}
+export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your actual answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong about it, the trade-off, the cause, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed before asking. A joke or a mood may dress it but never replaces it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets the fact plus the one thing that makes it interesting. Four or five short sentences, about 55 words, in your own voice. Only what you are sure of: no invented studies, numbers or names, and if you don't know, say which part you don't know. Stay with a verdict you already gave in this chat unless they give you a good reason, and add something new each time. If it is only banter, small talk or about your day, forget all this and stay short; if they are hurting, be on their side first.`;
 
 export const trailedOff=t=>TRAIL.test((t||'').trim());
 export const doubted=t=>DOUBT.test(t||'');
@@ -31,12 +42,12 @@ export function mayNeedCheck(t,lastReply){
  if(n<2||/^\W*(uh,? |um,? )*(hey|hi|hello|bye|thanks|thank you|good (morning|night|evening))\b[^?]*$/i.test(t)&&n<7)return false;
  if(doubted(lastReply)&&n>=3&&!trailedOff(t))return true;
  if(trailedOff(t)&&!TITLE.test(t))return false;
- if(TITLE.test(t)||ABOUT.test(t))return true;
+ if(TITLE.test(t)||ABOUT.test(t)||BUY.test(t))return true;
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
-const SCHEMA={type:'object',properties:{why:{type:'string'},need:{type:'string',enum:['search','place','have','ask','none']},query:{type:'string'}},required:['why','need','query'],additionalProperties:false};
-// -> {need:'search'|'have'|'ask'|'none', query}
+const SCHEMA={type:'object',properties:{why:{type:'string'},need:{type:'string',enum:['search','place','product','have','ask','none']},query:{type:'string'}},required:['why','need','query'],additionalProperties:false};
+// -> {need:'search'|'place'|'product'|'have'|'ask'|'none', query}
 export async function needsCheck({text,talk,had,today,ask}){
  const j=await ask(`Today is ${today}. Reina, a companion character, is talking with someone. Her own knowledge is months out of date. Decide whether she must check something online before she answers their last message.
 Recent talk:
@@ -47,12 +58,13 @@ why: under 15 words.
 need:
 - "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
 - "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like.
+- "product": they ask about, or want her opinion of, or whether to get, one particular thing with a brand or model name that people buy, drive, use or subscribe to. Not a whole kind of thing (eye cream, electric cars): that is "none". Not a film, book, song or game.
 - "have": the same, but the facts above already cover it.
 - "ask": a word was clearly garbled, so it is impossible to tell what they mean. If the main subject is still clear, don't use this.
 - "none": everything else: chat, feelings, their own life, jokes, opinions, history and general knowledge that doesn't change.
-query: for "search", the web search to run, in under 12 words, about the subject itself; for "place", only its name, with the city if they said it; otherwise empty.`,SCHEMA);
- const need=['search','place','have','ask'].includes(j?.need)?j.need:'none';
- return (need==='search'||need==='place')&&!j.query?{need:'none',query:''}:{need,query:String(j?.query||'').slice(0,120)};
+query: for "search", the web search to run, in under 12 words, about the subject itself; for "place", only its name, with the city if they said it; for "product", only its brand and name; otherwise empty.`,SCHEMA);
+ const need=['search','place','product','have','ask'].includes(j?.need)?j.need:'none';
+ return (need==='search'||need==='place'||need==='product')&&!j.query?{need:'none',query:''}:{need,query:String(j?.query||'').slice(0,120)};
 }
 
 /* ---------- her words ---------- */
