@@ -7,7 +7,7 @@
 //   ?studio=1  the filming page without a camera: only her, filling the frame in one of her rooms, as in ?clip=1.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261225230819';
+import { makeFire, flame } from './fire.js?v=20261226000022';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 export const FILM = ROOM || q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
