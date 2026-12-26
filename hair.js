@@ -16,7 +16,7 @@ const LAYERS = {
 const TRAIL = 0.5; // how much of a drag-to-spin her hair is left behind by: 0 = it turns stiffly with her, 1 = it stays where it was
 // calm: in a real room she walks and turns on her own feet, and hair that is thrown about there looks wrong beside real things.
 // It answers faster, settles without overshooting, bends less and is hardly left behind by a turn.
-const CALM = { rate: 1.9, damp: 1, wind: 0.6, bend: 0.3, trail: 0 };
+const CALM = { rate: 2.6, damp: 1, wind: 0.6, bend: 0.3, trail: 0 };
 const DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0);
 
 export function makeHair(vrm, calm = false) {

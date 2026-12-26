@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261226233601';
-import { makeHabits } from './habits.js?v=20261226233601';
-import { makeHands, makeTalk } from './hands.js?v=20261226233601';
-import { makeCreases } from './creases.js?v=20261226233601';
-import { makeMouth, EXTRA } from './mouth.js?v=20261226233601';
-import { makeLayers } from './layers.js?v=20261226233601';
-import { makeRoomLight } from './roomlight.js?v=20261226233601';
-import { makeHair } from './hair.js?v=20261226233601';
-import { makeTie } from './tie.js?v=20261226233601';
-import { makeStance, STAND } from './stance.js?v=20261226233601';
-import { makeSit, SEAT } from './sit.js?v=20261226233601';
-import { makeGait, JOG } from './gait.js?v=20261226233601';
-import { makeEyes } from './eyes.js?v=20261226233601';
-import { makeReactions } from './reactions.js?v=20261226233601';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261226233601';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226233601';
+import { SHAPES } from './lipsync.js?v=20261226235946';
+import { makeHabits } from './habits.js?v=20261226235946';
+import { makeHands, makeTalk } from './hands.js?v=20261226235946';
+import { makeCreases } from './creases.js?v=20261226235946';
+import { makeMouth, EXTRA } from './mouth.js?v=20261226235946';
+import { makeLayers } from './layers.js?v=20261226235946';
+import { makeRoomLight } from './roomlight.js?v=20261226235946';
+import { makeHair } from './hair.js?v=20261226235946';
+import { makeTie } from './tie.js?v=20261226235946';
+import { makeStance, STAND } from './stance.js?v=20261226235946';
+import { makeSit, SEAT } from './sit.js?v=20261226235946';
+import { makeGait, JOG } from './gait.js?v=20261226235946';
+import { makeEyes } from './eyes.js?v=20261226235946';
+import { makeReactions } from './reactions.js?v=20261226235946';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261226235946';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226235946';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -306,18 +306,22 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       if (/Arm|Shoulder/.test(n)) b.quaternion.slerp(joint(w.gait, n, w.cycle, turned, false, w.big * (w.gait.swing || 1.4)), w.arms), /UpperArm/.test(n) && b.quaternion.premultiply(turned.setFromEuler(carry.set((w.gait.run ? 0 : BACK) * w.arms, (n[0] === 'l' ? 1 : -1) * (w.gait.open || 0) * w.arms, (n[0] === 'l' ? 1 : -1) * (w.gait.out ?? OUT) * w.arms))); // carried a little out and back, or her cuffs brush through her jacket
       else b.quaternion.multiply(joint(w.gait, n, w.cycle, turned, true, w.big * go)), n === 'spine' && w.gait.lean && (b.rotation.x += w.gait.lean * DEG * w.big * go);
     }
+    // each hand passes beside her jacket, not through it: the wall is an oval around her waist
+    const past = (s, w, body, h, u, wide = BY.wide) => {
+      body.updateWorldMatrix(true, true); const at = body.worldToLocal(h.getWorldPosition(wrist)), z = at.z / BY.deep, wall = Math.abs(z) < 1 ? wide * Math.sqrt(1 - z * z) : 0, short = 0.02 * Math.log(1 + Math.exp((wall - s * at.x) / 0.02));
+      u.quaternion.premultiply(turned.setFromEuler(carry.set(0, 0, s * w * Math.min(0.6, short / Math.max(0.2, 0.1 - at.y)))));
+    };
     if (go && trip?.now.gait.loose) for (const n of ['left', 'right']) { // nothing held up: her shoulders sink, and her hands hang from the wrist and trail behind the swing
       const s = n === 'left' ? 1 : -1, g = trip.now.gait, w = trip.now.arms, d = g.loose * DEG * w, b = bone(n + 'Shoulder'), u = bone(n + 'UpperArm'), h = bone(n + 'Hand'); if (!b || !u || !h) continue;
       b.quaternion.multiply(turned.setFromEuler(carry.set(0, 0, -s * d))); u.quaternion.premultiply(turned.setFromEuler(carry.set(0, 0, s * d)));
       const lag = Math.sin((trip.now.cycle + (s > 0 ? 0 : 0.5) - 0.06) * Math.PI * 2); // how fast this arm swings forward
-      h.quaternion.multiply(turned.setFromEuler(carry.set(0, s * w * trip.now.big * g.trail * DEG * lag, -s * w * 6 * DEG)));
+      h.quaternion.multiply(turned.setFromEuler(carry.set(0, s * w * trip.now.big * g.trail * DEG * lag, s * w * (g.wrist ?? -6) * DEG)));
+      const body = bone('upperChest') || chest; if (body) past(s, w, body, h, u, BY.wide + 0.03);
     }
     if (go && trip?.now.gait.run) for (const n of ['left', 'right']) { // a jog: elbows bent, thumbs up
       const s = n === 'left' ? 1 : -1, w = trip.now.arms, u = bone(n + 'UpperArm'), l = bone(n + 'LowerArm'), h = bone(n + 'Hand'), body = bone('upperChest') || chest; if (!u || !l || !h || !body) continue;
       l.quaternion.multiply(turned.setFromEuler(carry.set(-0.5 * w, 0, 0))); h.quaternion.multiply(turned.setFromEuler(carry.set(-0.7 * w, 0, 0)));
-      // and each hand passes beside her jacket, not through it: the wall is an oval around her waist
-      body.updateWorldMatrix(true, true); const at = body.worldToLocal(h.getWorldPosition(wrist)), z = at.z / BY.deep, wall = Math.abs(z) < 1 ? BY.wide * Math.sqrt(1 - z * z) : 0, short = 0.02 * Math.log(1 + Math.exp((wall - s * at.x) / 0.02));
-      u.quaternion.premultiply(turned.setFromEuler(carry.set(0, 0, s * w * Math.min(0.6, short / Math.max(0.2, 0.1 - at.y)))));
+      past(s, w, body, h, u);
     }
     if (sit) { // her back carries on where her hips lean to, and her arms hang straight down until they reach her lap
       const s = sit.now, bend = (s.chest - s.hips) * DEG / 3; for (const b of [sp, ch, uc]) if (b) b.rotation.x += bend;
