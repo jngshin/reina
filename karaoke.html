@@ -19,14 +19,14 @@ button.main{background:#e0b15e;color:#24121c}button:disabled{opacity:.45;cursor:
 </head>
 <body><main>
 <h1>Can Reina sing?</h1>
-<p>A test, not part of her app. Each new take uses about 7 cents or less of your ElevenLabs credit. Takes are saved in this browser and replay for free.</p>
+<p>A test, not part of her app. Nothing is spent until you press a button marked with a price, which comes out of your ElevenLabs credit. Takes are saved in this browser and replay for free.</p>
 <div id="keybox" hidden><label for="key">This browser doesn't have your ElevenLabs key yet. Paste it here:</label><input id="key" type="password" autocomplete="off"><p>It is saved in this browser only, in the same place Reina's app keeps it, and is only sent to ElevenLabs.</p></div>
 <p id="msg" role="status"></p>
 
 <div class="card"><h2>1. Daisy Bell</h2>
 <p>From 1892, so free to use. It is also the first song a computer ever sang.</p>
 <div id="words"></div>
-<div class="row"><button class="main" id="sing">Hear Reina sing it</button><button id="again">New take</button><button id="save">Download</button></div>
+<div class="row"><button class="main" id="sing">Hear Reina sing it</button><button id="again">New take (about 7¢)</button><button id="save">Download</button></div>
 <div class="row"><button id="guide">Hear the robot guide she copies</button></div>
 <label><input type="checkbox" id="band" checked> Play the backing music</label></div>
 
@@ -99,6 +99,7 @@ function draw(){
  const lock=busy||!!rec;
  for(const b of ['sing','guide'])$(b).disabled=lock;
  for(const [b,k] of [['again','daisy'],['save','daisy'],['mine','mine'],['hers','mine'],['hersSave','hers']])$(b).disabled=lock||!takes[k];
+ $('sing').textContent='Hear Reina sing it'+(takes.daisy?' (free)':' (about 7¢)');$('hers').textContent='Hear hers'+(takes.hers?' (free)':' (up to 6¢)');
  $('rec').disabled=busy;$('rec').textContent=rec?'Stop':'Record';
 }
 async function run(what,job){
