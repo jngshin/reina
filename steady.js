@@ -1,8 +1,10 @@
-// Two small tools for the room page (space.js). No 3D library in here, so tests/steady.mjs can run them on their own.
+// Three small tools for the room page (space.js). No 3D library in here, so tests/steady.mjs can run them on their own.
 //   makeSteady  takes the shake of a hand out of the picture. A phone's own camera app does this, a web page's camera doesn't.
 //               The room and Reina are moved as one, so she never slides on the floor.
 //   makeRuler   finds out how big the room really is. The tracking knows the phone's path only up to a scale; the motion sensor
 //               feels the same path in metres. Their ratio is the scale, so nobody has to say how high the phone is held.
+//   makeGround  finds the floor in the points the tracking has mapped. It starts out as a guess, and after a fast turn the
+//               tracking can be a metre off; without this she sinks in, looks too tall, or floats.
 const turn = (q, v) => { // v turned by the quaternion q
   const { x, y, z, w } = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]);
   return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
@@ -75,11 +77,36 @@ export function makeRuler() {
     // metres in one step of the tracking, once several looks in a row agree; null until then
     read(t) {
       if (t < next || path.length < 40 || felt.length < 60) return null; next = t + 0.7;
-      const m = last = measure(); if (!m || m.match < 0.9 || m.force < 0.25) return null; // too little movement to tell
+      const m = last = measure(); if (!m || m.match < 0.85 || m.force < 0.25) return null; // too little movement to tell
       found.push(m.scale); if (found.length > 7) found.shift(); if (found.length < 3) return null;
       const s = [...found].sort((a, b) => a - b), mid = s[s.length >> 1], three = found.slice(-3); return three.every((v) => Math.abs(v / mid - 1) < 0.1) ? { scale: mid, match: m.match, lag: m.lag } : null;
     },
     get last() { return last; },
     reset() { felt = []; path = []; found = []; },
+  };
+}
+
+export function makeGround() {
+  let next = 0, seen = [];
+  // points: [{ position: {x, y, z}, confidence }], cam: [x, y, z], unit: tracking steps in a metre. The floor's height, or null
+  function find(points, cam, unit) {
+    const low = []; for (const { position: p, confidence } of points) { const d = Math.hypot(p.x - cam[0], p.z - cam[2]) / unit, h = (cam[1] - p.y) / unit; if (d < 6 && h > 0.45 && h < 2.6) low.push([h, (0.3 + (confidence || 0)) / (1 + d * d / 6)]); }
+    if (low.length < 12) return null;
+    const bins = new Float64Array(56); for (const [h, w] of low) bins[Math.floor(h / 0.05)] += w; // five centimetres each
+    const sum = (i) => (bins[i - 1] || 0) + bins[i] + (bins[i + 1] || 0); let top = 0; for (let i = 0; i < 56; i++) top = Math.max(top, sum(i));
+    for (let i = 55; i >= 0; i--) { // the lowest thing with many points at one height: a table has them too, but it stands on something
+      if (sum(i) < top * 0.5 || sum(i) < sum(i - 1)) continue;
+      const near = low.filter(([h]) => Math.abs(h - (i + 0.5) * 0.05) < 0.08).sort((a, b) => a[0] - b[0]); if (near.length < 8) return null;
+      const all = near.reduce((s, [, w]) => s + w, 0); let part = 0; for (const [h, w] of near) if ((part += w) >= all / 2) return cam[1] - h * unit;
+    }
+    return null;
+  }
+  return {
+    find,
+    read(t, points, cam, unit) { // the same, once three looks in a row agree
+      if (t < next || !points?.length) return null; next = t + 0.25; const y = find(points, cam, unit); if (y === null) { seen = []; return null; }
+      seen.push(y); if (seen.length > 3) seen.shift(); const s = [...seen].sort((a, b) => a - b); return s.length === 3 && s[2] - s[0] < 0.1 * unit ? s[1] : null;
+    },
+    reset() { seen = []; },
   };
 }
