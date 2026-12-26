@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261226072756';
-import { makeHabits } from './habits.js?v=20261226072756';
-import { makeHands, makeTalk } from './hands.js?v=20261226072756';
-import { makeCreases } from './creases.js?v=20261226072756';
-import { makeMouth, EXTRA } from './mouth.js?v=20261226072756';
-import { makeLayers } from './layers.js?v=20261226072756';
-import { makeRoomLight } from './roomlight.js?v=20261226072756';
-import { makeHair } from './hair.js?v=20261226072756';
-import { makeTie } from './tie.js?v=20261226072756';
-import { makeStance, STAND } from './stance.js?v=20261226072756';
-import { makeEyes } from './eyes.js?v=20261226072756';
-import { makeReactions } from './reactions.js?v=20261226072756';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261226072756';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226072756';
+import { SHAPES } from './lipsync.js?v=20261226183938';
+import { makeHabits } from './habits.js?v=20261226183938';
+import { makeHands, makeTalk } from './hands.js?v=20261226183938';
+import { makeCreases } from './creases.js?v=20261226183938';
+import { makeMouth, EXTRA } from './mouth.js?v=20261226183938';
+import { makeLayers } from './layers.js?v=20261226183938';
+import { makeRoomLight } from './roomlight.js?v=20261226183938';
+import { makeHair } from './hair.js?v=20261226183938';
+import { makeTie } from './tie.js?v=20261226183938';
+import { makeStance, STAND } from './stance.js?v=20261226183938';
+import { makeEyes } from './eyes.js?v=20261226183938';
+import { makeReactions } from './reactions.js?v=20261226183938';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261226183938';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226183938';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -142,7 +142,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too
-    restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 0);
+    restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 1);
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
     onReady?.(vrm);
@@ -278,7 +278,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5), bodyTilt = k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = k * (STAND.turn + STAND.twist) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5), bodyTilt = k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
     if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (k * STAND.twist + idle.body * 0.3) * DEG, lean + k * STAND.spine * DEG);
     if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG, -lean * 0.45 + (move.lean + k * STAND.chest) * DEG);
@@ -333,7 +333,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const wantTurn = drift(9, 0.33) * 2.6 * DEG * calm + (thinking ? 3 * DEG : 0) + (idle.turn || eyeGoalX * 0.25 * own0) * DEG;
     const wantTilt = drift(10, 0.27) * 1.7 * DEG * calm + (shown === 'smug' ? 4 : shown === 'flustered' ? -3 : thinking ? 2.5 : 0) * DEG + attend * 1.2 * DEG + asking * 3 * DEG + (idle.tilt + said.tilt) * DEG;
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
-    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + idle.nod * DEG + inhale * 0.5 * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
+    const own = 1 - 0.6 * move.cover, x = pitch * own + nod + idle.nod * DEG + inhale * 0.5 * DEG - STAND.nod * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
     // her face stays toward you although her body is turned a little
     if (head) head.rotation.set(x * 0.65, y * 0.6 - bodyTurn * 0.5, z * 0.65 - bodyTilt * 0.5);
     if (nk) nk.rotation.set(x * 0.35, y * 0.4 - bodyTurn * 0.5, z * 0.35 - bodyTilt * 0.5);
@@ -344,7 +344,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const arms = { ...said.arms }, a = idle.arm;
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
-    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms); vrm.scene.rotation.y = spin;
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, STAND.arms); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
