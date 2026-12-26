@@ -7,7 +7,7 @@
 //   ?studio=1  the filming page without a camera: only her, filling the frame in one of her rooms, as in ?clip=1.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261226001851';
+import { makeFire, flame } from './fire.js?v=20261226072028';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 export const FILM = ROOM || q.get('film') === '1', HUD = FILM || q.get('hud') === '1';
@@ -156,7 +156,7 @@ const store = (() => {
   };
 })();
 
-// app: { rooms(), light(l), canvas, phase(), live(), talk(), look(), interrupt(), fresh(), sound() , ready(), camera(file or null), video, send(name, blob, progress), note(where, error) }
+// app: { rooms(), light(l), canvas, phase(), live(), talk(), look(), interrupt(), fresh(), take(), sound() , ready(), camera(file or null), video, send(name, blob, progress), note(where, error) }
 export function startHud(app) {
   const words = makeWords(), out = document.createElement('canvas'), g = out.getContext('2d', { alpha: false });
   out.id = 'hudView'; out.width = FILM ? W : D; out.height = FILM ? H : D; document.body.append(out);
@@ -349,6 +349,7 @@ export function startHud(app) {
     rec.onerror = (e) => app.note('film', e.error || e);
     rec.onstop = () => { const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
       kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).finally(() => done(take, new Blob(parts, { type: take.type }))); };
+    app.take?.(); // she forgets what was said before this take
     store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000);
   }
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; };

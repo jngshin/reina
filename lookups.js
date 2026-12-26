@@ -15,6 +15,13 @@ const DOUBT=/\b(proof|prove it|sources?|believe (a word|that|it|you)|don'?t (buy
 const OWN=/^\W*(i|we|my|our)\b(?![^.?!]*\b(heard|read|saw)\b)/i;
 const TRAIL=/(\.\.\.|…|\b(like|um+|uh+)[.,]?)\s*$/i;
 
+// "is eye cream bullshit?", "does collagen actually work?": a yes or no about an idea. "Is this legit?" is about something in view, and a person is never judged this way
+const JUDGED='(?:total |complete |just |all |kind of |actually |really |basically |even |a |an )*(?:bull ?shit|b\\.?s\\.?|scams?|legit|snake oil|gimmicks?|myths?|hoax|placebo|overrated|overhyped|pseudoscience|nonsense|worth (?:it|the money|the hype)|waste of (?:money|time)|marketing|hype|good for you|bad for you)';
+const IDEA="(?!(?:this|that|it|these|those|he|she|they|you|i|we|there|my|your|his|her|our|their)\\b)[a-z][\\w'’ -]{1,60}?";
+const VERDICT=new RegExp(`\\b(?:is|are) ${IDEA} ${JUDGED}(?![\\w])|\\b(?:do|does|did) ${IDEA} (?:(?:actually|really|even) )?(?:works?|do anything|help)\\b(?! (?:at|for|on|with|in|out|me|you)\\b)|\\b(?:do you think|you think|think) ${IDEA} (?:is|are) ${JUDGED}(?![\\w])|\\b(?:do you think|you think) ${IDEA} (?:(?:actually|really|even) )?works?\\b(?! (?:at|for|on|with|in)\\b)`,'i');
+export const asksVerdict=t=>VERDICT.test(t||'');
+export const verdictNote=` They want a verdict on an idea, with the reason. Open with the answer itself ("Yes.", "No.", "Mostly, yes."): never half and half, never "it depends". Then explain why with real insight: how it works or fails to, and the well-established fact that decides it. Then the one part that is true, or what to do instead. Three or four short sentences, about 50 words. A joke never takes the place of the reason, and don't end by asking them what they think. Use only things that are widely known, and make up no study, number or brand. If you already gave a verdict on it in this conversation, keep it and add a new reason.`;
+
 export const trailedOff=t=>TRAIL.test((t||'').trim());
 export const doubted=t=>DOUBT.test(t||'');
 
