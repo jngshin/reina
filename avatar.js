@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261226215106';
-import { makeHabits } from './habits.js?v=20261226215106';
-import { makeHands, makeTalk } from './hands.js?v=20261226215106';
-import { makeCreases } from './creases.js?v=20261226215106';
-import { makeMouth, EXTRA } from './mouth.js?v=20261226215106';
-import { makeLayers } from './layers.js?v=20261226215106';
-import { makeRoomLight } from './roomlight.js?v=20261226215106';
-import { makeHair } from './hair.js?v=20261226215106';
-import { makeTie } from './tie.js?v=20261226215106';
-import { makeStance, STAND } from './stance.js?v=20261226215106';
-import { makeEyes } from './eyes.js?v=20261226215106';
-import { makeReactions } from './reactions.js?v=20261226215106';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261226215106';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226215106';
+import { SHAPES } from './lipsync.js?v=20261226222605';
+import { makeHabits } from './habits.js?v=20261226222605';
+import { makeHands, makeTalk } from './hands.js?v=20261226222605';
+import { makeCreases } from './creases.js?v=20261226222605';
+import { makeMouth, EXTRA } from './mouth.js?v=20261226222605';
+import { makeLayers } from './layers.js?v=20261226222605';
+import { makeRoomLight } from './roomlight.js?v=20261226222605';
+import { makeHair } from './hair.js?v=20261226222605';
+import { makeTie } from './tie.js?v=20261226222605';
+import { makeStance, STAND } from './stance.js?v=20261226222605';
+import { makeEyes } from './eyes.js?v=20261226222605';
+import { makeReactions } from './reactions.js?v=20261226222605';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261226222605';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226222605';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -116,6 +116,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     place();
   }
   let baseDist = 1;
+  const WALK = 1.2; // how fast she walks, times walk.js's own pace (0.83 m a second)
   let walker = null, trip = null, tripT = 0, turnWait = 0, aimYaw = 0, aimPitch = 0, legsGo = 0;
   const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = view ? view.zoom : 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
   function place() { if (space) return; const cy = CLIP || view ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
@@ -282,7 +283,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead) }), go = legsGo, still = 1 - go, st = (trip?.now.stride || 0) * go, bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * WALK) }), go = legsGo, still = 1 - go, st = (trip?.now.stride || 0) * go, bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
     if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (still * k * STAND.twist + idle.body * 0.3 + st * 5) * DEG + aimYaw * 0.08, lean + still * k * STAND.spine * DEG);
     if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, (idle.body * 0.2 + st * 6) * DEG + aimYaw * 0.1, -lean * 0.45 + (move.lean + still * k * STAND.chest) * DEG);
@@ -573,7 +574,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   const lookWay = new THREE.Vector3();
   function stepSpace(dt) {
     if (trip) {
-      tripT += dt; const p = trip.now = trip.at(tripT); spotNow.x = p.x; spotNow.z = p.z; spotNow.h = p.h; legsGo = p.go;
+      tripT += dt * WALK; const p = trip.now = trip.at(tripT); spotNow.x = p.x; spotNow.z = p.z; spotNow.h = p.h; legsGo = p.go;
       if (tripT >= trip.length) { Object.assign(spotNow, trip.to); trip = null; legsGo = 0; space.arrived?.(); }
     }
     yaw = spotNow.h; rig.position.set(-spotNow.x, 0, -spotNow.z); rig.updateMatrixWorld(true);

@@ -1,5 +1,5 @@
 // node tests/insight.mjs : every real question gets insight, chat stays short, a product gets looked up, and she keeps to what she said.
-import { wantsInsight, mayNeedCheck, needsCheck } from '../lookups.js';
+import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck } from '../lookups.js';
 import { createPlaces, placeNote, productPrompt } from '../places.js';
 import { asksToLook, createTour } from '../tour.js';
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
@@ -9,6 +9,14 @@ for (const t of ['should I buy a Tesla?', 'is the Dyson Airwrap any good?', 'wha
 for (const t of ['is it going to rain on us', 'what do you think about marriage?', 'why do people like camping?']) ok(!mayNeedCheck(t, ''), 'no product: ' + t);
 { const j = await needsCheck({ text: 'should I buy a Tesla?', talk: '', today: 'x', ask: async () => ({ need: 'product', query: 'Tesla Model 3' }) }); ok(j.need === 'product' && j.query === 'Tesla Model 3', 'a product by name is looked up'); }
 ok(asksToLook('Like, what do you think about this?'), 'a product held up is looked at');
+
+// something in the room, asked about in any words: she takes a look first (Dec 26: she claimed to see an air cleaner she never looked at)
+for (const t of ['What are your thoughts on, um, my, uh, air cleaning machine?', 'But what about the specific brand?', 'is this plant dying?']) ok(mayNeedLook(t), 'may need a look: ' + t);
+for (const t of ['No, take a look.', 'have a look at this']) ok(asksToLook(t), 'told to look: ' + t);
+for (const t of ['When I look at my friends, they all have kids', "I'll take a look later"]) ok(!asksToLook(t), 'not told to look: ' + t);
+{ let p = ''; const ask = async (q) => { p = q; return { need: 'look', query: '' }; }, q = { text: 'what about my air cleaner?', talk: '', today: 'x', ask };
+  let j = await needsCheck({ ...q, camera: true }); ok(j.need === 'look' && /- "look"/.test(p), 'camera on: she can choose to look');
+  j = await needsCheck({ ...q, camera: false }); ok(j?.need !== 'look' && !/- "look"/.test(p), 'camera off: a look is never offered'); }
 
 const KIEHLS = "Kiehl's Super Multi-Corrective Eye Treatment", store = {}, asked = []; let answer = 'NOTES: a plain moisturizer does the same.';
 const P = createPlaces({ store: () => store, search: async (q) => { asked.push(q); if (!answer) throw new Error('down'); return answer; } });
