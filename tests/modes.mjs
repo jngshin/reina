@@ -16,7 +16,7 @@ for (const [t, now, want] of C) { const got = show(readSwitch(t, now)); ok(got =
 ok(restOf("game mode, and let's do trivia") === ", and let's do trivia", 'rest: ' + restOf("game mode, and let's do trivia"));
 for (const t of ["what's around here?", 'where should we go next?', 'anything worth seeing nearby?', 'show me around']) ok(asksAround(t), 'around: ' + t);
 for (const t of ['any good restaurants nearby?', "what's that building?", 'when was it built']) ok(!asksAround(t), 'not around: ' + t);
-ok(asksToLook("what's that building?"), 'still looks'); ok(/tour guide mode and game mode/.test(MODE_LIST), MODE_LIST);
+ok(asksToLook("what's that building?"), 'still looks'); ok(/tour guide mode, game mode and listening mode/.test(MODE_LIST), MODE_LIST);
 // done playing? after "Another round?"
 const after = (t, her = 'You got it. It was Coconut, on question fourteen. Another round?') => playDone(t, { offered: OFFERED.test(her), noMore: NO_MORE });
 for (const t of ['No.', 'Nah, I\'m good.', 'no thanks', 'maybe later', "I'm done", 'not right now', "I don't want to play anymore", "I'm not doing another round", "okay that's enough for tonight", "no, let's just talk", 'I gotta go']) ok(after(t), 'done: ' + t);

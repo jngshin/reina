@@ -31,6 +31,14 @@ She can be asked into a mode ("get into tour guide mode", "become my tour guide"
 
 Switches are saved in the session file (`modes`, and replies per mode in `modeTurns`) and marked in the transcript. `node tests/modes.mjs` checks which sentences switch what.
 
+## Listening mode
+
+They sing and she listens. "Listening mode", "karaoke mode", "can I sing you something?" or a yes after she has offered turns it on. Asked to sing, or about karaoke, she says she can't sing but would be happy to listen.
+
+`listen.js` decides, for each stretch of sound, whether it was singing or talking. Its ear measures how much of the voice sits on held notes; when that isn't clear, a small model call reads the words. Talk before the song gets a normal, short answer. Once a song has started she says nothing. After 2.3 seconds of quiet a small call asks whether that was a natural end, and after 5.5 seconds it is over either way; talking to her ends it at once. She then gives a compliment based only on the words and what the ear measured, and asks what the song was unless they had said. The lyrics go into that one answer's instructions and are not saved.
+
+`node tests/listen.mjs` checks all of this with made-up voices, a turned clock and a stand-in for the model.
+
 ## Tour guide
 
 `tour.js` lets her see through a camera. Tour guide mode opens the phone's back camera and position, puts the view behind her and moves her to the corner. Without a camera the mode still works from what you tell her. When you ask about something in view, one careful look (Claude Opus 5.6) works out which place it is from the photo, the street and Wikipedia's list of places nearby. Her facts then come only from that place's Wikipedia article, and if the look isn't sure she says so. Other questions reuse the last look. "What's around here?" and places nearby asked for by name are answered from Wikipedia alone, without a photo.

@@ -19,7 +19,7 @@ canvas{width:100%;max-width:380px;aspect-ratio:1;background:#fff;border-radius:1
 <p><button id="go" type="button">Show the code</button></p>
 </main>
 <script type="module">
-import { pieces } from './handover.js?v=20261226001410';
+import { pieces } from './handover.js?v=20261226001851';
 import qrcode from './vendor/qrcode.js';
 const $ = (i) => document.getElementById(i), g = $('qr').getContext('2d'); let timer = 0, off = 0;
 function hide(text) { clearInterval(timer); clearTimeout(off); timer = 0; $('qr').hidden = true; g.clearRect(0, 0, $('qr').width, $('qr').height); $('go').textContent = 'Show the code'; if (text) $('say').textContent = text; }
