@@ -13,6 +13,7 @@ import { makeRoomLight } from './roomlight.js?v=20261226225201';
 import { makeHair } from './hair.js?v=20261226225201';
 import { makeTie } from './tie.js?v=20261226225201';
 import { makeStance, STAND } from './stance.js?v=20261226225201';
+import { makeGait } from './gait.js?v=20261226225201';
 import { makeEyes } from './eyes.js?v=20261226225201';
 import { makeReactions } from './reactions.js?v=20261226225201';
 import { makeGlasses, glassesOn } from './glasses.js?v=20261226225201';
@@ -116,7 +117,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     place();
   }
   let baseDist = 1;
-  const WALK = 1.2; // how fast she walks, times walk.js's own pace (0.83 m a second)
+  const WALK = 1; // how fast she walks, times walk.js's own pace (1 m a second)
+  const STRIDE = ['spine', 'chest', 'upperChest', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm'], joint = makeGait(THREE), turned = new THREE.Quaternion(), carry = new THREE.Euler(), OUT = 0.27, BACK = 0.1;
   let walker = null, trip = null, tripT = 0, turnWait = 0, aimYaw = 0, aimPitch = 0, legsGo = 0;
   const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = view ? view.zoom : 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
   function place() { if (space) return; const cy = CLIP || view ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
@@ -283,11 +285,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * WALK) }), go = legsGo, still = 1 - go, st = (trip?.now.stride || 0) * go, bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * WALK) }), go = legsGo, still = 1 - go, bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
-    if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (still * k * STAND.twist + idle.body * 0.3 + st * 5) * DEG + aimYaw * 0.08, lean + still * k * STAND.spine * DEG);
-    if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, (idle.body * 0.2 + st * 6) * DEG + aimYaw * 0.1, -lean * 0.45 + (move.lean + still * k * STAND.chest) * DEG);
-    if (uc) uc.rotation.x = -inhale * 0.7 * DEG;
+    if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (still * k * STAND.twist + idle.body * 0.3) * DEG + aimYaw * 0.08, lean + still * k * STAND.spine * DEG);
+    if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG + aimYaw * 0.1, -lean * 0.45 + (move.lean + still * k * STAND.chest) * DEG);
+    if (uc) uc.rotation.set(-inhale * 0.7 * DEG, 0, 0);
     // shoulders lift with the breath; arms are never quite still
     const ls = bone('leftShoulder'), rs = bone('rightShoulder'), up = (inhale * 1.9 + idle.shrug * 34 + idle.lift + said.lift + move.lift) * DEG;
     if (ls) ls.rotation.set(0, 0, up); if (rs) rs.rotation.set(0, 0, -up);
@@ -298,8 +300,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
     if (ll) ll.rotation.set(0, -(4 + lf * 10) * DEG, -0.15 + drift(6, 0.19) * 1.5 * DEG); if (rl) rl.rotation.set(0, (4 + rf * 10) * DEG, 0.15 + drift(7, 0.22) * 1.5 * DEG);
 
-    if (go) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { if (!u || !l) continue; // arms swing against her legs, further forward than back
-      const f = -s * st; u.rotation.x -= (f * 17 + 2) * go * DEG; u.rotation.z -= s * 0.07 * go; l.rotation.y -= s * (3 + 9 * Math.max(0, f)) * go * DEG; l.rotation.x -= 0.2 * go; }
+    if (go) for (const n of STRIDE) { // her back, shoulders and arms go along with her steps, as a real walker's do (gait.js)
+      const b = bone(n), w = trip?.now; if (!b || !w) continue;
+      if (/Arm|Shoulder/.test(n)) b.quaternion.slerp(joint(w.gait, n, w.cycle, turned, false, w.big * 1.4), w.arms), /UpperArm/.test(n) && b.quaternion.premultiply(turned.setFromEuler(carry.set(BACK * w.arms, 0, (n[0] === 'l' ? 1 : -1) * OUT * w.arms))); // carried a little out and back, or her cuffs brush through her jacket
+      else b.quaternion.multiply(joint(w.gait, n, w.cycle, turned, true, w.big * go));
+    }
     if (idle.up || idle.fold || idle.swing) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
       if (!u || !l) continue;
       u.rotation.z += s * idle.up * 1.8; u.rotation.x -= idle.up * 0.25 + idle.swing * DEG; u.rotation.y -= s * idle.fore * 0.55; l.rotation.z += s * (idle.fold * 1.35 + idle.up * 0.12);
@@ -342,9 +347,10 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     pitch = ease(pitch, wantPitch, 0.22, dt); turn = ease(turn, wantTurn, 0.22, dt); tilt = ease(tilt, wantTilt, 0.25, dt);
     const own = 1 - 0.6 * move.cover, x = pitch * own + nod + idle.nod * DEG + inhale * 0.5 * DEG - STAND.nod * DEG + move.pitch * DEG - Math.max(0, camTilt) * ABOVE.head, y = turn * own + move.turn * DEG, z = tilt * own + beat * beatTilt - lean * 0.5 + move.tilt * DEG + k * STAND.tilt * DEG * own;
     // her face stays toward you although her body is turned a little
-    const toYou = aimYaw * 0.82 - st * 7 * DEG;
+    const toYou = aimYaw * 0.82;
     if (head) head.rotation.set(x * 0.65 - aimPitch * 0.6, y * 0.6 + toYou * 0.6 - bodyTurn * 0.5, z * 0.65 - bodyTilt * 0.5);
     if (nk) nk.rotation.set(x * 0.35 - aimPitch * 0.4, y * 0.4 + toYou * 0.4 - bodyTurn * 0.5, z * 0.35 - bodyTilt * 0.5);
+    if (go && trip) for (const [n, b] of [['head', head], ['neck', nk]]) b?.quaternion.multiply(joint(trip.now.gait, n, trip.now.cycle, turned, true, trip.now.big * go)); // and her head stays level
 
     // hands: hanging loose, or a waiting habit, or a gesture that goes with her words. She turns under your finger, so
     // where a hand goes is worked out facing forward.
@@ -352,7 +358,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const arms = { ...said.arms }, a = idle.arm;
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
-    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, STAND.arms, still); vrm.scene.rotation.y = spin;
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, STAND.arms, 1 - (trip?.now.arms || 0)); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
@@ -563,7 +569,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function drapeSkirt() {
     for (const { j, rest, leg, legRest, way } of skirt) {
       undo.copy(legRest).multiply(leg.quaternion); down.set(0, -1, 0).applyQuaternion(undo);
-      const push = Math.max(0, Math.min(1, 0.5 + down.z * way * 4)), k = way ? 0.15 + 0.65 * push : 0.35;
+      const push = Math.max(0, Math.min(1, 0.5 + down.z * way * 4)), k = way ? 0.15 + 0.85 * push : 0.35 + 0.4 * Math.min(1, Math.abs(down.z) * 3);
       part.identity().slerp(undo, k); j._initialLocalRotation.copy(undo.invert()).multiply(part).multiply(rest);
     }
   }
