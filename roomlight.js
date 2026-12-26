@@ -3,13 +3,16 @@
 // edge where that light catches her from behind. It is a few sums per pixel in the shaders she already has: no extra pass.
 // fall: from = where the light comes from on screen [x right, y up], near / far = how much of red, green, blue each side
 // keeps, edge = [colour, strength] on the light's side, back = the same on the other side, low = what is left at her
-// waist, shine = the colour of the bright band in her hair
-const PLAIN_FALL = { from: [1, 0.5], near: [1, 1, 1], far: [1, 1, 1], edge: [0xffffff, 0], back: [0xffffff, 0], low: [1, 1, 1], shine: [1, 1, 1] };
+// waist, shine = the colour of the bright band in her hair, flicker = how much a fire makes that light move (0 = still)
+import { flame } from './fire.js?v=20261226000211';
+
+const PLAIN_FALL = { from: [1, 0.5], near: [1, 1, 1], far: [1, 1, 1], edge: [0xffffff, 0], back: [0xffffff, 0], low: [1, 1, 1], shine: [1, 1, 1], flicker: 0 };
 const LAST = 'gl_FragColor = vec4( col, diffuseColor.a );';
 
 export function makeRoomLight(THREE) {
-  const now = { from: new THREE.Vector2(1, 0.5).normalize(), near: new THREE.Vector3(1, 1, 1), far: new THREE.Vector3(1, 1, 1), edge: new THREE.Color(0), back: new THREE.Color(0), low: new THREE.Vector3(1, 1, 1), shine: new THREE.Vector3(1, 1, 1), head: new THREE.Vector3(0, 1.4, 0) };
-  const uniforms = { rlFrom: { value: now.from }, rlNear: { value: now.near }, rlFar: { value: now.far }, rlEdge: { value: now.edge }, rlBack: { value: now.back }, rlLow: { value: now.low }, rlShine: { value: now.shine }, rlHead: { value: now.head } };
+  const now = { from: new THREE.Vector2(1, 0.5).normalize(), near: new THREE.Vector3(1, 1, 1), far: new THREE.Vector3(1, 1, 1), edge: new THREE.Color(0), back: new THREE.Color(0), low: new THREE.Vector3(1, 1, 1), shine: new THREE.Vector3(1, 1, 1), head: new THREE.Vector3(0, 1.4, 0), flicker: 0 };
+  const lit = { near: now.near.clone(), edge: now.edge.clone(), shine: now.shine.clone() }, calm = window.matchMedia?.('(prefers-reduced-motion:reduce)').matches; // what the shaders see: the light at this moment
+  const uniforms = { rlFrom: { value: now.from }, rlNear: { value: lit.near }, rlFar: { value: now.far }, rlEdge: { value: lit.edge }, rlBack: { value: now.back }, rlLow: { value: now.low }, rlShine: { value: lit.shine }, rlHead: { value: now.head } };
   const spot = new THREE.Vector3(), way = new THREE.Vector2(), hue = new THREE.Color();
 
   function wear(vrm, headY) {
@@ -38,11 +41,17 @@ export function makeRoomLight(THREE) {
       m.needsUpdate = true;
     }
   }
+  // a fire's light moves: called for every picture drawn of her
+  function live(s) {
+    const k = s === undefined ? 1 : 1 + now.flicker * (flame(s) - 1); lit.near.copy(now.near).multiplyScalar(k); lit.edge.copy(now.edge).multiplyScalar(1 + 2.2 * (k - 1)); lit.shine.copy(now.shine).multiplyScalar(k);
+  }
   // move toward a room's light by k (0 to 1)
   function shine(fall = PLAIN_FALL, k) {
+    now.flicker += ((calm ? 0 : fall.flicker || 0) - now.flicker) * k;
     now.from.lerp(way.set(...fall.from).normalize(), k);
     for (const n of ['near', 'far', 'low', 'shine']) now[n].lerp(spot.set(...fall[n]), k);
     for (const n of ['edge', 'back']) now[n].lerp(hue.set(fall[n][0]).multiplyScalar(fall[n][1]), k);
+    live();
   }
-  return { wear, shine };
+  return { wear, shine, live };
 }

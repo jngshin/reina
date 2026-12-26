@@ -6,6 +6,8 @@ const RECENT=/\b(released?|release date|came out|comes? out|coming out|dropped|l
 // "did you hear...", "you know that people already...", "do you know the game..."
 const TELLS=/\b(did you (hear|see|know)|have you (heard|seen)|(do|don'?t|did) (you|ya) know (the|this|that|about|if)|you know (that|about|how|people)|you heard|i (just )?(heard|read|saw) (that|about|they|people|on|some))\b/i;
 // "Halo 7", "iPhone 18", "PS5": a name with a number, or a name in capitals
+// "tell me about the Hollywood Bowl", "what do you know about...": a named place, shop or person
+const ABOUT=/\b(?:[Tt]ell me (?:more )?about|(?:do|what do|have) you (?:ever )?(?:know|heard) (?:about|of)|[Ww]hat'?s|[Ww]hat is|[Ww]here'?s|[Ww]here is) (?:the |a )?[A-Z][a-z]+/;
 const TITLE=/\b(?!(?:I|OK|TV|LA|US|USA|UK|AC|AM|PM|AI|DJ|ID|NYC|LOL|OMG|WTF)\b)[A-Z]{2,}[0-9]*\b|\b[A-Z][A-Za-z]+ (?:\d{1,4}|[IVX]{2,})\b|\b[a-z]Phone\b/;
 // she asked for proof, or said she doesn't buy it
 const DOUBT=/\b(proof|prove it|sources?|believe (a word|that|it|you)|don'?t (buy|trust|believe)|need to see (that|it|this)|need (the )?(evidence|receipts)|show me|i('ll| will) believe it when)\b/i;
@@ -22,7 +24,7 @@ export function mayNeedCheck(t,lastReply){
  if(n<2||/^\W*(uh,? |um,? )*(hey|hi|hello|bye|thanks|thank you|good (morning|night|evening))\b[^?]*$/i.test(t)&&n<7)return false;
  if(doubted(lastReply)&&n>=3&&!trailedOff(t))return true;
  if(trailedOff(t)&&!TITLE.test(t))return false;
- if(TITLE.test(t))return true;
+ if(TITLE.test(t)||ABOUT.test(t))return true;
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
@@ -36,7 +38,7 @@ Their last message (speech recognition, words may be misheard): "${text}"
 Facts she already looked up in this talk: ${had||'none'}
 why: under 15 words.
 need:
-- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist.
+- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular place, business, neighborhood, event or person she would otherwise describe vaguely: she must not make up what it is like.
 - "have": the same, but the facts above already cover it.
 - "ask": a word was clearly garbled, so it is impossible to tell what they mean. If the main subject is still clear, don't use this.
 - "none": everything else: chat, feelings, their own life, jokes, opinions, history and general knowledge that doesn't change.
@@ -54,14 +56,17 @@ const FAKEFAV=/\bmy (own |personal |absolute |all[- ]time |new |second |total )*
 // a demand for proof, not a mention of it ("the evidence says you're right" stays)
 const ASKPROOF=/\b(show|give|send|bring|get|find) me\b[^.?!]*\b(proof|sources?|evidence|receipts|link|it|that)\b|\b(need|want|waiting for|like|you have|you'?ve got|you got) (to see )?(some |any |the |a |an |actual |real |hard )*(proof|sources?|evidence|receipts)\b(?! (that|for|of) (i|we)\b)|\bneed to see (that|it|this)\b|\b(where'?s|where is|what'?s|what is) (the|your) (proof|source|evidence)\b|^\W*(proof|sources?|evidence|receipts)\W*$|\bprove it\b/i;
 
+// "I'm looking at the car", "let me take another look": only true when a photo was taken for this reply
+const CLAIMLOOK=/\b(i'?m|i am) (still |just |already )?(looking|taking (a|another)( \w+)? look)\b(?! (for(?!ward)|forward|after|into|up|out)\b)|\blet me (take|have|get) (a|another)( \w+)? look\b|\blooking (again|now|at it now)\b/i;
+
 // drops the sentences that break one of these; if nothing is left, a plain line takes their place
-export function tidy(t,{askedProof=false,live=false,drop=null}={}){
+export function tidy(t,{askedProof=false,live=false,drop=null,noLook=false}={}){
  // "roommate" is what they are to each other, not a name for them
  t=t.replace(/,\s*(?:roommate|room ?mate|roomie|roomy)(?=\s*(?:[.,!?…—"”]|$))/gi,'').replace(/(^|[.!?…]\s+)(?:roommate|roomie),\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase());
- const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||!!drop&&drop(x);
+ const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||!!drop&&drop(x);
  const all=sents(t);if(!all.some(bad))return t;
  const kept=all.filter(x=>!bad(x)).join('').trim();
  if(kept)return kept;
  if(live)return '';
- return all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
+ return noLook&&all.some(x=>CLAIMLOOK.test(x))?'Show me again?':all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
 }

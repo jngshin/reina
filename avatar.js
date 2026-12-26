@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261225211030';
-import { makeHabits } from './habits.js?v=20261225211030';
-import { makeHands, makeTalk } from './hands.js?v=20261225211030';
-import { makeCreases } from './creases.js?v=20261225211030';
-import { makeMouth, EXTRA } from './mouth.js?v=20261225211030';
-import { makeLayers } from './layers.js?v=20261225211030';
-import { makeRoomLight } from './roomlight.js?v=20261225211030';
-import { makeHair } from './hair.js?v=20261225211030';
-import { makeTie } from './tie.js?v=20261225211030';
-import { makeStance, STAND } from './stance.js?v=20261225211030';
-import { makeEyes } from './eyes.js?v=20261225211030';
-import { makeReactions } from './reactions.js?v=20261225211030';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261225211030';
-import { PLAIN_LIGHT } from './rooms.js?v=20261225211030';
+import { SHAPES } from './lipsync.js?v=20261226000211';
+import { makeHabits } from './habits.js?v=20261226000211';
+import { makeHands, makeTalk } from './hands.js?v=20261226000211';
+import { makeCreases } from './creases.js?v=20261226000211';
+import { makeMouth, EXTRA } from './mouth.js?v=20261226000211';
+import { makeLayers } from './layers.js?v=20261226000211';
+import { makeRoomLight } from './roomlight.js?v=20261226000211';
+import { makeHair } from './hair.js?v=20261226000211';
+import { makeTie } from './tie.js?v=20261226000211';
+import { makeStance, STAND } from './stance.js?v=20261226000211';
+import { makeEyes } from './eyes.js?v=20261226000211';
+import { makeReactions } from './reactions.js?v=20261226000211';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261226000211';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226000211';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -33,7 +33,7 @@ const MOOD_FACE = { happy: 'Joy', angry: 'Angry', sad: 'Sorrow', relaxed: 'Fun',
 const PARTS = { eyesWide: 'EYE_Spread', eyesShock: 'EYE_Surprised', eyesSharp: 'EYE_Angry', browStern: 'BRW_Angry', mouthSmile: 'MTH_Fun', mouthPout: 'MTH_Angry', mouthSmall: 'MTH_Small' };
 const MOOD_KEYS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'smug', 'blush', 'gum'];
 
-export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin, onFrame, view }) { // view: how the glasses show her (hud.js)
+export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, onSpin, onFrame, view, manual }) { // view: how the glasses show her (hud.js). manual: whoever made her calls step() and draw() (lens/model.js)
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -142,7 +142,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too
-    restPose(); stance = makeStance(THREE, bone);
+    restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 0);
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
     onReady?.(vrm);
@@ -489,7 +489,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const t0 = performance.now();
     if (clock.update) clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
-    step(dt);
+    step(dt); roomLight.live(now / 1000);
     renderer.render(scene, camera);
     finish?.();
     onFrame?.(yaw, zoom, t);
@@ -523,7 +523,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     vrm.materials?.forEach((m) => m.update?.(dt));
   }
   function stats() { return vrm ? cost.toFixed(1) + ' ms a frame, ' + (gap ? Math.round(1000 / gap) : 0) + ' fps, sharpness ' + ratio.toFixed(2) + (thinHair ? ', light hair' : '') : ''; }
-  requestAnimationFrame(tick);
+  if (!manual) requestAnimationFrame(tick);
 
   // her standing height in metres, from the model's world-space bounds (scale included), floor to top of head/hair
   function height() {
@@ -553,5 +553,5 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  return { setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
+  return { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
 }
