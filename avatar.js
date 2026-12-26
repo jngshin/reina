@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261226072756';
-import { makeHabits } from './habits.js?v=20261226072756';
-import { makeHands, makeTalk } from './hands.js?v=20261226072756';
-import { makeCreases } from './creases.js?v=20261226072756';
-import { makeMouth, EXTRA } from './mouth.js?v=20261226072756';
-import { makeLayers } from './layers.js?v=20261226072756';
-import { makeRoomLight } from './roomlight.js?v=20261226072756';
-import { makeHair } from './hair.js?v=20261226072756';
-import { makeTie } from './tie.js?v=20261226072756';
-import { makeStance, STAND } from './stance.js?v=20261226072756';
-import { makeEyes } from './eyes.js?v=20261226072756';
-import { makeReactions } from './reactions.js?v=20261226072756';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261226072756';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226072756';
+import { SHAPES } from './lipsync.js?v=20261226183938';
+import { makeHabits } from './habits.js?v=20261226183938';
+import { makeHands, makeTalk } from './hands.js?v=20261226183938';
+import { makeCreases } from './creases.js?v=20261226183938';
+import { makeMouth, EXTRA } from './mouth.js?v=20261226183938';
+import { makeLayers } from './layers.js?v=20261226183938';
+import { makeRoomLight } from './roomlight.js?v=20261226183938';
+import { makeHair } from './hair.js?v=20261226183938';
+import { makeTie } from './tie.js?v=20261226183938';
+import { makeStance, STAND } from './stance.js?v=20261226183938';
+import { makeEyes } from './eyes.js?v=20261226183938';
+import { makeReactions } from './reactions.js?v=20261226183938';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261226183938';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226183938';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -142,7 +142,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too
-    restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 0);
+    restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 1);
     if (vrm.lookAt) vrm.lookAt.target = null; // her eyes are steered in moveEyes()
     fit();
     onReady?.(vrm);
@@ -289,8 +289,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const lu = bone('leftUpperArm'), ru = bone('rightUpperArm'), ll = bone('leftLowerArm'), rl = bone('rightLowerArm');
     // Arms hang straight down from a tilted chest. The one on her resting side bends more and lies further forward.
     const lf = 0.5 - 0.5 * k, rf = 0.5 + 0.5 * k; // 1 on the side her weight is off
-    if (lu) lu.rotation.set(drift(3, 0.21) * 1.2 * DEG, (3 - lf * 5) * DEG, -1.22 - STAND.armIn * DEG - up * 0.6 - bodyTilt + drift(2, 0.29) * 0.9 * DEG);
-    if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + STAND.armIn * DEG + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
+    if (lu) lu.rotation.set(drift(3, 0.21) * 1.2 * DEG, (3 - lf * 5) * DEG, -1.22 - up * 0.6 - bodyTilt + drift(2, 0.29) * 0.9 * DEG);
+    if (ru) ru.rotation.set(drift(5, 0.24) * 1.2 * DEG, -(3 - rf * 5) * DEG, 1.22 + up * 0.6 - bodyTilt + drift(4, 0.27) * 0.9 * DEG);
     if (ll) ll.rotation.set(0, -(4 + lf * 10) * DEG, -0.15 + drift(6, 0.19) * 1.5 * DEG); if (rl) rl.rotation.set(0, (4 + rf * 10) * DEG, 0.15 + drift(7, 0.22) * 1.5 * DEG);
 
     if (idle.up || idle.fold || idle.swing) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
