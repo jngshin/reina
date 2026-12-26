@@ -8,12 +8,12 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261226215106';
+import { makeWalk } from './walk.js?v=20261226222605';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
 export function makeSpace({ width, height, note }) {
-  let her = null, kind = '', placed = false, size = 1, lift = 0, tracking = '', started = 0, onFrame = () => {}, onState = () => {}, feed = null, last = 0, session = null;
+  let her = null, kind = '', placed = false, size = 1, posture = 'stand', tracking = '', started = 0, onFrame = () => {}, onState = () => {}, feed = null, last = 0, session = null;
   const eye = { x: 0, y: EYE, z: 0, q: null }, vec = {}; // the camera, in the room's metres
   const now = () => performance.now();
 
@@ -23,8 +23,11 @@ export function makeSpace({ width, height, note }) {
     her = avatar; vec.T = her.camera.position.clone(); vec.D = her.camera.position.clone(); vec.O = her.camera.position.clone(); vec.H = her.camera.position.clone(); // H: where a headset is, in the room's metres
     if (kind !== 'headset') { her.renderer.setPixelRatio(1); her.renderer.setSize(width, height, false); }
   }
-  // the room can be a little off in size or height: pinching and two fingers up or down set that right
-  function aim() { const c = her.camera; c.position.set(eye.x / size, (eye.y - lift) / size, eye.z / size); if (eye.q) c.quaternion.copy(eye.q); c.updateMatrixWorld(true); }
+  // A camera alone can't tell a small room from a big one. What sets the size is how high above the floor the phone was when it
+  // started: the tracking takes that as EYE, and this turns it into the real height, so she comes out at her own. Kept for next time.
+  const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }; try { for (const [k, v] of Object.entries(JSON.parse(localStorage[HOLD] || '{}'))) if (k in held && v > 0.5 && v < 2.6) held[k] = v; } catch (_) {}
+  function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
+  function aim() { const c = her.camera; c.position.set(eye.x / size, eye.y / size, eye.z / size); if (eye.q) c.quaternion.copy(eye.q); c.updateMatrixWorld(true); }
   function forward() { vec.D.set(0, 0, -1).applyQuaternion(her.camera.quaternion); const l = Math.hypot(vec.D.x, vec.D.z) || 1; return [vec.D.x / l, vec.D.z / l]; }
   function put(d = FIRST) { // straight ahead of you, facing you
     const [x, z] = forward(), c = her.camera.position; her.putAt(c.x + x * d, c.z + z * d, Math.atan2(-x, -z)); placed = true; onState();
@@ -143,8 +146,8 @@ export function makeSpace({ width, height, note }) {
   let tap = () => {};
 
   // call this straight from a tap: phones only give the motion sensor and headsets only open the room then
-  async function begin() {
-    if (kind) return kind; started = now();
+  async function begin(how) {
+    if (kind) return kind; started = now(); hold(how);
     if (headsetHere) { await headset(); return kind; }
     const ask = [window.DeviceMotionEvent, window.DeviceOrientationEvent].filter((e) => e?.requestPermission).map((e) => e.requestPermission());
     if ((await Promise.all(ask)).some((a) => a !== 'granted')) throw Object.assign(new Error('motion'), { name: 'MotionDenied' });
@@ -160,8 +163,11 @@ export function makeSpace({ width, height, note }) {
   return {
     view, wear, begin, load, touch, go, near, light, hasHeadset,
     get feed() { return feed; }, get kind() { return kind; }, get placed() { return placed; }, get steady() { return tracking === 'NORMAL'; }, get size() { return size; },
-    fit(s, y) { const was = size; size = Math.min(1.8, Math.max(0.5, s)); if (placed && size !== was) her.putAt(her.spot.x * was / size, her.spot.z * was / size, her.spot.h); lift = Math.min(1.5, Math.max(-1.5, y)); }, get lift() { return lift; },
-    restart() { size = 1; lift = 0; placed = false; tracking = ''; started = now(); again(); },
+    fit(s) { // her size in the picture; her feet stay where they are
+      const was = size; size = Math.min(2.4, Math.max(0.6, s)); if (placed && size !== was) her.putAt(her.spot.x * was / size, her.spot.z * was / size, her.spot.h);
+      held[posture] = EYE / size; try { localStorage[HOLD] = JSON.stringify(held); } catch (_) {}
+    },
+    restart(how) { hold(how); placed = false; tracking = ''; started = now(); again(); },
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
     photo: () => (!feed || session ? Promise.resolve(null) : Promise.race([new Promise((ok) => { wanted = ok; }), new Promise((ok) => setTimeout(() => ok(null), 1500))])),

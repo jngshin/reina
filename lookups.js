@@ -31,6 +31,10 @@ export function wantsInsight(t){
  t=(t||'').trim();const n=t.split(/\s+/).filter(Boolean).length;
  return n>=2&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)&&n>=3||OPINES.test(t)&&n>=4);
 }
+// the camera is on, and this asks or wants something: it may be about a thing in front of them, however they put it
+export function mayNeedLook(t){
+ return / /.test(t)&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)||/\b(look|see|check|show|read|guess)\b/i.test(t));
+}
 export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your actual answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong about it, the trade-off, the cause, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed before asking. A joke or a mood may dress it but never replaces it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets the fact plus the one thing that makes it interesting. Four or five short sentences, about 55 words, in your own voice. Only what you are sure of: no invented studies, numbers or names, and if you don't know, say which part you don't know. Stay with a verdict you already gave in this chat unless they give you a good reason, and add something new each time. If it is only banter, small talk or about your day, forget all this and stay short; if they are hurting, be on their side first.`;
 
 export const trailedOff=t=>TRAIL.test((t||'').trim());
@@ -46,9 +50,10 @@ export function mayNeedCheck(t,lastReply){
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
-const SCHEMA={type:'object',properties:{why:{type:'string'},need:{type:'string',enum:['search','place','product','have','ask','none']},query:{type:'string'}},required:['why','need','query'],additionalProperties:false};
-// -> {need:'search'|'place'|'product'|'have'|'ask'|'none', query}
-export async function needsCheck({text,talk,had,today,ask}){
+const SCHEMA={type:'object',properties:{why:{type:'string'},need:{type:'string',enum:['look','search','place','product','have','ask','none']},query:{type:'string'}},required:['why','need','query'],additionalProperties:false};
+// camera: she can see through their camera, if she takes a look
+// -> {need:'look'|'search'|'place'|'product'|'have'|'ask'|'none', query}
+export async function needsCheck({text,talk,had,today,ask,camera}){
  const j=await ask(`Today is ${today}. Reina, a companion character, is talking with someone. Her own knowledge is months out of date. Decide whether she must check something online before she answers their last message.
 Recent talk:
 ${talk}
@@ -56,14 +61,15 @@ Their last message (speech recognition, words may be misheard): "${text}"
 Facts she already looked up in this talk: ${had||'none'}
 why: under 15 words.
 need:
-- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
+${camera?`- "look": before all others. Their camera is on and she can look through it. They ask about a thing, animal, room or place likely right there with them (my air cleaner, my desk, this outfit), she would have to see it to answer (which brand, what color), or they tell her to look. Not for things elsewhere, plans, feelings or herself.
+`:''}- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
 - "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like.
 - "product": they ask about, or want her opinion of, or whether to get, one particular thing with a brand or model name that people buy, drive, use or subscribe to. Not a whole kind of thing (eye cream, electric cars): that is "none". Not a film, book, song or game.
 - "have": the same, but the facts above already cover it.
 - "ask": a word was clearly garbled, so it is impossible to tell what they mean. If the main subject is still clear, don't use this.
 - "none": everything else: chat, feelings, their own life, jokes, opinions, history and general knowledge that doesn't change.
 query: for "search", the web search to run, in under 12 words, about the subject itself; for "place", only its name, with the city if they said it; for "product", only its brand and name; otherwise empty.`,SCHEMA);
- const need=['search','place','product','have','ask'].includes(j?.need)?j.need:'none';
+ const need=j?.need==='look'?(camera?'look':'none'):['search','place','product','have','ask'].includes(j?.need)?j.need:'none';
  return (need==='search'||need==='place'||need==='product')&&!j.query?{need:'none',query:''}:{need,query:String(j?.query||'').slice(0,120)};
 }
 
