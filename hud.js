@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261226222605';
-import { makeSpace } from './space.js?v=20261226222605';
-import { PLAIN_LIGHT } from './rooms.js?v=20261226222605';
+import { makeFire, flame } from './fire.js?v=20261226225201';
+import { makeSpace } from './space.js?v=20261226225201';
+import { PLAIN_LIGHT } from './rooms.js?v=20261226225201';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -263,6 +263,7 @@ export function startHud(app) {
   }
   function inSpace() { // what the camera sees, and her in it
     const f = space.feed; if (!f) { g.fillStyle = '#15110f'; g.fillRect(0, 0, W, H); return; }
+    const c = space.calm; if (c) { g.translate(W / 2, H / 2); g.scale(c.zoom, c.zoom); g.translate(c.x, c.y); g.rotate(c.roll); g.translate(-W / 2, -H / 2); } // steadied: the room and her together
     const w = f.videoWidth || f.width, h = f.videoHeight || f.height, k = Math.max(W / w, H / h); if (w) g.drawImage(f, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
     const l = space.light(); if (l) { const lit = (c, hex = c[0]) => [[16, 8, 0].reduce((n, s, i) => n | Math.round((hex >> s & 255) * l.tint[i]) << s, 0), c[1] * l.power, c[2]], p = PLAIN_LIGHT; app.light({ key: lit(p.key), rim: lit(p.rim), fill: lit(p.fill), hemi: [p.hemi[0], p.hemi[1], p.hemi[2] * l.power] }); }
     if (space.placed) g.drawImage(app.canvas, 0, 0, W, H);
@@ -359,7 +360,7 @@ export function startHud(app) {
         .finally(() => { if (!card.hidden) both('I’m standing', 'I’m sitting'); });
     };
     space.on({ frame: draw, state() { if (!space.kind) { card.hidden = false; bar.hidden = true; both('Step into the room'); } }, tap: (h) => { if (h?.on === 'her') { if (busy()) app.interrupt(); else app.talk(); } else if (h) space.go(h.x, h.z); } });
-    api.wear = space.wear; api.photo = space.photo; api.near = space.near;
+    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.room = () => space.log;
     // her height: one slider, and her feet stay put. It is remembered, for standing and for sitting
     const sizer = document.createElement('div'); sizer.className = 'filmPlace'; sizer.hidden = true; sizer.setAttribute('role', 'group'); sizer.setAttribute('aria-label', 'Her height');
     sizer.innerHTML = '<p>She’s 5′4″. A normal door is 6′8″, so next to one her head reaches four fifths of the way up.</p><input type="range" min="-0.7" max="1.2" step="0.01" aria-label="Her height"><div class="spaceSize"><span>Shorter</span><button type="button" class="ib done">Done</button><span>Taller</span></div>';

@@ -1,0 +1,31 @@
+// node tests/steady.mjs : the room page's steady picture and its ruler (steady.js), on made-up hands and sensors.
+import { makeSteady, makeRuler } from '../steady.js';
+let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
+class Quat { constructor(q) { this._x = q.x; this._y = q.y; this._z = q.z; this._w = q.w; } get x() { return this._x; } get y() { return this._y; } get z() { return this._z; } get w() { return this._w; } } // like three.js, whose numbers are getters
+const quat = (...a) => new Quat(spin(...a)), spin = (yaw, pitch, roll) => { const m = (p, r) => ({ x: p.w * r.x + p.x * r.w + p.y * r.z - p.z * r.y, y: p.w * r.y - p.x * r.z + p.y * r.w + p.z * r.x, z: p.w * r.z + p.x * r.y - p.y * r.x + p.z * r.w, w: p.w * r.w - p.x * r.x - p.y * r.y - p.z * r.z }); return m(m({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(pitch / 2), y: 0, z: 0, w: Math.cos(pitch / 2) }), { x: 0, y: 0, z: Math.sin(roll / 2), w: Math.cos(roll / 2) }); };
+const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length), steps = (a) => rms(a.slice(1).map((v, i) => v - a[i]));
+
+{ // a trembling hand: the thing she stands on should hold much stiller in the finished picture than in the camera's
+  const S = makeSteady(1080, 1920), f = 1430, raw = [], out = []; let most = 0;
+  for (let i = 0; i < 300; i++) { const t = i / 30, yaw = 0.004 * Math.sin(t * 19) + 0.003 * Math.sin(t * 31 + 1), o = S.step(1 / 30, [0, 1.5, 0], quat(yaw, 0.004 * Math.sin(t * 23), 0), f, f, 2); const at = f * Math.tan(yaw); raw.push(at); out.push((at + o.x) * o.zoom); most = Math.max(most, Math.abs(o.x)); }
+  ok(steps(out.slice(60)) < steps(raw.slice(60)) * 0.35, 'a tremble is mostly gone', (steps(out.slice(60)) / steps(raw.slice(60))).toFixed(2));
+  // the direction is right: the picture is moved against the shake, up and down too
+  const V = makeSteady(1080, 1920); V.step(1 / 30, [0, 0, 0], quat(0, 0, 0), f, f, 2); const o = V.step(1 / 30, [0, 0, 0], quat(0.02, 0, 0), f, f, 2), u = V.step(1 / 30, [0, 0, 0], quat(0, 0.03, 0), f, f, 2);
+  ok(o.x < -12 && o.x > -f * 0.021 && u.y < -12, 'moved the right way', [o.x.toFixed(1), u.y.toFixed(1)]);
+}
+{ // a fast pan and a jump of the tracking: never past the edge
+  const S = makeSteady(1080, 1920); let edge = 0; for (let i = 0; i < 200; i++) { const t = i / 30, o = S.step(1 / 30, [t * 0.5, 1.5 + 0.03 * Math.sin(t * 12), i > 150 ? 3 : 0], quat(t * 1.5, 0.2 * Math.sin(t * 3), 0.05 * Math.sin(t * 9)), 1430, 1430, 2);
+    const s = Math.sin(Math.abs(o.roll)); edge = Math.max(edge, Math.abs(o.x) + 960 * s - 1080 * (o.zoom - 1) / 2, Math.abs(o.y) + 540 * s - 1920 * (o.zoom - 1) / 2); }
+  ok(edge <= 1, 'no black edge', edge.toFixed(1));
+}
+// the ruler: a phone carried by someone, seen by a tracking that thinks it is EYE = 1.5 high, felt by a sensor in metres
+function hold(real, move, { sign = 1, delay = 0.05, shaky = 0.0005, gap = 1 / 28 } = {}) {
+  const R = makeRuler(), k = 1.5 / real; let got = null, at = null; const pos = (t) => move(t), acc = (t) => { const h = 0.004, a = pos(t - h), b = pos(t), c = pos(t + h); return a.map((v, i) => (v - 2 * b[i] + c[i]) / h / h); }, rot = (t) => quat(0.3 + 0.1 * Math.sin(t), -0.2, 0.05), into = (q, v) => { const r = { x: -q.x, y: -q.y, z: -q.z, w: q.w }, [a, b, c] = [2 * (r.y * v[2] - r.z * v[1]), 2 * (r.z * v[0] - r.x * v[2]), 2 * (r.x * v[1] - r.y * v[0])]; return [v[0] + r.w * a + r.y * c - r.z * b, v[1] + r.w * b + r.z * a - r.x * c, v[2] + r.w * c + r.x * b - r.y * a]; };
+  let tp = 0; for (let t = 0; t < 14; t += 1 / 60) { R.feel(t, into(rot(t), acc(t)).map((v) => sign * (v + 0.05 * noise()) + 0.04), rot(t - delay)); while (tp + delay < t) { R.see(tp + delay, pos(tp).map((v) => v * k + shaky * noise())); tp += gap * (0.8 + 0.4 * rnd()); } const g = R.read(t); if (g) { got = g; at ??= t; } }
+  return got && { held: 1.5 * got.scale, at, match: got.match };
+}
+const walk = (t) => [0.02 * Math.sin(t * 5.6), 1.4 + 0.018 * Math.sin(t * 11.2) + 0.004 * Math.sin(t * 22), 0.9 * t], sway = (t) => [0.05 * Math.sin(t * 4.1), 1.1 + 0.02 * Math.sin(t * 5.3), 0.03 * Math.sin(t * 3.7)], still = (t) => [0.002 * Math.sin(t * 2), 1.2, 0.001 * Math.sin(t * 5)];
+for (const [name, real, move, o] of [['standing and walking', 1.45, walk, {}], ['sitting, moving the phone about', 1.08, sway, {}], ['an iPhone, which counts the other way', 1.45, walk, { sign: -1 }], ['slow pictures', 1.3, walk, { gap: 1 / 21, delay: 0.09 }]]) { const r = hold(real, move, o); ok(r && Math.abs(r.held / real - 1) < 0.05, name, r && `${r.held.toFixed(2)} for ${real} m after ${r.at.toFixed(1)} s, match ${r.match.toFixed(2)}`); }
+ok(hold(1.45, still) === null, 'a phone held still says nothing');
+console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
