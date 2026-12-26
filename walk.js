@@ -23,19 +23,20 @@ export function makeWalk(feet, G = WALK) {
   function steps(from, to) {
     const p = { ...from }, plants = { left: [{ t: -9, m: 0, ...resting('left', p) }], right: [{ t: -9, m: 0, ...resting('right', p) }], all: [] };
     const far = Math.hypot(to.x - p.x, to.z - p.z), first = wrap((far > 0.45 ? Math.atan2(to.x - p.x, to.z - p.z) : to.h) - p.h);
-    let side = first > 0.1 ? 'left' : 'right', t = 0.36 + SWING * 0.8, there = false, last = false;
+    let side = first > 0.1 ? 'left' : 'right', t = 0.36 + SWING * 0.8, there = false, last = false, straight = 0; // straight: steps taken since she faced the right way
     for (let n = 0; n < 80 && !last; n++) {
       const dx = to.x - p.x, dz = to.z - p.z, left = Math.hypot(dx, dz), way = left > 1e-4 ? Math.atan2(dx, dz) : to.h;
       last = there;
       if (!there) {
-        const want = far > 0.45 && left > STEP * 0.9 ? way : to.h; const bend = wrap(want - p.h); p.h += clamp(bend, (bend > 0) === (side === 'left') ? 65 * DEG : 22 * DEG); // the foot on the inside of a turn opens it, the other one only follows, or her legs would cross
-        const off = Math.abs(wrap(way - p.h)), long = STEP * (n ? 1 : 0.8), go = Math.min(left, off < 0.5 ? (left < 5 * STEP ? left / Math.max(1, Math.ceil(left / long - 0.12)) : long) : off < 1.2 ? 0.3 : far > 0.45 ? 0.1 : 0.22); // the same length all the way, short sideways and backward
+        const want = far > 0.45 && left > STEP * (G.run ? 1.05 : 0.9) ? way : to.h; const bend = wrap(want - p.h); p.h += clamp(bend, (bend > 0) === (side === 'left') ? 65 * DEG : (G.run ? 40 : 22) * DEG); // the foot on the inside of a turn opens it, the other one only follows, or her legs would cross
+        const off = Math.abs(wrap(way - p.h)), long = STEP * (n ? 1 : 0.8), go = G.run && off < 0.5 ? (left < 0.55 * STEP ? left : Math.min(STEP * [0.55, 0.8, 1][Math.min(2, straight++)], left * 0.58)) : Math.min(left, off < 0.5 ? (left < 5 * STEP ? left / Math.max(1, Math.ceil(left / long - 0.12)) : long) : off < 1.2 ? 0.3 : far > 0.45 ? 0.1 : 0.22); // the same length all the way, short sideways and backward; a jog builds up and winds down over a few steps
         p.x += Math.sin(way) * go; p.z += Math.cos(way) * go;
         there = left - go < 1e-3 && Math.abs(wrap(to.h - p.h)) < 1e-3;
       }
-      const spot = (there ? resting : passing)(side, p), was = plants[side].at(-1), m = Math.min(1, Math.hypot(spot.x - was.x, spot.z - was.z) / G.stride) ** 0.8, quick = 0.78 + 0.22 * Math.min(1, m * 1.3); // short steps are quicker too
+      const spot = (there ? resting : passing)(side, p), was = plants[side].at(-1), m = Math.min(1, Math.hypot(spot.x - was.x, spot.z - was.z) / G.stride) ** 0.8, full = Math.min(1, m * 1.6), quick = G.run ? 1.3 - 0.3 * full : 0.78 + 0.22 * Math.min(1, m * 1.3); // short steps are quicker too, but out of a jog they are a calm walk's
       if (n) t += PACE * quick;
-      const plant = { t, m, air: SWING * (n ? quick : 0.8), side, ...spot }; plants[side].push(plant); plants.all.push(plant);
+      const plant = { t, m, air: G.run ? PACE * quick * mix(0.95, SWING / PACE, full) : SWING * (n ? quick : 0.8), side, ...spot }; plants[side].push(plant); plants.all.push(plant);
+      if (m > 0.5) plants.fast = t;
       side = side === 'left' ? 'right' : 'left';
     }
     plants.over = t; return plants;
@@ -46,10 +47,10 @@ export function makeWalk(feet, G = WALK) {
     const l = plants[side]; let i = 0; while (i + 1 < l.length && l[i + 1].t <= t) i++;
     const a = l[i], b = l[i + 1];
     let { x, z, yaw, h } = a, y = 0, pitch = 0, toe = 0;
-    if (i && t - a.t < G.time * 0.3) pitch = tip(G, (t - a.t) / G.time) * a.m; // the heel lands first, then the sole rolls down
+    if (i && t - a.t < G.time * G.duty * 0.6) pitch = tip(G, (t - a.t) / G.time) * a.m; // the heel lands first, then the sole rolls down
     if (b) {
       const lift = b.t - b.air;
-      if (t < lift) { const p = G.duty - (lift - t) / G.time; if (p > 0.3) pitch += tip(G, p) * b.m; toe = -Math.max(0, pitch); } // the heel peels off over the ball of the foot
+      if (t < lift) { const p = G.duty - (lift - t) / G.time; if (p > G.duty * 0.6) pitch += tip(G, p) * b.m; toe = -Math.max(0, pitch); } // the heel peels off over the ball of the foot
       else {
         const k = (t - lift) / b.air, e = along(G, k);
         x = mix(x, b.x, e); z = mix(z, b.z, e); yaw += wrap(b.yaw - yaw) * ss(k, 0.05, 0.95); h += wrap(b.h - h) * ss(k, 0.05, 0.95);
@@ -82,7 +83,7 @@ export function makeWalk(feet, G = WALK) {
       const p = { x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), h: a.h + wrap(b.h - a.h) * k }, big = size(t), cycle = turn(t), hips = hipsAt(G, cycle);
       return { ...p, left: seen(foot(plants, 'left', t), p), right: seen(foot(plants, 'right', t), p), gait: G, cycle, big, hips: { x: hips.x * big, y: hips.y, z: (hips.z + G.ahead + mid.z) * big },
         go: ss(t, 0, 0.5) * (1 - ss(t, length - 0.95, length - 0.05)),
-        arms: ss(t, 0, 1.15) * (1 - ss(t, plants.over - 0.35, length)) }; // her hands take longer to come out from behind her
+        arms: ss(t, 0, 1.15) * (G.run && plants.fast ? 1 - ss(t, plants.fast, Math.min(length, plants.fast + 1.1)) : 1 - ss(t, plants.over - 0.35, length)) }; // her hands take longer to come out from behind her
     }
     return { length, at, to };
   }

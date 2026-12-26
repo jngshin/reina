@@ -13,7 +13,7 @@ import { makeRoomLight } from './roomlight.js?v=20261226225201';
 import { makeHair } from './hair.js?v=20261226225201';
 import { makeTie } from './tie.js?v=20261226225201';
 import { makeStance, STAND } from './stance.js?v=20261226225201';
-import { makeGait } from './gait.js?v=20261226225201';
+import { makeGait, JOG } from './gait.js?v=20261226225201';
 import { makeEyes } from './eyes.js?v=20261226225201';
 import { makeReactions } from './reactions.js?v=20261226225201';
 import { makeGlasses, glassesOn } from './glasses.js?v=20261226225201';
@@ -118,8 +118,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
   let baseDist = 1;
   const WALK = 1; // how fast she walks, times walk.js's own pace (1 m a second)
-  const STRIDE = ['spine', 'chest', 'upperChest', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm'], joint = makeGait(THREE), turned = new THREE.Quaternion(), carry = new THREE.Euler(), OUT = 0.27, BACK = 0.1;
-  let walker = null, trip = null, tripT = 0, turnWait = 0, aimYaw = 0, aimPitch = 0, legsGo = 0;
+  const STRIDE = ['spine', 'chest', 'upperChest', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm'], joint = makeGait(THREE), turned = new THREE.Quaternion(), carry = new THREE.Euler(), OUT = 0.27, BACK = 0.1, BY = { wide: 0.22, deep: 0.2 }, wrist = new THREE.Vector3();
+  let walker = null, jogger = null, trip = null, tripT = 0, turnWait = 0, aimYaw = 0, aimPitch = 0, legsGo = 0;
   const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = view ? view.zoom : 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
   function place() { if (space) return; const cy = CLIP || view ? frameY + 0.235 - 0.325 * clipZ : frameY - 0.06, d = baseDist * zoom; camera.position.set(0, cy + Math.sin(camTilt) * d, Math.cos(camTilt) * d); camera.lookAt(0, cy, 0); }
   const finish = view?.finish?.(THREE, renderer);
@@ -302,8 +302,15 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
 
     if (go) for (const n of STRIDE) { // her back, shoulders and arms go along with her steps, as a real walker's do (gait.js)
       const b = bone(n), w = trip?.now; if (!b || !w) continue;
-      if (/Arm|Shoulder/.test(n)) b.quaternion.slerp(joint(w.gait, n, w.cycle, turned, false, w.big * 1.4), w.arms), /UpperArm/.test(n) && b.quaternion.premultiply(turned.setFromEuler(carry.set(BACK * w.arms, 0, (n[0] === 'l' ? 1 : -1) * OUT * w.arms))); // carried a little out and back, or her cuffs brush through her jacket
-      else b.quaternion.multiply(joint(w.gait, n, w.cycle, turned, true, w.big * go));
+      if (/Arm|Shoulder/.test(n)) b.quaternion.slerp(joint(w.gait, n, w.cycle, turned, false, w.big * (w.gait.swing || 1.4)), w.arms), /UpperArm/.test(n) && b.quaternion.premultiply(turned.setFromEuler(carry.set((w.gait.run ? 0 : BACK) * w.arms, (n[0] === 'l' ? 1 : -1) * (w.gait.open || 0) * w.arms, (n[0] === 'l' ? 1 : -1) * (w.gait.out ?? OUT) * w.arms))); // carried a little out and back, or her cuffs brush through her jacket
+      else b.quaternion.multiply(joint(w.gait, n, w.cycle, turned, true, w.big * go)), n === 'spine' && w.gait.lean && (b.rotation.x += w.gait.lean * DEG * w.big * go);
+    }
+    if (go && trip?.now.gait.run) for (const n of ['left', 'right']) { // a jog: elbows bent, thumbs up
+      const s = n === 'left' ? 1 : -1, w = trip.now.arms, u = bone(n + 'UpperArm'), l = bone(n + 'LowerArm'), h = bone(n + 'Hand'), body = bone('upperChest') || chest; if (!u || !l || !h || !body) continue;
+      l.quaternion.multiply(turned.setFromEuler(carry.set(-0.5 * w, 0, 0))); h.quaternion.multiply(turned.setFromEuler(carry.set(-0.7 * w, 0, 0)));
+      // and each hand passes beside her jacket, not through it: the wall is an oval around her waist
+      body.updateWorldMatrix(true, true); const at = body.worldToLocal(h.getWorldPosition(wrist)), z = at.z / BY.deep, wall = Math.abs(z) < 1 ? BY.wide * Math.sqrt(1 - z * z) : 0, short = 0.02 * Math.log(1 + Math.exp((wall - s * at.x) / 0.02));
+      u.quaternion.premultiply(turned.setFromEuler(carry.set(0, 0, s * w * Math.min(0.6, short / Math.max(0.2, 0.1 - at.y)))));
     }
     if (idle.up || idle.fold || idle.swing) for (const [s, u, l] of [[1, lu, ll], [-1, ru, rl]]) { // both arms up in a stretch
       if (!u || !l) continue;
@@ -358,7 +365,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const arms = { ...said.arms }, a = idle.arm;
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
-    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, STAND.arms, 1 - (trip?.now.arms || 0)); vrm.scene.rotation.y = spin;
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, STAND.arms, 1 - (trip?.now.arms || 0), !!trip?.now.gait.run); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
@@ -547,7 +554,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   const spotNow = { x: 0, z: 0, h: 0 }, rig = new THREE.Object3D(), you = new THREE.Vector3(), aside = new THREE.Vector3();
   let sun = null, floor = null, feetDark = [];
   function enterSpace() {
-    scene.add(rig); rig.add(camera); walker = space.makeWalk(stance.rest()); findSkirt();
+    scene.add(rig); rig.add(camera); walker = space.makeWalk(stance.rest()); jogger = space.makeWalk(stance.rest(), JOG); findSkirt();
     // her shadow on the real floor: a soft one from a ceiling light, and a dark touch under each shoe
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
     sun = new THREE.DirectionalLight(0xffffff, 0); sun.position.set(0.7, 3, 0.9); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.radius = 7; sun.shadow.blurSamples = 12;
@@ -593,17 +600,17 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (turnWait > 0.7) walkTo(spotNow.x, spotNow.z);
   }
   // walks to a place on the floor (the room's own metres) and ends up facing you; the place she already stands on = only turn
-  function walkTo(x, z) {
-    if (!walker || trip && tripT < trip.length - 0.1) { if (!trip) return false; after = [x, z]; return true; }
+  function walkTo(x, z, jog = false) {
+    if (!walker || trip && tripT < trip.length - 0.1) { if (!trip) return false; after = [x, z, jog]; return true; }
     const e = space.eyes(), h = Math.atan2(e.x + spotNow.x - x, e.z + spotNow.z - z);
-    trip = walker.plan({ ...spotNow }, { x, z, h }); tripT = 0; turnWait = 0; trip.now = trip.at(0); return true;
+    trip = (jog ? jogger : walker).plan({ ...spotNow }, { x, z, h }); tripT = 0; turnWait = 0; trip.now = trip.at(0); return true;
   }
   let after = null;
   function putAt(x, z, h) { trip = null; after = null; legsGo = 0; Object.assign(spotNow, { x, z, h }); }
   // one picture of her in the room; draws nothing but her and her shadow
   function frame(dt) {
     if (!vrm) return;
-    if (after && !trip) { const [x, z] = after; after = null; walkTo(x, z); }
+    if (after && !trip) { const next = after; after = null; walkTo(...next); }
     step(Math.min(dt, 0.1)); roomLight.live(t);
     feetDark.forEach(([b, m, o]) => { b.getWorldPosition(you); b.getWorldDirection(lookWay); const high = Math.max(0, you.y - 0.09); m.rotation.y = Math.atan2(lookWay.x, lookWay.z); m.position.x = you.x + Math.sin(m.rotation.y) * 0.045; m.position.z = you.z + Math.cos(m.rotation.y) * 0.045; m.material.opacity = o * Math.max(0, 1 - high * 9); });
     renderer.render(scene, camera);

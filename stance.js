@@ -40,10 +40,10 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
     const qh = Q().setFromEuler(new THREE.Euler(0, (k * STAND.turn + turned + STAND.face) * DEG, k * STAND.hip * DEG)), at = home.clone(); at.x += k * STAND.out * Math.cos(STAND.face * DEG); at.z -= k * STAND.out * Math.sin(STAND.face * DEG);
     const now = stride?.at(0), feet = legs.map((l) => (now ? onFloor(l, footOf(l, now)) : l.floor));
     if (now) { // her hips move as a real walker's do (gait.js)
-      const g = now.big, standing = home.y - legs[0].floor.y; at.lerp(V().set(home.x + now.hips.x, legs[0].floor.y + standing + (now.hips.y - standing) * g, home.z + now.hips.z), now.go);
+      const g = now.big, standing = home.y - legs[0].floor.y; at.lerp(V().set(home.x + now.hips.x, legs[0].floor.y + standing + (now.hips.y - standing) * (now.gait.run ? g ** 1.5 : g), home.z + now.hips.z), now.go);
       qh.slerp(joint(now.gait, 'hips', now.cycle, Q(), false, g), now.go);
     }
-    const y = drop(at, qh, feet, now ? 0.006 * now.go * now.big : 0);
+    const y = drop(at, qh, feet, now ? now.go * (now.gait.run ? 0.012 * Math.min(1, now.big * 3) : 0.006 * now.big) : 0);
     at.y += y; hips.position.copy(at); hips.quaternion.copy(qh);
     const back = qh.clone().invert();
     for (const [i, l] of legs.entries()) {
