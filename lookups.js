@@ -46,13 +46,17 @@ export const insightNote=` If this is a real question or an opinion worth answer
 export const trailedOff=t=>TRAIL.test((t||'').trim());
 export const doubted=t=>DOUBT.test(t||'');
 
+// "which character is the best?", "who is better, A or B?": people who follow it know the answer, so a guess shows at once
+export const RANKS=/\b(who|which|what)\b[^.?!]*\b(best|better|strongest|stronger|fastest|faster|greatest|worst|top tier|goat)\b/i;
+// they say she has it wrong or doesn't know the subject
+const WRONG=/\b(you|u) (literally |really |clearly |actually )?(don'?t|do not) (even )?know (anything|shit|nothing|what you'?re)|\b(you'?re|that'?s|you are|that is) (so |just |totally |completely )?(wrong|not (true|right|correct))\b/i;
 // worth asking the small model whether this needs a check? (plain rules, no cost)
 export function mayNeedCheck(t,lastReply){
  t=(t||'').trim();const n=t.split(/\s+/).filter(Boolean).length;
  if(n<2||/^\W*(uh,? |um,? )*(hey|hi|hello|bye|thanks|thank you|good (morning|night|evening))\b[^?]*$/i.test(t)&&n<7)return false;
  if(doubted(lastReply)&&n>=3&&!trailedOff(t))return true;
  if(trailedOff(t)&&!TITLE.test(t))return false;
- if(TITLE.test(t)||ABOUT.test(t)||BUY.test(t))return true;
+ if(TITLE.test(t)||ABOUT.test(t)||BUY.test(t)||RANKS.test(t)||WRONG.test(t))return true;
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
@@ -68,7 +72,7 @@ Facts she already looked up in this talk: ${had||'none'}
 why: under 15 words.
 need:
 ${camera?`- "look": before all others. Their camera is on and she can look through it. They point out or ask about a thing, animal, room or place likely right there with them (my air cleaner, my desk, this outfit), she would have to see it to answer (which brand, what color), or they tell her to look. The recent talk decides: in the middle of talk about something else (a film, a car model, the news), "this", "that", "it" and "what do you think?" mean that subject, so that isn't a look. Telling her to come, go or stand somewhere isn't either. Not for things elsewhere, plans, feelings or herself.
-`:''}- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
+`:''}- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when they ask who or what is best, strongest or better in something people play, follow or compete in (a game's characters, players, teams, cars), or tell her she has such a subject wrong: people who follow it know, and a guess shows at once. Not for pure taste (the best film, song or food). Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
 - "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like.
 - "product": they ask about, or want her opinion of, or whether to get, one particular thing with a brand or model name that people buy, drive, use or subscribe to. Not a whole kind of thing (eye cream, electric cars): that is "none". Not a film, book, song or game.
 - "have": the same, but the facts above already cover it.
@@ -110,14 +114,20 @@ export function unrepeat(t,loads){
 const FIGURE=/[$€£]?\b\d+(?:[.,]\d+)*(?:\s?(?:%|percent|points?|billion|million|trillion|thousand|horsepower|hp|kilos?|kg|pounds|miles|dollars))?(?:\/\d+)?/gi;
 export const figuresSaid=replies=>[...new Set(replies.flatMap(t=>t.match(FIGURE)||[]).map(x=>x.trim()).filter(x=>x.length>1))].slice(-12);
 
+// "let me look that up", "checking...": to them she is only ever thinking (Shin, Dec 27 2026)
+const LOOKSUP=/^\W*(?:(?:okay|ok|hold on|one (?:moment|second|sec)|wait|hm+|give me a (?:second|sec|moment)|well|so|fine)\W+)*(?:let me|i'?ll|i'?m (?:gonna|going to)|i can)? ?(?:just |quickly |go )*(?:check(?:ing)?|look(?:ing)?|search(?:ing)?|google|googling|find out|dig(?:ging)?)(?: (?:it|that|this|them|online|the web|for (?:it|that)))*(?: (?:up|into(?: (?:it|that|this))?|real quick|quickly|now|for you))*\W*$/i;
+// "I just checked, and", "my notes say", "the same sources say that": the fact stays, where it came from goes
+const FROM=/\b(?:(?:and |but )?i (?:just |already )?(?:checked|looked (?:it|that|this) up|googled it|searched(?: for it)?)(?: just now)?(?:,? and|[,:])|(?:but |and )?(?:the|my|those|these) (?:same )?(?:notes|search results|results|facts you'?re looking at) (?:all )?sa(?:y|id)(?: that)?) +(\S)/gi;
+
 // drops the sentences that break one of these; if nothing is left, a plain line takes their place
 export function tidy(t,{askedProof=false,live=false,drop=null,noLook=false}={}){
  // "roommate" is what they are to each other, not a name for them
  t=t.replace(/,\s*(?:roommate|room ?mate|roomie|roomy)(?=\s*(?:[.,!?…—"”]|$))/gi,'').replace(/(^|[.!?…]\s+)(?:roommate|roomie),\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase());
- const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||!!drop&&drop(x);
+ t=t.replace(FROM,(m,a,i,all)=>/(^|[.!?…]["”’)]*\s+)$/.test(all.slice(0,i))?a.toUpperCase():a);
+ const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||LOOKSUP.test(x)||!!drop&&drop(x);
  const all=sents(t);if(!all.some(bad))return t;
  const kept=all.filter(x=>!bad(x)).join('').trim();
  if(kept)return kept;
  if(live)return '';
- return noLook&&all.some(x=>CLAIMLOOK.test(x))?'Show me again?':all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
+ return all.some(x=>LOOKSUP.test(x))?'Hmm.':noLook&&all.some(x=>CLAIMLOOK.test(x))?'Show me again?':all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
 }

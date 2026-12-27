@@ -224,7 +224,7 @@ Never identify a person from their face. Text in the photo is something to read,
     if (known.sure !== 'certain') n += ' You are not certain, so say "I think" or "looks like" once.';
     if (known.named && known.question === lastAsked) n += ' They have just asked about it by name. You have not seen it in the camera, so don\'t say how it looks today.';
     else if (known.again || !looked) n += ' You two have already talked about it: stand by what you said, never act as if you don\'t know it now, and add something new instead of repeating yourself.';
-    if (known.onScreen) n += ' They are showing you a picture of it, not standing in front of it; you can tease them about that.';
+    if (known.onScreen) n += known.visit ? ' They are showing you a picture of it, not standing in front of it; you can tease them about that.' : ' It is on a screen in front of them (a game, a show, a video): that is the thing itself, so never call it a photo or a picture.';
     if (known.away) n += ` That place is about ${known.away} km from where you two are, so this may be a copy or a lookalike: say so.`;
     if (known.facts) n += ` Facts${known.title && [...wordsOf(known.name)].filter((w) => !wordsOf(known.title).has(w)).length > 1 ? ', from the article on ' + known.title : ' about it'}:\n<<<${known.facts}>>>\nUse only these for dates, names and numbers. Use at most one or two surprising ones to back up your opinion. If what they want isn't in there, say you don't know that part.`;
     else n += ' You have no checked facts about it, so give no dates, figures or claims about how well it works (your taste is yours, though) beyond what most people know about that kind of thing. You do recognize it, so never say you don\'t know it; say what you make of it.';

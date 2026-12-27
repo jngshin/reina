@@ -1,5 +1,5 @@
 // node tests/insight.mjs : every real question gets insight, chat stays short, a product gets looked up, and she keeps to what she said.
-import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck, wantsTake, saidLoads, saidBefore, unrepeat, figuresSaid } from '../lookups.js';
+import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck, wantsTake, RANKS, tidy, saidLoads, saidBefore, unrepeat, figuresSaid } from '../lookups.js';
 import { createPlaces, placeNote, productPrompt } from '../places.js';
 import { asksToLook, toldToLook, createTour } from '../tour.js';
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
@@ -30,7 +30,7 @@ r = await P.learn(KIEHLS, ''); note = placeNote(r, KIEHLS, true, { item: P.item,
 ok(asked.length === 1 && P.item && /gave your verdict on it: "Bullshit, mostly/.test(note) && !/I love it/.test(note), 'the follow-up keeps the first verdict, no second search');
 await P.learn("Randy's Donuts", 'Inglewood', false); ok(!P.item && !P.verdict && /what people order/i.test(asked[1]) || /order or buy/.test(asked[1]), 'a place is still searched as a place');
 ok(/what to get or do there/.test(placeNote(P.known("Randy's Donuts"), "Randy's Donuts", false)), 'place note unchanged');
-answer = ''; r = await P.learn('Torriden Serum', '', true); ok(r === null && /couldn't find anything on this exact one/.test(placeNote(r, 'Torriden Serum', false, { item: true })), 'nothing found: she says so'); ok(!store['torriden serum'], 'a failed search is tried again');
+answer = ''; r = await P.learn('Torriden Serum', '', true); ok(r === null && /you don't know this exact one/.test(placeNote(r, 'Torriden Serum', false, { item: true })), 'nothing found: she says so'); ok(!store['torriden serum'], 'a failed search is tried again');
 P.forget(); ok(!P.follow('does it work?') && !P.item, 'a new chat forgets the product');
 
 globalThis.document = { addEventListener() {}, removeEventListener() {}, hidden: false }; // the look itself
@@ -55,4 +55,11 @@ for (const t of ["what's the latest on inflation?", 'give me the news', 'what ha
   ok(unrepeat('Cast iron. A cast iron pan holds heat, so steak browns instead of steaming. Salt it early.', L) === 'Cast iron. Salt it early.', 'the repeat goes');
   const one = 'A cast iron pan holds heat, so the steak browns instead of steaming.'; ok(unrepeat(one, L) === one, 'the answer itself stays'); ok(unrepeat(one, null) === one, 'off');
   ok(figuresSaid(['It rose 4.25 percent, then 3%.', 'About $20 in 1994.']).join('|') === '4.25 percent|3%|$20|1994', 'figures'); }
+// when something gets looked up she only sounds like she is thinking
+for (const [a, b] of [['Hold on, let me check. It opened in 1937.', 'It opened in 1937.'], ['I just checked, and the bridge is older.', 'The bridge is older.'], ['My notes say that it closed.', 'It closed.'], ['Let me look that up. Older, then.', 'Older, then.']]) ok(tidy(a) === b, a + ' -> ' + tidy(a));
+for (const t of ['Let me think about that. It is older.', 'Check your tires first.', 'Look at that sky.']) ok(tidy(t) === t, 'stays: ' + t);
+ok(!/look(ed)? .{0,40}up\b|what you found/i.test(note + placeNote(null, 'X', false) + placeNote({ name: 'X', tips: 'T' }, 'X', false)), 'the notes on a place or product do not say it was looked up');
+// who or what is best at something people follow: checked, not guessed
+for (const t of ['Which piece is the best one in chess?', 'who is better, Kasparov or Carlsen?', "You don't know anything about chess."]) ok(mayNeedCheck(t, ''), 'checked: ' + t);
+ok(RANKS.test('who is better, Kasparov or Carlsen?') && !RANKS.test('is it any better now?'), 'a ranking');
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
