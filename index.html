@@ -386,26 +386,26 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227224018';
-import {lips,timedReader} from './lipsync.js?v=20261227224018';
-import {fetchBook} from './phones.js?v=20261227224018';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227224018';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227224018';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227224018';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227224018';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227224018';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227224018';
-const APP_VERSION='20261227224018';
-import {createFollowups,HEAVY} from './followups.js?v=20261227224018';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227224018';
-import {jokeNote} from './jokes.js?v=20261227224018';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227224018';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227224018';
-import {readMoment} from './moment.js?v=20261227224018';
-import {BOOKS,moreBooks} from './books.js?v=20261227224018';
-import {unswear} from './swear.js?v=20261227224018';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227224018';
-import {createPlaces,placeNote,within} from './places.js?v=20261227224018';
+import Anthropic from './anthropic-sdk.js?v=20261227224314';
+import {lips,timedReader} from './lipsync.js?v=20261227224314';
+import {fetchBook} from './phones.js?v=20261227224314';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227224314';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227224314';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227224314';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227224314';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227224314';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227224314';
+const APP_VERSION='20261227224314';
+import {createFollowups,HEAVY} from './followups.js?v=20261227224314';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227224314';
+import {jokeNote} from './jokes.js?v=20261227224314';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227224314';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227224314';
+import {readMoment} from './moment.js?v=20261227224314';
+import {BOOKS,moreBooks} from './books.js?v=20261227224314';
+import {unswear} from './swear.js?v=20261227224314';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227224314';
+import {createPlaces,placeNote,within} from './places.js?v=20261227224314';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1079,7 +1079,7 @@ function memoryBlock(){
  const look=LENS||S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${LENS?LENS.look:S.look}`:'';
  const body=avatar?'\nYour body: they see you as an animated 3D character on their screen. You have a face, arms and hands, and you move: little gestures and reactions (a finger up when something clicks, a hand to your chin when you think, a jolt when surprised, turning away with a hmph). Never say you have no hands or no body, and never deny a move you just made. You are still an AI character, and you can say so if sincerely asked.':'';
  const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (big round ones with thin gold frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
- return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name; never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Names come through worst: one that doesn't fit is nearly always something you two are already on that sounds like it, so use the right name and never build on the wrong one. You get words only, no sound: you can't hear a video, a song or the room, tell voices apart, or hear that they are tired or upset, so never claim to. Asked if you hear one, say so lightly and ask what it says. A line that reads like a video or someone else in the room, not like them talking to you, isn't yours to answer: let it go in a few words. If they call you their roommate, that is right. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}${MODE_FACT}`;
+ return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name ("Reno", "Rainer"): judge by what they're saying whether they mean you or really the city or someone else, and never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Names come through worst: one that doesn't fit is nearly always something you two are already on that sounds like it, so use the right name and never build on the wrong one. You get words only, no sound: you can't hear a video, a song or the room, tell voices apart, or hear that they are tired or upset, so never claim to. Asked if you hear one, say so lightly and ask what it says. A line that reads like a video or someone else in the room, not like them talking to you, isn't yours to answer: let it go in a few words. If they call you their roommate, that is right. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}${MODE_FACT}`;
 }
 function history(){
  // keep the last 100 to 119 messages (a whole conversation, a full game); the start only moves every 20 messages so the cache keeps hitting
@@ -2365,7 +2365,7 @@ function transcribe(audio){
  worker.postMessage({t:'asr',id:++jobId,audio},[audio.buffer]);
 }
 /* ---------- ElevenLabs Scribe (realtime speech to text), with the on-phone model as a fallback ---------- */
-let sttOff=false,nameTerm=true; // her name is a word to listen for (20% more for listening); left out if the service ever refuses it
+let sttOff=false;
 function sttOn(){return !!elKey&&!sttOff}
 function b64pcm(f){const b=new Uint8Array(f.length*2),v=new DataView(b.buffer);for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}
  let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
@@ -2377,7 +2377,7 @@ function sttBegin(){
    const r=await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',{method:'POST',headers:{'xi-api-key':elKey}});
    if(!r.ok){let d='';try{d=await r.text()}catch(x){}const e=new Error('token '+r.status+' '+d.slice(0,120));e.status=r.status;e.detail=d;throw e}
    const {token}=await r.json();if(u.done)return;
-   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&include_timestamps=true'+(nameTerm?'&keyterms=Reina':'')+'&token='+encodeURIComponent(token));
+   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&include_timestamps=true&token='+encodeURIComponent(token));
    u.ws=ws;
    ws.onopen=()=>{u.open=true;u.q.splice(0).forEach(m=>ws.send(m))};
    ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(x){return}
@@ -2389,9 +2389,9 @@ function sttBegin(){
       if(ws_.length&&ws_.length<=4&&conf<-1.0){onTranscript(m.text||'',u,conf);return}
       onTranscript(m.text||'',u)}}
     else if(t==='committed_transcript'){if(!u.done){const txt=m.text||'';clearTimeout(u.wait);u.wait=setTimeout(()=>{if(!u.done){u.done=true;clearTimeout(u.timer);try{ws.close()}catch(x){}onTranscript(txt,u)}},300)}}
-    else if(/error|exceeded|limited|throttled/.test(t||'')){{const er=new Error(t+': '+(m.error||''));if(/input|invalid/.test(t))nameTerm=false;er.detail=JSON.stringify({detail:{status:t,message:m.error||''}});sttFallback(u,er,t==='auth_error'||t==='quota_exceeded')}}
+    else if(/error|exceeded|limited|throttled/.test(t||'')){const er=new Error(t+': '+(m.error||''));er.detail=JSON.stringify({detail:{status:t,message:m.error||''}});sttFallback(u,er,t==='auth_error'||t==='quota_exceeded')}
    };
-   ws.onerror=()=>{if(!u.open)nameTerm=false;sttFallback(u,new Error('connection failed'))};
+   ws.onerror=()=>sttFallback(u,new Error('connection failed'));
    ws.onclose=()=>{if(u.ending&&!u.done)sttFallback(u,new Error('closed early'))};
   }catch(e){sttFallback(u,e,e.status===401||e.status===403)}
  })();
@@ -2689,11 +2689,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227224018').then(({startHud})=>{
+ import('./hud.js?v=20261227224314').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227224018').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227224314').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2815,7 +2815,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227224018')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227224314')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2833,8 +2833,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227224018'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227224018'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227224018'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227224314'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227224314'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227224314'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2843,7 +2843,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227224018').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227224314').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
