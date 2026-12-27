@@ -9,7 +9,7 @@
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
 import { makeWalk } from './walk.js?v=20261227001322';
-import { makePace, makeStroll } from './beside.js?v=20261227001322';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227001322';
 import { makeSteady, makeRuler, makeGround } from './steady.js?v=20261227001322';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
@@ -31,13 +31,13 @@ export function makeSpace({ width, height, note }) {
   const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }; try { for (const [k, v] of Object.entries(JSON.parse(localStorage[HOLD] || '{}'))) if (k in held && v > 0.5 && v < 2.6) held[k] = v; } catch (_) {}
   function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
   const steady = makeSteady(width, height), ruler = makeRuler(), ground = makeGround(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null, jogs = false, pace = null;
-  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (a && a.x !== null && eye.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], eye.q); };
+  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
   function measured(dt) {
-    const t = now() / 1000, y = ground.read(t, map, [eye.x, eye.y, eye.z], size);
+    const t = now() / 1000, y = ground.read(t, map, [raw.x, raw.y, raw.z], size);
     if (y !== null && Math.abs(y - toFloor) > 0.03 * size) toFloor = y;
     if (y !== null && !base) { base = EYE - y; if (!byHand && !sized) toSize = base / held[posture]; } // how high it really started
     floor += (toFloor - floor) * (placed ? 1 - Math.exp(-dt / 0.35) : 1);
-    ruler.see(t, [eye.x, eye.y, eye.z]); const m = ruler.read(t);
+    ruler.see(t, [raw.x, raw.y, raw.z]); const m = ruler.read(t);
     if (ruler.last && ruler.last !== log?.m) { const r = ruler.last; log = { m: r, real: +((base || EYE) * r.scale).toFixed(2), match: +r.match.toFixed(2), force: +r.force.toFixed(2), best: Math.max(log?.best || 0, +r.match.toFixed(2)), sure: log?.sure || 0 }; if (m) log.sure++; }
     if (m) { const h = (base || EYE) * m.scale; if (!byHand && h > 0.5 && h < 2.4) { sized = 1 / m.scale; if (Math.abs(sized / size - 1) > 0.05) toSize = sized; } }
     if (byHand) toSize = 0; if (!toSize || placed && (her.walking && !her.strolling || her.squatting)) return;
@@ -147,13 +147,19 @@ export function makeSpace({ width, height, note }) {
       onException: (e) => { note('room', e); fail(e); },
     }]);
     XR8.run({ canvas: box, allowedDevices: XR8.XrConfig.device()[view.any ? 'ANY' : 'MOBILE'], cameraConfig: { direction: XR8.XrConfig.camera().BACK } });
-    const away = () => { if (document.hidden) XR8.pause(); else XR8.resume(); ruler.reset(); steady.reset(); }; window.addEventListener('devicemotion', feel); document.addEventListener('visibilitychange', away);
+    const away = () => { if (document.hidden) XR8.pause(); else XR8.resume(); ruler.reset(); steady.reset(); }; window.addEventListener('devicemotion', feel); window.addEventListener('deviceorientation', turned); document.addEventListener('visibilitychange', away);
     again = () => { XR8.XrController.recenter(); };
-    stop = () => { document.removeEventListener('visibilitychange', away); window.removeEventListener('devicemotion', feel); try { XR8.stop(); XR8.clearCameraPipelineModules(); } catch (_) {} box.remove(); feed = null; };
+    stop = () => { document.removeEventListener('visibilitychange', away); window.removeEventListener('devicemotion', feel); window.removeEventListener('deviceorientation', turned); try { XR8.stop(); XR8.clearCameraPipelineModules(); } catch (_) {} box.remove(); feed = null; };
     await late(begun, 60000, 'the camera didn’t start');
   }
   let again = () => {}, stop = () => {};
-  function pose(x, y, z, r) { if (seat?.q) return; eye.x = x; eye.y = y; eye.z = z; if (her) { eye.q ||= her.camera.quaternion.clone(); eye.q.set(r.x, r.y, r.z, r.w); } }
+  const bearing = makeBearing(), raw = { x: 0, y: EYE, z: 0, q: null }, heading = (r) => Math.atan2(-2 * (r.x * r.z + r.w * r.y), 2 * (r.x * r.x + r.y * r.y) - 1); // raw: what the tracking itself says
+  const turned = (e) => { const p = angles(e); if (p) bearing.feel(now() / 1000, heading(p)); };
+  function pose(x, y, z, r) {
+    if (seat?.q) return; raw.x = x; raw.y = eye.y = y; raw.z = z; if (!her) { eye.x = x; eye.z = z; return; }
+    raw.q ||= her.camera.quaternion.clone(); eye.q ||= her.camera.quaternion.clone(); raw.q.set(r.x, r.y, r.z, r.w); const b = kind === 'phone' && tracking === 'NORMAL' ? bearing.step(now() / 1000, raw, heading(r), !!pace) : null;
+    if (!b) { eye.x = x; eye.z = z; eye.q.copy(raw.q); return; } eye.x = b.x; eye.z = b.z; eye.q.copy(raw.q); if (b.off) eye.q.premultiply(vec.Q.setFromAxisAngle(vec.O.set(0, 1, 0), b.off));
+  }
   function lens(m) { const c = her.camera; c.projectionMatrix.fromArray(m); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
   function picture() {
     // Once for every picture of the camera, never by the clock: the clock dropped every third one whenever the two were a hair out
@@ -175,16 +181,18 @@ export function makeSpace({ width, height, note }) {
   function still() { if (!feed) return null; const w = feed.videoWidth || feed.width, h = feed.videoHeight || feed.height, k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(feed, 0, 0, c.width, c.height); return { type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] }; }
 
   /* ---------- turning only: the camera's picture and the motion sensor ---------- */
+  const half = Math.PI / 360;
+  function angles(e) { // the phone's angles, as a rotation of a camera that looks out of its back
+    if (e.beta === null) return null; const [a, b, g, o] = [e.alpha * half, e.beta * half, -e.gamma * half, -(screen.orientation?.angle || 0) * half], [cx, cy, cz, sx, sy, sz] = [Math.cos(b), Math.cos(a), Math.cos(g), Math.sin(b), Math.sin(a), Math.sin(g)];
+    const m = (p, r) => ({ x: p.w * r.x + p.x * r.w + p.y * r.z - p.z * r.y, y: p.w * r.y - p.x * r.z + p.y * r.w + p.z * r.x, z: p.w * r.z + p.x * r.y - p.y * r.x + p.z * r.w, w: p.w * r.w - p.x * r.x - p.y * r.y - p.z * r.z });
+    const e1 = { x: sx * cy * cz + cx * sy * sz, y: cx * sy * cz - sx * cy * sz, z: cx * cy * sz - sx * sy * cz, w: cx * cy * cz + sx * sy * sz };
+    return m(m(e1, { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }), { x: 0, y: 0, z: Math.sin(o), w: Math.cos(o) });
+  }
   async function turning() {
     const v = document.createElement('video'), stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     v.playsInline = v.muted = true; v.srcObject = stream; await v.play(); feed = v;
-    let q = { x: 0, y: 0, z: 0, w: 1 }, zero = null; const half = Math.PI / 360;
-    const felt = (e) => { // the phone's angles, as a rotation of a camera that looks out of its back
-      if (e.beta === null) return; const [a, b, g, o] = [e.alpha * half, e.beta * half, -e.gamma * half, -(screen.orientation?.angle || 0) * half], [cx, cy, cz, sx, sy, sz] = [Math.cos(b), Math.cos(a), Math.cos(g), Math.sin(b), Math.sin(a), Math.sin(g)];
-      const m = (p, r) => ({ x: p.w * r.x + p.x * r.w + p.y * r.z - p.z * r.y, y: p.w * r.y - p.x * r.z + p.y * r.w + p.z * r.x, z: p.w * r.z + p.x * r.y - p.y * r.x + p.z * r.w, w: p.w * r.w - p.x * r.x - p.y * r.y - p.z * r.z });
-      const e1 = { x: sx * cy * cz + cx * sy * sz, y: cx * sy * cz - sx * cy * sz, z: cx * cy * sz - sx * sy * cz, w: cx * cy * cz + sx * sy * sz };
-      q = m(m(e1, { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }), { x: 0, y: 0, z: Math.sin(o), w: Math.cos(o) }); zero = true;
-    };
+    let q = { x: 0, y: 0, z: 0, w: 1 }, zero = null;
+    const felt = (e) => { const p = angles(e); if (p) { q = p; zero = true; } };
     window.addEventListener('deviceorientation', felt);
     let on = true; const f = 1 / Math.tan(31 * Math.PI / 180), a = width / height; // most phones' main camera, cut to this shape: about 62 degrees from top to bottom
     const m = [f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, (FAR + NEAR) / (NEAR - FAR), -1, 0, 0, 2 * FAR * NEAR / (NEAR - FAR), 0];
@@ -226,7 +234,7 @@ export function makeSpace({ width, height, note }) {
   let headsetHere = false; // known before the tap, because a phone's permission question has to come straight from it
   const hasHeadset = navigator.xr?.isSessionSupported ? navigator.xr.isSessionSupported('immersive-ar').catch(() => false) : Promise.resolve(false); hasHeadset.then((y) => { headsetHere = y; });
 
-  function restart(how) { if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = false; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); }
+  function restart(how) { if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = false; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); bearing.reset(); floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); }
 
   return {
     view, wear, begin, load, touch, go, near, light, hasHeadset,

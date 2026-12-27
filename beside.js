@@ -1,5 +1,6 @@
-// Reina going along with you (?space=1, "With me"). Two parts, no 3D in either:
+// Reina going along with you (?space=1, "With me"). Three parts, no 3D in any:
 //   makePace()   works out from the phone where you are going and how fast, and so where her place beside you is.
+//   makeBearing() keeps your heading true while you walk and film sideways.
 //   makeStroll() walks her there without an end: each step is planned about a second ahead, and she speeds up, breaks into
 //                a jog, slows and stops with you. Her steps get longer and quicker with her speed, so her feet never slide.
 import { WALK, JOG, hipsAt } from './gait.js?v=20261227001322';
@@ -8,7 +9,7 @@ const DEG = Math.PI / 180, RATE = 60, mix = (a, b, k) => a + (b - a) * k, clamp 
 const ss = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); };
 
 /* ---------- you ---------- */
-export const PLACE = { side: 1.4, angle: 80 * DEG, arm: 0.35 }; // metres from you to her, how far round from straight ahead, how far a phone is held out
+export const PLACE = { side: 1.7, angle: 90 * DEG, arm: 0.35 }; // metres from you to her, how far round from straight ahead, how far a phone is held out
 export function makePace() {
   let path = [], v = { x: 0, z: 0 }, way = null, round = 0, far = PLACE.side, side = 0, last = 0;
   const reset = () => { path = []; v = { x: 0, z: 0 }; way = null; side = 0; last = 0; };
@@ -33,6 +34,28 @@ export function makePace() {
   // the other side of you, or the one that a place on the floor is on
   function over(p) { const u = path.at(-1); if (!u) return; side = p && way !== null ? (wrap(way - Math.atan2(p.x - u.x, p.z - u.z)) < 0 ? -1 : 1) : -(side || 1); }
   return { step, reset, over, scale(k) { for (const p of path) { p.x *= k; p.z *= k; } v.x *= k; v.z *= k; }, get side() { return side; } };
+}
+
+/* ---------- which way you look, while you walk ----------
+   Filmed sideways on the move, a wall sliding by looks the same as turning, and the room tracking takes some of the one for the
+   other: she'd drift out of the picture just as you look at her. The phone's gyroscope can't be fooled that way, so while
+   she's with you the tracking's slow drift against it is taken out again. */
+export function makeBearing() {
+  let last = null, off = 0, drift = 0, x = 0, z = 0, on = false; const felt = [];
+  return {
+    feel(t, yaw) { felt.push({ t, yaw }); if (felt.length > 40) felt.shift(); }, // the gyroscope's own heading, from any start
+    // the tracking's camera at time t; along: she's going along with you. Gives the camera to use, and how far to turn it
+    step(t, p, yaw, along) {
+      const g = felt.findLast((f) => f.t <= t - 0.02)?.yaw ?? null; if (!last) { x = p.x; z = p.z; last = { t, p: { ...p }, yaw, g }; return { x, z, off }; }
+      let dx = p.x - last.p.x, dz = p.z - last.p.z; const dt = Math.min(0.1, t - last.t);
+      if (along && g !== null && last.g !== null) {
+        if (!on) drift = 0; const slip = wrap(wrap(yaw - last.yaw) - wrap(g - last.g)), jump = Math.abs(slip) > 6 * DEG; drift -= slip; const k = jump ? 1 : 1 - Math.exp(-dt / 0.35), d = drift * k; off = wrap(off + d); drift -= d;
+        if (Math.hypot(dx, dz) > 0.35) dx = dz = 0; // it found its place again: no one moves like that, so she stays by you
+      }
+      on = along; x += dx * Math.cos(off) + dz * Math.sin(off); z += dz * Math.cos(off) - dx * Math.sin(off); last = { t, p: { ...p }, yaw, g }; return { x, z, off };
+    },
+    reset() { last = null; off = drift = 0; on = false; },
+  };
 }
 
 /* ---------- her ---------- */

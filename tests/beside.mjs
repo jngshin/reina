@@ -1,7 +1,7 @@
 // She goes along at your side in ?space=1 (beside.js): at your speed, walking or jogging, never through you, and her feet hold still.
 // node tests/beside.mjs
 import { makeWalk } from '../walk.js';
-import { makePace, makeStroll } from '../beside.js';
+import { makePace, makeBearing, makeStroll } from '../beside.js';
 const parts = makeWalk({ left: { x: 0.05, z: 0.02, yaw: 0.24 }, right: { x: -0.05, z: 0, yaw: 0.1 } }).parts;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), up = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 let bad = 0, n = 0; const ok = (what, yes, got) => { n++; if (!yes) bad++; console.log(yes ? 'ok  ' : 'FAIL', what, got); };
@@ -27,7 +27,7 @@ const most = (l, k) => Math.max(...l.map((r) => Math.abs(r[k]))), least = (l, k)
 const walk = (t) => 1.2 * up(t, 4, 4.7) * (1 - up(t, 16, 16.6));
 
 const a = go({ speed: walk, seconds: 22 }), side = a.from(11, 16);
-ok('beside you at a walk', most(side, 'ahead') < 0.5 && least(side, 'right') > 1.1 && most(side, 'right') < 1.6, `${most(side, 'ahead').toFixed(2)} m ahead or behind, ${least(side, 'right').toFixed(2)} m to the side`);
+ok('beside you at a walk', most(side, 'ahead') < 0.5 && least(side, 'right') > 1.4 && most(side, 'right') < 1.9, `${most(side, 'ahead').toFixed(2)} m ahead or behind, ${least(side, 'right').toFixed(2)} m to the side`);
 ok('she walks, and faces the way you go', !side.some((r) => r.jog) && most(side, 'turned') < 12, most(side, 'turned').toFixed(0) + ' deg');
 ok('never through you', least(a.rows, 'away') > 0.7, least(a.rows, 'away').toFixed(2) + ' m at the nearest');
 ok('her feet hold still on the floor', a.slide < 0.004, (a.slide * 1000).toFixed(1) + ' mm in a frame');
@@ -46,4 +46,7 @@ ok('you stand still and look around: she comes to your side and stays', most(idl
 
 let told = false; const e = go({ speed: walk, seconds: 15.9, act: (t, p, you) => { if (t > 9 && !told) { told = true; p.over({ x: you.x + Math.cos(you.h), z: you.z - Math.sin(you.h) }); } } }), left = e.from(14.5, 15.9);
 ok('tap your other side and she changes over, round the front', most(left, 'right') > 1 && left.every((r) => r.right < 0) && least(e.rows, 'away') > 0.7, `${left.at(-1).right.toFixed(2)} m, ${least(e.rows, 'away').toFixed(2)} m at the nearest`);
+// the tracking takes a second of sliding by for a turn of 40 degrees, then finds itself again; the gyroscope says you never turned
+const B = makeBearing(); let worst = 0, far = 0; for (let i = 0; i < 180; i++) { const t = i / 30, lie = -0.7 * up(t, 1, 3) * (t < 4 ? 1 : 0); B.feel(t - 0.03, 2); B.feel(t, 2); const b = B.step(t, { x: t < 4 ? 0 : 1.5, z: -t }, lie, true); worst = Math.max(worst, Math.abs(wrap(lie + b.off))); far = b; }
+ok('a false turn of the tracking is taken out', worst < 0.2 && Math.abs(far.x) < 1.6 && far.z < -4, `${(worst * 57.3).toFixed(0)} deg off at most`);
 console.log(bad ? 'FAIL' : 'PASS', n - bad, 'of', n); process.exit(bad ? 1 : 0);
