@@ -148,6 +148,12 @@ export function makeLevel(floor, up, unit) { // up: how high the phone is held, 
   };
 }
 
+// A hot iPhone that records keeps up 20 pictures a second instead of 30, and drawing her coarser didn't change that. So after
+// a slow take the next one is tried with a smaller picture, and that stays only if it was smoother.
+export function takeSize(past = {}) { // past: pictures a second of the last take at each size
+  return past.full && past.full < 25 && !(past.small && past.small < past.full * 1.15) ? 'small' : 'full';
+}
+
 // The tracking can also lose its measure: after a walk to another room one of its metres was only half of one, and she stood
 // there ten feet tall with her feet on the floor. A camera can't see that. But whoever walks is standing, and then holds the
 // phone about as high as ever. So a few seconds of walking tell how long the tracking's metre is by now.
