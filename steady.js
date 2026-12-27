@@ -113,6 +113,11 @@ export function makeGround() {
   };
 }
 
+// Look at a stove for a while and its top is the lowest thing mapped, so it passes for the floor and she climbs onto it.
+// up: how high the phone would be above it. was: how high it was above the floor a moment ago. usual: how high it is held.
+// The tracking slipping by a metre takes the floor along, and leaves the phone as high above it as before; a worktop doesn't.
+export const worktop = (up, was, usual) => up < was - 0.35 && up < usual - 0.35;
+
 const FAST = 110 * Math.PI / 180, OFF = 20 * Math.PI / 180, CALMED = 60 * Math.PI / 180, around = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // turning this fast can throw it; this far from the gyroscope is wrong; this slow again before it's believed
 export function makeTrust() {
   let g = null, rate = 0, fastAt = -9, apart = null, lost = false, since = 0, okAt = null, was = 0;

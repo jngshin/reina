@@ -8,10 +8,10 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227084827';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227084827';
-import { findSeat, slide } from './seat.js?v=20261227084827';
-import { makeSteady, makeRuler, makeGround, makeTrust } from './steady.js?v=20261227084827';
+import { makeWalk } from './walk.js?v=20261227085518';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227085518';
+import { findSeat, slide } from './seat.js?v=20261227085518';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop } from './steady.js?v=20261227085518';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -36,6 +36,7 @@ export function makeSpace({ width, height, note }) {
   function measured(dt) {
     const t = now() / 1000; let y = ground.read(t, map, [raw.x, raw.y, raw.z], size);
     const most = Math.max(2.05, held[posture] + 0.5) * size; if (y !== null && raw.y - y > most) y = null; // nobody holds a phone that high: that's not the floor
+    if (y !== null && worktop((raw.y - y) / size, high / size, held[posture])) y = null;
     if (y !== null && Math.abs(y - toFloor) > 0.03 * size) toFloor = y; if (raw.y - toFloor > most) { floor = toFloor = raw.y - held[posture] * size; ground.reset(); }
     if (y !== null && !base) { base = EYE - y; if (!byHand && !sized) toSize = base / held[posture]; } // how high it really started
     floor += (toFloor - floor) * (placed ? 1 - Math.exp(-dt / 0.35) : 1);
