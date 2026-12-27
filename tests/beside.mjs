@@ -49,4 +49,7 @@ ok('tap your other side and she changes over, round the front', most(left, 'righ
 // the tracking takes a second of sliding by for a turn of 40 degrees, then finds itself again; the gyroscope says you never turned
 const B = makeBearing(); let worst = 0, far = 0; for (let i = 0; i < 180; i++) { const t = i / 30, lie = -0.7 * up(t, 1, 3) * (t < 4 ? 1 : 0); B.feel(t - 0.03, 2); B.feel(t, 2); const b = B.step(t, { x: t < 4 ? 0 : 1.5, z: -t }, lie, true); worst = Math.max(worst, Math.abs(wrap(lie + b.off))); far = b; }
 ok('a false turn of the tracking is taken out', worst < 0.2 && Math.abs(far.x) < 1.6 && far.z < -4, `${(worst * 57.3).toFixed(0)} deg off at most`);
+// looking sideways, the tracking sees only a third of your walk; your steps still shake the phone until you stop at 7 s
+const S = makeBearing(); let gone = 0, stop = 0; for (let i = 0, z = 0; i < 270; i++) { const t = i / 30, v = t < 7 ? 1.2 : 0, aside = t > 3; z -= v * (aside ? 0.33 : 1) / 30; const a = v ? 3 * Math.sin(t * 11) : 0.05; for (let k = 0; k < 2; k++) S.shook(t + k / 60, [0, a, 0]); const yaw = aside ? Math.PI - 1.4 : Math.PI; S.feel(t, yaw); const b = S.step(t, { x: 0, z }, yaw, true, Math.PI, 1.2); if (t < 7) gone = b.z; stop = b.z; }
+ok('your steps keep her at your speed while you look at her', Math.abs(gone + 8.4) < 0.5 && Math.abs(stop - gone) < 0.7, `${-gone.toFixed(2)} m of 8.4, then ${(gone - stop).toFixed(2)} m more after you stop`);
 console.log(bad ? 'FAIL' : 'PASS', n - bad, 'of', n); process.exit(bad ? 1 : 0);

@@ -31,7 +31,7 @@ export function makeSpace({ width, height, note }) {
   const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }; try { for (const [k, v] of Object.entries(JSON.parse(localStorage[HOLD] || '{}'))) if (k in held && v > 0.5 && v < 2.6) held[k] = v; } catch (_) {}
   function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
   const steady = makeSteady(width, height), ruler = makeRuler(), ground = makeGround(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null, jogs = false, pace = null;
-  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
+  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (pace && Number.isFinite(a?.x)) bearing.shook(now() / 1000, [a.x, a.y, a.z]); if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
   function measured(dt) {
     const t = now() / 1000, y = ground.read(t, map, [raw.x, raw.y, raw.z], size);
     if (y !== null && Math.abs(y - toFloor) > 0.03 * size) toFloor = y;
@@ -157,7 +157,7 @@ export function makeSpace({ width, height, note }) {
   const turned = (e) => { const p = angles(e); if (p) bearing.feel(now() / 1000, heading(p)); };
   function pose(x, y, z, r) {
     if (seat?.q) return; raw.x = x; raw.y = eye.y = y; raw.z = z; if (!her) { eye.x = x; eye.z = z; return; }
-    raw.q ||= her.camera.quaternion.clone(); eye.q ||= her.camera.quaternion.clone(); raw.q.set(r.x, r.y, r.z, r.w); const b = kind === 'phone' && tracking === 'NORMAL' ? bearing.step(now() / 1000, raw, heading(r), !!pace) : null;
+    raw.q ||= her.camera.quaternion.clone(); eye.q ||= her.camera.quaternion.clone(); raw.q.set(r.x, r.y, r.z, r.w); const b = kind === 'phone' && tracking === 'NORMAL' ? bearing.step(now() / 1000, raw, heading(r), !!pace, pace?.way, pace?.speed) : null;
     if (!b) { eye.x = x; eye.z = z; eye.q.copy(raw.q); return; } eye.x = b.x; eye.z = b.z; eye.q.copy(raw.q); if (b.off) eye.q.premultiply(vec.Q.setFromAxisAngle(vec.O.set(0, 1, 0), b.off));
   }
   function lens(m) { const c = her.camera; c.projectionMatrix.fromArray(m); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }

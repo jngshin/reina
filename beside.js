@@ -9,7 +9,7 @@ const DEG = Math.PI / 180, RATE = 60, mix = (a, b, k) => a + (b - a) * k, clamp 
 const ss = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); };
 
 /* ---------- you ---------- */
-export const PLACE = { side: 1.7, angle: 90 * DEG, arm: 0.35 }; // metres from you to her, how far round from straight ahead, how far a phone is held out
+export const PLACE = { side: 1.7, angle: 77 * DEG, arm: 0.35 }; // metres from you to her, how far round from straight ahead, how far a phone is held out
 export function makePace() {
   let path = [], v = { x: 0, z: 0 }, way = null, round = 0, far = PLACE.side, side = 0, last = 0;
   const reset = () => { path = []; v = { x: 0, z: 0 }; way = null; side = 0; last = 0; };
@@ -33,28 +33,34 @@ export function makePace() {
   }
   // the other side of you, or the one that a place on the floor is on
   function over(p) { const u = path.at(-1); if (!u) return; side = p && way !== null ? (wrap(way - Math.atan2(p.x - u.x, p.z - u.z)) < 0 ? -1 : 1) : -(side || 1); }
-  return { step, reset, over, scale(k) { for (const p of path) { p.x *= k; p.z *= k; } v.x *= k; v.z *= k; }, get side() { return side; } };
+  return { step, reset, over, scale(k) { for (const p of path) { p.x *= k; p.z *= k; } v.x *= k; v.z *= k; }, get side() { return side; }, get way() { return way ?? 0; }, get speed() { return Math.hypot(v.x, v.z); } };
 }
 
 /* ---------- which way you look, while you walk ----------
    Filmed sideways on the move, a wall sliding by looks the same as turning, and the room tracking takes some of the one for the
    other: she'd drift out of the picture just as you look at her. The phone's gyroscope can't be fooled that way, so while
-   she's with you the tracking's slow drift against it is taken out again. */
+   she's with you the tracking's slow drift against it is taken out again. It also takes some of the walking away. So as long as the phone still
+   feels your steps, you're going as fast as you were when it last looked ahead. */
 export function makeBearing() {
-  let last = null, off = 0, drift = 0, x = 0, z = 0, on = false; const felt = [];
+  let last = null, off = 0, drift = 0, x = 0, z = 0, on = false, shake = 0, shookAt = 0, good = null, owed = 0; const felt = [];
   return {
     feel(t, yaw) { felt.push({ t, yaw }); if (felt.length > 40) felt.shift(); }, // the gyroscope's own heading, from any start
-    // the tracking's camera at time t; along: she's going along with you. Gives the camera to use, and how far to turn it
-    step(t, p, yaw, along) {
+    // the phone's own acceleration: how hard your steps shake it
+    shook(t, a) { const k = 1 - Math.exp(-Math.min(0.1, Math.max(0, t - shookAt)) / 0.35); shookAt = t; shake += (a[0] ** 2 + a[1] ** 2 + a[2] ** 2 - shake) * k; },
+    // the tracking's camera at time t; along: she's going along with you. way, speed: how you went until now. Gives the camera to use, and how far to turn it
+    step(t, p, yaw, along, way = 0, speed = 0) {
       const g = felt.findLast((f) => f.t <= t - 0.02)?.yaw ?? null; if (!last) { x = p.x; z = p.z; last = { t, p: { ...p }, yaw, g }; return { x, z, off }; }
       let dx = p.x - last.p.x, dz = p.z - last.p.z; const dt = Math.min(0.1, t - last.t);
       if (along && g !== null && last.g !== null) {
         if (!on) drift = 0; const slip = wrap(wrap(yaw - last.yaw) - wrap(g - last.g)), jump = Math.abs(slip) > 6 * DEG; drift -= slip; const k = jump ? 1 : 1 - Math.exp(-dt / 0.35), d = drift * k; off = wrap(off + d); drift -= d;
         if (Math.hypot(dx, dz) > 0.35) dx = dz = 0; // it found its place again: no one moves like that, so she stays by you
       }
-      on = along; x += dx * Math.cos(off) + dz * Math.sin(off); z += dz * Math.cos(off) - dx * Math.sin(off); last = { t, p: { ...p }, yaw, g }; return { x, z, off };
+      on = along; let ax = dx * Math.cos(off) + dz * Math.sin(off), az = dz * Math.cos(off) - dx * Math.sin(off);
+      if (!along) good = null; else if (Math.abs(wrap(yaw + off - way)) < 35 * DEG) { owed = 0; const k = 1 - Math.exp(-dt / 0.5); good ||= { speed: 0, shake: 0 }; good.speed += (speed - good.speed) * k; good.shake += (shake - good.shake) * k; }
+      else if (good?.speed > 0.4 && good.shake > 0.1 && shake > good.shake * 0.3) { owed = Math.max(-0.2, owed + good.speed * 0.97 * dt - (ax * Math.sin(way) + az * Math.cos(way))); if (owed > 0) { ax += Math.sin(way) * owed; az += Math.cos(way) * owed; owed = 0; } } // a balance: pictures come unevenly, and one that shows no movement is made up for by the next
+      x += ax; z += az; last = { t, p: { ...p }, yaw, g }; return { x, z, off };
     },
-    reset() { last = null; off = drift = 0; on = false; },
+    reset() { last = null; off = drift = shake = 0; on = false; good = null; },
   };
 }
 
