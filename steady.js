@@ -222,3 +222,38 @@ export function makeEase() {
     },
   };
 }
+
+// She sits, and she's to stay on that seat, whatever the tracking makes of it. Say you sit beside her on a bench by a lake: far
+// water gives the tracking next to nothing to hold on to, so while you look out over it, it wanders off, and she'd be gone from the
+// bench when you turn back to her. But someone sitting doesn't go anywhere. So as long as the phone feels no steps, you're taken to
+// be where you were, and the gyroscope says which way you look. While she's in the picture, so is the bench, and the tracking is
+// believed, except when it jumps. Lengths come in the tracking's own metres, `size` of them to a real one.
+const LONG = 0.35, TURNED = 6 * Math.PI / 180; // how far a phone is held out from you, in real metres; how far round is still the same place
+export function makePin() {
+  let shake = 0, shookAt = 0, steps = 1, gone = 0, up = true, body = null, apart = 0, last = null, g0 = 0, t0 = 0, out = null, base = null, until = 0, times = 0;
+  const from = (p, size) => ({ x: p.x - Math.sin(p.yaw) * LONG * size, z: p.z - Math.cos(p.yaw) * LONG * size, high: p.high }), at = (b, yaw, size) => ({ x: b.x + Math.sin(yaw) * LONG * size, z: b.z + Math.cos(yaw) * LONG * size, high: b.high, yaw });
+  const sees = (p, her, size) => { const x = her.x - p.x, z = her.z - p.z; return Math.abs(around(Math.atan2(x, z) - p.yaw)) < 0.35 + Math.atan2(0.45 * size, Math.hypot(x, z)); }; // any of her in the picture
+  return {
+    shook(t, a) { const k = 1 - Math.exp(-Math.min(0.1, Math.max(0, t - shookAt)) / 0.2); shake += (a[0] ** 2 + a[1] ** 2 + a[2] ** 2 - shake) * k; shookAt = t; }, // the phone's own acceleration
+    // here: where the tracking puts you, {x, z, yaw, high}, or null while it's lost. gyro: the gyroscope's heading, from any start. her: {x, z}
+    // null: go by the tracking. Or where you are instead; keep: and from now on the tracking's place means this one
+    step(t, here, gyro, her, size) {
+      if (gyro === null || !shookAt) return null; const dt = Math.min(0.1, t - t0), gap = t - t0 > 0.5, spun = around(gyro - g0); t0 = t; g0 = gyro;
+      const yaw = around(gyro + apart); steps = shake > 0.3 ? Math.min(2.2, steps + dt) : Math.max(0, steps - dt * 1.5); // a quick turn or a laugh is over sooner than that
+      gone = out && here && shake > 0.08 && Math.hypot(here.x - out.x, here.z - out.z) > 1.2 * size ? gone + dt : 0; // walking softly
+      if (up) { if (steps || !here) { last = here; return null; } up = false; body = from(here, size); apart = around(here.yaw - gyro); last = here; out = base = null; return null; }
+      if (steps > 2 || gone > 2) { up = true; steps = 2.2; const p = base && last && { ...at(base, yaw, size), keep: true }; out = base = null; return p || null; } // you got up
+      if (!out && !base && last) { // she's in the picture
+        const most = Math.max(0.08, 2 * dt) * size; if (!here || gap || Math.hypot(here.x - last.x, here.z - last.z) > most || Math.abs(here.high - last.high) > most || Math.abs(around(here.yaw - last.yaw - spun)) > TURNED) { base = from(last, size); until = t + 0.6; times++; }
+      }
+      if (sees(out || base ? at(body, yaw, size) : here, her, size)) {
+        if (out) { out = null; const p = at(body, yaw, size); if (!here || Math.hypot(here.x - p.x, here.z - p.z) > 0.2 * size || Math.abs(here.high - p.high) > 0.12 * size || Math.abs(around(here.yaw - yaw)) > TURNED) { base = body; until = t + 1.5; times++; } else base = null; }
+      } else if (!out) { out = here || at(base || body, yaw, size); if (base) body = base; base = null; }
+      if (!here) until = Math.max(until, t + 1.5);
+      if (out) return at(body, yaw, size);
+      if (base) { const p = at(base, yaw, size); if (t < until) return p; base = null; last = p; return { ...p, keep: true }; } // it had a moment to find its way again
+      const k = 1 - Math.exp(-dt / 4), b = from(here, size); for (const n in body) body[n] += (b[n] - body[n]) * k; apart = around(apart + around(here.yaw - yaw) * (1 - Math.exp(-dt / 1))); last = here; return null;
+    },
+    get up() { return up; }, get times() { return times; }, // up: you're on your feet. times: how often she would have moved
+  };
+}

@@ -45,7 +45,7 @@ body.space{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .spaceStart h1{font:600 26px/1.2 inherit;font-size:26px;margin:0;text-wrap:balance}.spaceStart p{margin:0;max-width:32ch;font-size:17px;line-height:1.5;color:#e4d9ce;text-wrap:pretty}.spaceStart .ib,.spaceStart .ib:hover{background:var(--gold);color:#2a0f1c;border:0;font-size:17px;font-weight:600;min-height:52px;padding:0 26px;margin-top:8px}.spaceStart .ib[hidden]{display:none}.spaceStart .ib:disabled{opacity:.6}
 .spaceStart div{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.spaceSize{display:flex;align-items:center;justify-content:space-between;color:#c9aab8}.spaceStart small{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:28px;right:28px;font-size:11px;line-height:1.4;color:#a89c90}.spaceStart a{color:inherit}
 .spaceTap{position:fixed;z-index:4;width:54px;height:22px;margin:-11px 0 0 -27px;border:2px solid #fff;border-radius:50%;pointer-events:none;animation:spaceTap .7s ease-out both}@keyframes spaceTap{from{transform:scale(.3);opacity:1}to{transform:scale(1.2);opacity:0}}
-.filmDone{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:14px}.filmDone::backdrop{background:#000b}.filmDone video{display:block;height:min(68dvh,640px);max-width:100%;border-radius:10px;margin:0 auto 12px}.filmDone .row{justify-content:center;flex-wrap:wrap}.filmDone p:empty{display:none}.filmDone p:not([role]){margin-bottom:4px;opacity:.8}.filmDone .row[hidden]{display:none}.filmDone .row+.row{margin-top:8px}.filmDone a.ib{color:var(--ink);text-decoration:none}.filmDone p{margin:0 auto 12px;max-width:34ch;text-align:center;font-size:14px;line-height:1.4}.filmDone video{height:min(56dvh,640px)}.filmTake{display:grid;grid-template-columns:1fr auto;gap:8px}.filmTakes{display:grid;gap:8px;margin-bottom:12px;max-height:60dvh;overflow:auto}
+.filmDone{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:14px}.filmDone::backdrop{background:#000b}.filmDone video{display:block;height:min(68dvh,640px);max-width:100%;border-radius:10px;margin:0 auto 12px}.filmDone .row{justify-content:center;flex-wrap:wrap}.filmDone p:empty{display:none}.filmTake .ib:has(small){flex-direction:column;align-items:flex-start;gap:2px;height:auto;padding:9px 14px}.filmTake.sent .ib{grid-column:1/-1}.filmTake small{opacity:.75;font-size:12.5px}.filmTake.sent small{color:#7fd6a0;opacity:1}.filmDone .filmAll{display:flex;align-items:center;justify-content:center;font-size:16px;width:100%;height:52px;margin:0 0 12px;background:var(--gold);color:#2a0f1c;font-weight:600}.filmDone .filmAll[hidden],.filmTake [hidden]{display:none}.filmDone p:not([role]){margin-bottom:4px;opacity:.8}.filmDone .row[hidden]{display:none}.filmDone .row+.row{margin-top:8px}.filmDone a.ib{color:var(--ink);text-decoration:none}.filmDone p{margin:0 auto 12px;max-width:34ch;text-align:center;font-size:14px;line-height:1.4}.filmDone video{height:min(56dvh,640px)}.filmTake{display:grid;grid-template-columns:1fr auto;gap:8px}.filmTakes{display:grid;gap:8px;margin-bottom:12px;max-height:60dvh;overflow:auto}
 .filmBar[hidden],.filmPlace[hidden],.filmZones[hidden]{display:none}
 .filmPlace{position:fixed;left:0;right:0;margin:0 auto;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;width:min(94vw,420px);background:#1a0c14e6;color:#fff;border-radius:16px;padding:10px 14px 12px;font-size:14px}.filmPlace p{margin:0 0 6px;text-align:center}.filmPlace label{display:grid;grid-template-columns:44px 1fr 84px;align-items:center;gap:10px;min-height:40px}.filmPlace input{width:100%;accent-color:var(--gold)}.filmPlace small{opacity:.75;font-size:12px}.filmPlace .row{display:flex;justify-content:center;gap:8px;margin-top:6px}.filmPlace .ib{background:#ffffff1f;border-color:#ffffff40;color:#fff}.filmPlace .row{flex-wrap:wrap}.filmPlace .ib[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}.filmPlace .ib.done{background:var(--gold);color:#2a0f1c}
 .filmZones{position:fixed;z-index:5;pointer-events:none}.filmZones i,.filmZones b{position:absolute;background:#ff8a7a2e;border:1px dashed #ffb3a8}.filmZones i{left:0;right:0;bottom:0;height:16.7%}.filmZones b{right:0;width:11.2%;top:45%;bottom:16.7%}.filmZones span{position:absolute;right:2%;top:42%;font-size:11px;color:#fff;text-shadow:0 1px 3px #000}
@@ -367,24 +367,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227224042';
-import {lips,timedReader} from './lipsync.js?v=20261227224042';
-import {fetchBook} from './phones.js?v=20261227224042';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227224042';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227224042';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227224042';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227224042';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227224042';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227224042';
-const APP_VERSION='20261227224042';
-import {createFollowups,HEAVY} from './followups.js?v=20261227224042';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227224042';
-import {jokeNote} from './jokes.js?v=20261227224042';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227224042';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227224042';
-import {unswear} from './swear.js?v=20261227224042';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227224042';
-import {createPlaces,placeNote,within} from './places.js?v=20261227224042';
+import Anthropic from './anthropic-sdk.js?v=20261227225245';
+import {lips,timedReader} from './lipsync.js?v=20261227225245';
+import {fetchBook} from './phones.js?v=20261227225245';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227225245';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227225245';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227225245';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227225245';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227225245';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227225245';
+const APP_VERSION='20261227225245';
+import {createFollowups,HEAVY} from './followups.js?v=20261227225245';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227225245';
+import {jokeNote} from './jokes.js?v=20261227225245';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227225245';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227225245';
+import {unswear} from './swear.js?v=20261227225245';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227225245';
+import {createPlaces,placeNote,within} from './places.js?v=20261227225245';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -547,11 +547,13 @@ async function pushLog(x,final){
   else{noteErr('log',new Error('session '+a+', transcript '+t));if(n)n.textContent='Log send failed (session '+a+', transcript '+t+'). Check the key and that the reina-logs repo exists.'}
  }catch(e){noteErr('log',e)}
 }
+// the names of all takes in the private log. As a tree, because a folder's own listing stops at a thousand files
+async function sentTakes(){const k=localStorage.getItem(LOGKEY);if(!k)throw new Error('no log key in this browser');const r=await fetch('https://api.github.com/repos/'+LOGREPO+'/git/trees/HEAD:takes',{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'},cache:'no-store'});if(r.status===404)return [];if(!r.ok)throw new Error('GitHub '+r.status);return (await r.json()).tree.map(f=>f.path)}
 // a filmed take, sent only when its button is tapped: to takes/ in the private log repository, in pieces GitHub accepts
 async function sendTake(name,blob,progress){
  let k='';try{k=localStorage.getItem(LOGKEY)||''}catch(e){}if(!k)throw new Error('no log key in this browser');
  const SIZE=15e6,n=Math.max(1,Math.ceil(blob.size/SIZE));
- let there=new Map();if(n>1)try{const r=await fetch('https://api.github.com/repos/'+LOGREPO+'/contents/takes',{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'},cache:'no-store'});if(r.ok)there=new Map((await r.json()).map(f=>[f.name,f.size]))}catch(e){} // sent before, and cut off: only the rest is sent
+ let there=new Map();if(n>1)try{const r=await fetch('https://api.github.com/repos/'+LOGREPO+'/git/trees/HEAD:takes',{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'},cache:'no-store'});if(r.ok)there=new Map((await r.json()).tree.map(f=>[f.path,f.size]))}catch(e){} // sent before, and cut off: only the rest is sent
  for(let i=0;i<n;i++){progress(i/n);if(there.get(name+'.part'+String(i+1).padStart(2,'0')+'of'+String(n).padStart(2,'0'))===Math.min(SIZE,blob.size-i*SIZE))continue;
   const content=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.slice(f.result.indexOf(',')+1));f.onerror=()=>no(f.error);f.readAsDataURL(blob.slice(i*SIZE,(i+1)*SIZE))});
   const url='https://api.github.com/repos/'+LOGREPO+'/contents/takes/'+name+(n>1?'.part'+String(i+1).padStart(2,'0')+'of'+String(n).padStart(2,'0'):''),h={Authorization:'Bearer '+k,Accept:'application/vnd.github+json'};
@@ -2663,11 +2665,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227224042').then(({startHud})=>{
+ import('./hud.js?v=20261227225245').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
-  hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
+  hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227224042').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227225245').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2789,7 +2791,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227224042')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227225245')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2807,8 +2809,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227224042'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227224042'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227224042'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227225245'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227225245'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227225245'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2817,7 +2819,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227224042').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227225245').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
