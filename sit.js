@@ -27,7 +27,7 @@ export function makeSit(height, hands = 1) { // hands: how far behind her back t
 
 // A half-squat to look at something small on the floor in front of her: knees together, back straight, hands on her knees,
 // her head tipped to one side and then the other. She holds it until stand() is called. Same numbers as above.
-export const SQUAT = { height: 0.53, back: 0.47, hips: 16, chest: 35, look: 0.62, down: 1.5, up: 1.35 }; // height of an unseen seat; back: part of the way a seat is behind her; hips, chest: how far she leans (degrees); look: how far ahead the thing is (metres)
+export const SQUAT = { height: 0.38, back: 0.56, hips: 16, chest: 36, look: 0.62, down: 1.65, up: 1.5 }; // height of an unseen seat; back: part of the way a seat is behind her; hips, chest: how far she leans (degrees); look: how far ahead the thing is (metres)
 export function makeSquat(hands = 1) {
   let t = 0, held = 0, up = false, from = 1;
   const now = { height: SQUAT.height, low: 0, back: 0, hips: 0, chest: 0, behind: hands, lap: 0, calm: 0, look: 0, tilt: 0, squat: true };
