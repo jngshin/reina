@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227230940';
-import { makeSpace } from './space.js?v=20261227230940';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227230940';
+import { makeFire, flame } from './fire.js?v=20261227231741';
+import { makeSpace } from './space.js?v=20261227231741';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227231741';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -298,7 +298,7 @@ export function startHud(app) {
   const bar = document.createElement('div'); bar.className = 'filmBar'; note = document.createElement('div'); note.className = 'filmNote'; note.setAttribute('role', 'status');
   const button = (text, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = text; b.onclick = () => { act(); b.blur(); }; bar.append(b); return b; };
   const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'video/*'; pick.hidden = true;
-  const bCam = button('Camera', () => app.camera(null)), bVid = button('Use a video', () => pick.click());
+  const bCam = button('Turn on camera', () => app.camera(null)), bVid = button('Use a video', () => pick.click());
   const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bWorn = button('Through glasses', () => { worn = !worn; try { localStorage.setItem(WORN, worn ? '1' : '0'); } catch (_) {} }), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', list); bTakes.hidden = true;
   const count = () => store.list().then((l) => { bTakes.textContent = `Takes (${l.length})`; bTakes.dataset.n = l.length; }).catch((e) => app.note('takes', e)); count();
   bRec.classList.add('filmRec'); let jog = null, squat = null, beside = null, seatB = null, sitB = null, chairB = null;
@@ -526,7 +526,8 @@ export function startHud(app) {
     bRec.textContent = rec ? `Stop ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : wanted ? 'Starting…' : 'Record'; bRec.classList.toggle('on', !!rec);
     const p = app.phase(); bTalk.textContent = busy() ? 'Cut in' : app.live() ? (p === 'listening' ? 'Listening' : 'Talking') : 'Talk'; bTalk.setAttribute('aria-pressed', app.live());
     bWorn.setAttribute('aria-pressed', worn); bWorn.hidden = !!rec;
-    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (SPACE) { const car = !!space.seat; seatB.hidden = !car || !!rec; jog.hidden = !space.placed || car; beside.hidden = !space.placed || car || space.kind !== 'phone'; beside.setAttribute('aria-pressed', space.beside); squat.hidden = !space.placed || car || !space.canSquat || space.sitting; sitB.hidden = !space.placed || car || space.kind === 'headset' || space.squatting; sitB.textContent = space.sitting ? 'Get up' : 'Sit'; sitB.setAttribute('aria-pressed', sitB.on); chairB.hidden = !space.sitting; jog.setAttribute('aria-pressed', space.jogs); squat.setAttribute('aria-pressed', space.squatting); squat.textContent = space.squatting ? 'Get up' : 'Squat'; }
+    document.body.classList.toggle('taking', api.busy() || !!space?.seat && !bar.hidden); // the switch between views goes away during a take and on the road
+    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Turn on camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (SPACE) { const car = !!space.seat; seatB.hidden = !car || !!rec; jog.hidden = !space.placed || car; beside.hidden = !space.placed || car || space.kind !== 'phone'; beside.setAttribute('aria-pressed', space.beside); squat.hidden = !space.placed || car || !space.canSquat || space.sitting; sitB.hidden = !space.placed || car || space.kind === 'headset' || space.squatting; sitB.textContent = space.sitting ? 'Get up' : 'Sit'; sitB.setAttribute('aria-pressed', sitB.on); chairB.hidden = !space.sitting; jog.setAttribute('aria-pressed', space.jogs); squat.setAttribute('aria-pressed', space.squatting); squat.textContent = space.squatting ? 'Get up' : 'Squat'; }
     if (SPACE) for (const b of bar.children) if (b !== bRec && b !== bTalk && b !== jog && b !== squat && b !== beside && b !== seatB && b !== sitB && b !== chairB) { if (rec) b.hidden = true; else if (b.dataset.room) b.hidden = !space.placed || !!space.seat && b.textContent !== 'Start over'; } if (bRoom) bRoom.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
   }, 200);
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) rec.stop(); }); // keep what was filmed
