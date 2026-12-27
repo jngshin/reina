@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Depth speed test</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { background: #0d1017; color: #f2f3f6; font: 16px/1.45 system-ui, sans-serif; height: 100dvh; overflow: hidden }
+  #view { position: fixed; inset: 0 }
+  #view video, #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+  .card { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 480px; margin: auto; padding: 18px; border-radius: 18px; background: #161b26ee }
+  h1 { font-size: 20px; margin-bottom: 6px }
+  p { margin-bottom: 12px }
+  button { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #f2f3f6; color: #0d1017; font: 600 17px system-ui, sans-serif }
+  button + button { margin-top: 8px; background: #2a3142; color: #f2f3f6 }
+  label { display: block; margin-bottom: 12px }
+  input { width: 100%; height: 32px }
+  #live { font-variant-numeric: tabular-nums }
+  [hidden] { display: none !important }
+</style>
+<div id="view"><video playsinline muted></video><canvas width="294" height="518"></canvas></div>
+<div class="card" id="start">
+  <h1>Can this phone keep up?</h1>
+  <p id="intro">This runs the depth model on your camera for two minutes. It downloads about 80 MB the first time, so use Wi-Fi. The camera picture stays on your phone.</p>
+  <button id="go">Start the test</button>
+</div>
+<div class="card" id="run" hidden>
+  <p id="live">Getting ready…</p>
+  <label>Blue figure’s distance: <span id="far">2.5</span> m<input id="dist" type="range" min="0.5" max="6" step="0.1" value="2.5"></label>
+  <p>Walk around, and slide until something real stands in front of the blue figure.</p>
+  <button id="stop">Stop early</button>
+</div>
+<div class="card" id="done" hidden>
+  <h1 id="verdict"></h1>
+  <p id="numbers"></p>
+  <p id="sent"></p>
+  <button id="copy">Copy the result</button>
+  <button id="again">Run it again</button>
+</div>
+<script type="module">
+// A speed test on its own: can an iPhone run the depth model that lets real things hide Reina? Nothing else uses this page.
+const $ = (id) => document.getElementById(id), W = 294, H = 518, LONG = 120, KEEP = 'reina.depthtest';
+const video = document.querySelector('video'), canvas = document.querySelector('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
+const show = (id) => { for (const n of ['start', 'run', 'done']) $(n).hidden = n !== id; };
+const round = (x, n = 1) => +x.toFixed(n), mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+let worker = null, t0 = 0, updates = [], frames = [], rows = [], how = '', why = '', busy = false, over = true, raf = 0, timer = 0, lock = null, loadS = 0;
+
+// a tab that runs out of memory just reloads: what was measured until then is kept, so that shows
+try { const k = JSON.parse(localStorage[KEEP] || 'null'); if (k?.open) { $('intro').textContent = `The last test stopped by itself ${k.stage ? 'while ' + k.stage : `after ${k.seconds} seconds`}, either because the page was closed or because the phone ran out of memory. ` + $('intro').textContent; k.open = false; k.crashed = true; localStorage[KEEP] = JSON.stringify(k); send(k); } } catch (_) {}
+
+$('dist').oninput = () => { $('far').textContent = (+$('dist').value).toFixed(1); };
+$('go').onclick = $('again').onclick = begin; $('stop').onclick = () => finish('stopped');
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(localStorage[KEEP]); $('copy').textContent = 'Copied'; } catch (_) { $('copy').textContent = 'Couldn’t copy. Take a screenshot instead'; } };
+
+async function begin() {
+  show('run'); $('live').textContent = 'Asking for the camera…'; over = false; updates = []; frames = []; rows = []; t0 = 0; how = ''; $('copy').textContent = 'Copy the result';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    video.srcObject = stream; await video.play();
+  } catch (e) { return fail(e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this site in your browser’s settings, then start again.' : 'The camera didn’t start: ' + e.message); }
+  if (over) return cameraOff();
+  try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+  localStorage[KEEP] = JSON.stringify({ test: 'depth', at: new Date().toISOString(), device: navigator.userAgent, seconds: 0, stage: 'starting the model', open: true });
+  const from = performance.now(); worker = new Worker('worker.js', { type: 'module' });
+  worker.onerror = (e) => fail('The depth model stopped: ' + (e.message || 'unknown reason'));
+  worker.onmessage = ({ data: m }) => {
+    if (over) return;
+    if (m.error) return fail(m.error); if (m.note) { $('live').textContent = m.note; return; }
+    if (m.ready) { how = m.ready; why = m.why; loadS = (performance.now() - from) / 1000; t0 = performance.now(); last = 0; raf = requestAnimationFrame(tick); timer = setInterval(second, 1000); look(); return; }
+    busy = false; updates.push({ t: (performance.now() - t0) / 1000, ms: m.ms }); draw(new Float32Array(m.depth)); look();
+  };
+}
+let last = 0;
+function tick(t) { if (over) return; raf = requestAnimationFrame(tick); if (last) frames.push({ t: (performance.now() - t0) / 1000, gap: t - last }); last = t; }
+async function look() { // the middle of the camera's picture, as tall as the screen shows it
+  if (over || busy) return; busy = true; const w = video.videoWidth, h = video.videoHeight, k = Math.min(w / W, h / H);
+  try { const b = await createImageBitmap(video, (w - W * k) / 2, (h - H * k) / 2, W * k, H * k, { resizeWidth: W, resizeHeight: H }); if (over) return b.close(); worker.postMessage(b, [b]); } catch (e) { fail('The camera’s picture couldn’t be read: ' + e.message); }
+}
+const figure = new Path2D('M147 90a30 30 0 1 1 0 60a30 30 0 1 1 0-60M112 160h70q12 0 12 14v120h-20v150h-24v-140h-6v140h-24v-150h-20v-120q0-14 12-14z');
+function draw(depth) {
+  g.globalCompositeOperation = 'copy'; g.fillStyle = '#4c8dff'; g.fill(figure); g.globalCompositeOperation = 'source-over';
+  const p = g.getImageData(0, 0, W, H), d = +$('dist').value; for (let i = 0; i < depth.length; i++) if (p.data[i * 4 + 3]) p.data[i * 4 + 3] *= Math.max(0, Math.min(0.85, (depth[i] - d) / 0.1 + 0.5));
+  g.putImageData(p, 0, 0);
+}
+function stretch(a, b) { const u = updates.filter((x) => x.t >= a && x.t < b), f = frames.filter((x) => x.t >= a && x.t < b), gaps = f.map((x) => x.gap).sort((x, y) => x - y); return { from: a, updates: round(u.length / (b - a)), ms: Math.round(mean(u.map((x) => x.ms))), fps: Math.round(f.length / (b - a)), worstGap: Math.round(gaps[Math.floor(gaps.length * 0.95)] || 0) }; }
+function result(open) { const s = (performance.now() - t0) / 1000; return { test: 'depth', at: new Date().toISOString(), device: navigator.userAgent, how, why, seconds: Math.round(s), loadSeconds: round(loadS), first: stretch(Math.min(5, s / 2), Math.min(15, s)), last: s > 25 ? stretch(s - 15, s) : null, rows, open }; }
+function second() {
+  const s = (performance.now() - t0) / 1000; if (document.hidden) return finish('stopped');
+  if (Math.floor(s / 10) > rows.length) rows.push(stretch(rows.length * 10, rows.length * 10 + 10));
+  const n = stretch(Math.max(0, s - 3), s); $('live').textContent = `${Math.max(0, Math.ceil(LONG - s))} seconds left. ${n.updates} depth updates a second, picture at ${n.fps} a second.`;
+  localStorage[KEEP] = JSON.stringify(result(true)); if (s >= LONG) finish('');
+}
+function cameraOff() { video.srcObject?.getTracks().forEach((t) => t.stop()); video.srcObject = null; }
+function halt() { over = true; busy = false; cancelAnimationFrame(raf); clearInterval(timer); worker?.terminate(); worker = null; cameraOff(); lock?.release?.(); lock = null; g.clearRect(0, 0, W, H); }
+function finish(why) {
+  if (over) return; if (!t0) { halt(); localStorage.removeItem(KEEP); show('start'); return; }
+  const r = result(false); r.stopped = why; halt(); localStorage[KEEP] = JSON.stringify(r); show('done'); const end = r.last || r.first;
+  $('verdict').textContent = r.seconds < 25 ? 'Stopped too early to tell' : end.updates >= 8 && end.fps >= 25 ? 'Fast enough' : end.updates >= 4 && end.fps >= 25 ? 'Borderline' : 'Too slow';
+  $('numbers').textContent = `Depth updates a second: ${r.first.updates} at the start, ${end.updates} at the end. Picture: ${end.fps} a second at the end. Tested for ${r.seconds} seconds on the ${/gpu/.test(how) ? 'graphics chip' : 'main processor (slower)'}. Is the phone hot?`;
+  send(r);
+}
+function fail(text) { if (over) return; const ran = t0; halt(); const r = ran ? result(false) : { test: 'depth', at: new Date().toISOString(), device: navigator.userAgent, seconds: 0 }; r.error = text; localStorage[KEEP] = JSON.stringify(r); if (ran) send(r); $('intro').textContent = text; show('start'); }
+// with the app's log key on this phone, the numbers go where the app's own logs go. Never a picture
+async function send(r) {
+  const key = localStorage['reina.logkey']; if (!key) { $('sent').textContent = 'Nothing was sent. Copy the result and paste it to Claude.'; return; }
+  $('sent').textContent = 'Sending the numbers to your reina-logs…';
+  try { const a = await fetch('https://api.github.com/repos/jngshin/reina-logs/contents/tests/depth-' + r.at.replace(/[:.]/g, '-') + '.json', { method: 'PUT', headers: { Authorization: 'Bearer ' + key, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ message: 'depth test', content: btoa(unescape(encodeURIComponent(JSON.stringify(r, null, 1)))) }) }); if (!a.ok) throw new Error(a.status); $('sent').textContent = 'The numbers were saved to your reina-logs. Claude can read them there.'; }
+  catch (_) { $('sent').textContent = 'The numbers couldn’t be sent. Copy the result and paste it to Claude.'; }
+}
+</script>
+</html>
