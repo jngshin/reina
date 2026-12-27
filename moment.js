@@ -17,9 +17,16 @@ const NOTWIN=/\b(never|didn'?t|don'?t|not|almost|nearly|can'?t|won'?t|if|when|ho
 const ASIDE=/^\W*(?:(?:oh|well|okay|ok|yeah|haha\w*)\W+)*(?:interesting|huh|hm+|nice|very nice|cool|wow|whoa|damn|holy (?:shit|crap|fuck)|no way|that'?s (?:funny|crazy|wild|insane|cool|nice|hilarious|good|fair|true)|fair(?: enough)?|i see|makes sense|crazy|wild|lol|lmao|haha\w*|true|very (?:nice|good|funny))\W*(?:very (?:nice|good|funny)\W*)?$/i;
 const COOL=/^\W*(?:(?:okay|ok|yeah|no|well|fine)\W+)*(?:whatever|i don'?t care|never ?mind|forget (?:it|about it)|so what|who cares|drop it|it'?s fine|i'?m fine|doesn'?t matter)\W*$/i;
 
+// they asked her to drop something ("don't do the therapist thing")
+const STOP=/\b(you('?re| are)|sound(ing)?|don'?t|stop|no|quit|not|without|enough|skip|doing)\b[^.?!]{0,30}\b(therap(y|ist)\w*|pep ?talks?|lectur(e|es|ing)|preach\w*|life coach|motivational)\b|\b(don'?t (tell|talk to) me about|can we (just )?not\b|not right now\b)/i;
+// about themselves, and tender, even when it has a question mark
+const HEART=/\b(is it|am i) (so |really )?(dumb|stupid|bad|weird|crazy|wrong|awful|pathetic|too late)\b[^.?!]*\b(i|me|my)\b|\bi'?m (so |just |kinda |really |already )*(scared|terrified|freaking out|worried|lonely|lost|ashamed|embarrassed|heartbroken)\b|\bfeels? like (i'?m|i|nobody|no one|everyone)\b|\bsitting on me\b|\b(could|might|gonna|going to) (totally |probably |just )*fail\b|\b(my ex|in front of everyone|supposed to be happ\w+|made fun of me|laughed at me)\b|\b(he|she|they|\w+) (just )?(left me|moved away|moved out|ghosted me)\b|\beveryone keeps (asking|telling)\b|\bi miss (him|her|them|my)\b|\bi found a lump\b/i;
+
 const words=t=>(t||'').trim().split(/\s+/).filter(Boolean).length;
 
 const NOTES={
+ stop:' They just asked you to drop something. Drop it, without discussing it, apologizing for it or doing it again in other words. Then one plain, ordinary line about what they told you, or nothing more.',
+ heart:' This one is about them, whatever its shape. One or two plain lines, and your honest view if they asked for it. Do not explain their feelings, tell their story back to them or say what they are allowed to feel, and no plan unless they ask for one. Health or safety: say plainly what to do.',
  rant:' This may be letting off steam more than asking. If it is: one line, on their side or dry about it, with the obvious reason folded in if there is one. No explaining, no advice, no "calm down". If they really want to know, they will ask again.',
  rantBig:' There is some steam in this question. Give the actual reason in one or two lines, as a friend who finds it annoying too.',
  atHer:' They may be annoyed with you, or at something you did. If so, own it in a few words and do better: no excuses, no blaming the connection.',
@@ -32,7 +39,9 @@ const NOTES={
 export function readMoment(text){
  const t=(text||'').trim(),n=words(t);if(!n||/(\.\.\.|…)\s*$/.test(t)&&!CLICK.test(t))return null;
  const mk=(kind,max,note)=>({kind,max,note:NOTES[note||kind]});
+ if(n<=45&&STOP.test(t))return mk('stop',25);
  if(COOL.test(t))return mk('cool',20);
+ if(n<=60&&HEART.test(t)&&!/\bshould (i|we)\b|\bwhat (do|should|can) i\b/i.test(t))return mk('heart',45);
  if(ASIDE.test(t))return mk('aside',25);
  if(!ASKING.test(t)){
   if(n<=16&&AT_HER.test(t)&&(HEAT.test(t)||/\bglitch|\bnot (listening|making sense|what i)|\bwrong\b/i.test(t)))return mk('atHer',25);
@@ -41,18 +50,4 @@ export function readMoment(text){
  if(n<=10&&!/\?/.test(t)&&CLICK.test(t))return mk('click',25);
  if(n<=20&&!/\?/.test(t)&&WIN.test(t)&&!NOTWIN.test(t))return mk('win',30);
  return null;
-}
-
-/* ---------- she never swears ---------- */
-const up=(m,x)=>/^[A-Z]/.test(m)?x[0].toUpperCase()+x.slice(1):x;
-const SWEARS=[
- [/\b(what|who|where|why|how|when) (?:in )?the (?:fuck|hell)\b/gi,'$1 on earth'],[/\b(?:holy|oh) (?:shit|fuck)\b/gi,'good lord'],[/\b(give|gave|giving) (?:a|two) (?:fucking |flying )?(?:shits?|fucks?|damn)\b/gi,(m,v)=>({give:'care',gave:'cared',giving:'caring'})[v.toLowerCase()]],
- [/\bfuck(ed|s|ing)? up\b/gi,'mess$1 up'],[/\bfuck (?:it|that|this)\b/gi,'forget it'],[/\bas (?:hell|fuck|shit)\b/gi,'as anything'],[/\b(?:hell|fuck) (yeah|yes|no)\b/gi,'$1'],[/\bpain in the ass\b/gi,'pain in the neck'],[/\bbad-?ass\b/gi,'formidable'],[/\b(?:(?:smart|dumb|jack)-?ass|asshole|bitch)\b/gi,'menace'],
- [/\bbullshit\b/gi,'nonsense'],[/\bshitty\b/gi,'awful'],[/\bshit\b/gi,'mess'],[/,? (?:goddamn|dammit|damn it)\b(?! \w)/gi,''],
- [/\b(a) (?:fucking|goddamn|damn) (?=[aeiou])/gi,'$1n '],[/\b(?:mother)?(?:fucking|goddamn|damn) (?=\w)/gi,''],[/(^|[.!?…]\s+)(?:damn|fuck)(?=\s*[,.!?…])/gi,'$1Ugh'],[/\b(?:goddamn|dammit|(?:mother)?fuck(?:er|ers|ing|ed)?)\b/gi,'']];
-const ANY=/fuck|shit|damn|\bhell\b|bitch|\w*ass(hole)?\b/i;
-export function unswear(t){
- if(!t||!ANY.test(t))return t;let o=t;
- for(const [re,to] of SWEARS)o=o.replace(re,(m,...a)=>up(m,typeof to==='function'?to(m,...a):to.replace(/\$1/g,typeof a[0]==='string'?a[0]:'')||' ').replace(/^ $/,''));
- return o===t?t:o.replace(/ {2,}/g,' ').replace(/ +([.,!?…])/g,'$1').trim().replace(/(^|[.!?…]\s+)([a-z])/g,(m,a,b,i)=>/\.\.\.\s*$|…\s*$/.test(a)?m:a+b.toUpperCase());
 }

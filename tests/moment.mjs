@@ -1,5 +1,5 @@
-// node tests/moment.mjs : which moments the app hears by itself, that real questions still get real answers, and that she never swears.
-import { readMoment, unswear } from '../moment.js';
+// node tests/moment.mjs : which moments the app hears by itself, that real questions still get real answers.
+import { readMoment } from '../moment.js';
 import { wantsInsight } from '../lookups.js';
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
 const is = (t, want) => { const got = readMoment(t)?.kind || ''; ok(got === want, `"${t}": ${got || 'nothing'}, wanted ${want || 'nothing'}`); };
@@ -16,6 +16,4 @@ for (const t of ['Do you think eye cream is bullshit?', 'who the hell is Santa C
 for (const t of ['Hey, Reina.', 'how are you?', 'I got nothing to eat.', 'my dog died', 'I never won anything', "I don't think I got the job", 'So I was like...', "It's just...", 'I just wanna dance.', "Let's go for a walk."]) is(t, '');
 ok(readMoment('Why the fuck is the gym so crowded right now?').max < 30 && readMoment('why the fuck is rent so high?').max > 35, 'a here-and-now rant is shorter than a big one');
 // her words
-for (const [a, b] of [['Fucking finally. What was it?', 'Finally. What was it?'], ['What the hell happened?', 'What on earth happened?'], ['That is a fucking idiot move.', 'That is an idiot move.'], ['Holy shit, really?', 'Good lord, really?'], ["I don't give a shit about gyms.", "I don't care about gyms."], ['Mostly bullshit, yeah.', 'Mostly nonsense, yeah.'], ['He fucked up the pasta.', 'He messed up the pasta.'], ['Damn, that hurts.', 'Ugh, that hurts.'], ['Hell yeah.', 'Yeah.'], ['Shit happens.', 'Mess happens.'], ['Oh, damn it.', 'Oh.']]) { const g = unswear(a); ok(g === b, `"${a}" -> "${g}", wanted "${b}"`); }
-for (const t of ['Dante walks through hell with a guide.', 'A classic, assassins included.', 'Hello. She passed the class.', 'So... that was the shell of it.', 'Scunthorpe, Shiitake, Shih Tzu.']) ok(unswear(t) === t, 'left alone: ' + t + ' -> ' + unswear(t));
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);

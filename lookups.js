@@ -19,7 +19,7 @@ const TRAIL=/(\.\.\.|…|\b(like|um+|uh+)[.,]?)\s*$/i;
 
 // A real question gets a real answer, whatever it is about and however it is put. So this lists what does NOT count: hellos, checks that she
 // is there, her day, the clock, asking her to do something, a "what?". Everything else that asks, or puts an opinion to her, does.
-const ASKS=/\?|^\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|wait)\W+)*(is|are|do|does|did|was|were|would|could|has|have)\b(?! (a|an|the|you) (good|great|nice))|\b(what|why|how|who|which|when|where|should i|explain|tell me|(your|any) (thoughts?|opinion|take)|convince me|i wonder|wondering|curious|settle (a|this))\b/i;
+const ASKS=/\?|^\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|wait)\W+)*(is|are|do|does|did|was|were|would|could|has|have)\b(?! (a|an|the|you) (good|great|nice))|(?:^|[.!,;]\s+)(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|no|wait|like|actually|yeah)\W+)*(?:what|why|how|who|which|when|where|should i)\b|\b(explain|tell me|(your|any) (thoughts?|opinion|take)|convince me|i wonder|wondering|curious|settle (a|this))\b/i;
 const OPINES=/\b(i (really |honestly |don'?t |do )?(think|believe|bet)|in my opinion|if you ask me|(is|are) (so |way |totally |actually )?(overrated|underrated|better than|worse than|bullshit|a scam))\b/i;
 const CHAT=new RegExp('^\\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|hi|hello|yo|reina|and|but|wait|no|yeah|like)\\W+)*(?:'+[
  "(?:how|hows|how'?s)\\b[^?]{0,12}\\b(?:you|u|ya|it going|life|things|everything|your (?:day|night|morning|week))\\b[^?]{0,12}(?:doing|been|feeling|holding up|today|tonight)?",
