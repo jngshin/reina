@@ -23,4 +23,16 @@ let store = { movies: { has: true, ranked: list(JUNK, 'Casablanca') } }, t = awa
 ok(t.ranked[0].name === 'Harbor Lights' && !names(t).includes(JUNK) && /1\. Harbor Lights/.test(tasteLine(t)), 'an old bad save is repaired from what she said');
 store = { movies: { has: true, ranked: list(JUNK) } }; t = await run(store); ok(names(t).join() === 'Vertigo' && store.movies.ok, 'nothing real left: she picks again, without junk');
 let calls = 0; await run(store, { ask: (...a) => { calls++; return ask(...a); } }); ok(calls === 1, 'a checked pick is not checked again');
+// index.html, with only the names it imports: asked for a favorite, she gets a pick, keeps it, and what she said instead replaces it
+{ const { readFileSync, readdirSync } = await import('node:fs'), at = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), page = at('index.html'), all = await import('../tastes.js');
+  const got = page.match(/import \{([^}]*)\} from '\.\/tastes\.js/)[1].split(','), src = page.slice(page.indexOf('let tasteNow=null;'), page.indexOf('// places she can say something useful about')), errs = [];
+  const S = { msgs: [{ role: 'user', content: 'What is your favorite movie?' }], tastes: {} }, day = { tastes: [] }, env = { S, parse: (t) => ({ text: t }), HER_TASTE: '', quickJSON: async (q, shape) => shape.properties.bad ? { bad: [], said: /Harbor Lights/.test(q) ? 'Harbor Lights' : '' } : ask(q, shape), tasteLook: async () => 'Vertigo, Jaws', noteErr: (w, e) => errs.push(e.message), save() {}, saveSess() {}, curSess: () => day, tasteSrc: null, ...Object.fromEntries(got.map((k) => [k, all[k]])) };
+  const run = new Function(...Object.keys(env), src + ';return { tasteTurn, tasteSaid };')(...Object.values(env));
+  const line = await run.tasteTurn('What is your favorite movie?'); ok(!errs.length && !!line && names(S.tastes.movies).length > 0, 'the page: a pick is made and kept ' + errs);
+  try { run.tasteSaid('Harbor Lights, easily.'); } catch (e) { errs.push(e.message); } await new Promise((r) => setTimeout(r, 50)); ok(!errs.length && names(S.tastes.movies)[0] === 'Harbor Lights', 'the page: what she said out loud is what she keeps ' + errs);
+  // every function a page or module calls from another file is imported there: a missing one only fails when it is needed, and quietly
+  const bare = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  for (const f of ['index.html', ...readdirSync(new URL('..', import.meta.url)).filter((x) => /\.js$/.test(x) && x !== 'anthropic-sdk.js')]) { const code = f === 'index.html' ? /<script type="module">([\s\S]*?)<\/script>/.exec(page)[1] : at(f), use = bare(code);
+    for (const m of code.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\/([\w-]+\.js)/g)) for (const [, e] of at(m[2]).matchAll(/export (?:async )?(?:function\*?|const|let|class) (\w+)/g))
+      if (!new RegExp('\\b' + e + '\\b').test(m[1]) && new RegExp('(?<![.\\w\'"$\\\\|(])' + e + '\\((?!ing)').test(use) && !new RegExp('(function|const|let|,)\\s*' + e + '\\b\\s*[=(]').test(use)) ok(false, f + ' calls ' + e + ' from ' + m[2] + ' without importing it'); } }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
