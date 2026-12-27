@@ -368,24 +368,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227205933';
-import {lips,timedReader} from './lipsync.js?v=20261227205933';
-import {fetchBook} from './phones.js?v=20261227205933';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227205933';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227205933';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227205933';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227205933';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227205933';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227205933';
-const APP_VERSION='20261227205933';
-import {createFollowups,HEAVY} from './followups.js?v=20261227205933';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227205933';
-import {jokeNote} from './jokes.js?v=20261227205933';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227205933';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227205933';
-import {unswear} from './swear.js?v=20261227205933';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227205933';
-import {createPlaces,placeNote,within} from './places.js?v=20261227205933';
+import Anthropic from './anthropic-sdk.js?v=20261227223213';
+import {lips,timedReader} from './lipsync.js?v=20261227223213';
+import {fetchBook} from './phones.js?v=20261227223213';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227223213';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227223213';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227223213';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227223213';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone,readSwitch} from './modes.js?v=20261227223213';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227223213';
+const APP_VERSION='20261227223213';
+import {createFollowups,HEAVY} from './followups.js?v=20261227223213';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227223213';
+import {jokeNote} from './jokes.js?v=20261227223213';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227223213';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227223213';
+import {unswear} from './swear.js?v=20261227223213';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227223213';
+import {createPlaces,placeNote,within} from './places.js?v=20261227223213';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1108,7 +1108,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261227205933'; import {readSwitch} from './modes.js?v=20261227205933';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261227223213';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -2201,9 +2201,9 @@ modeUI();
 $('tourAsk').addEventListener('click',()=>{ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};tourForce=true;send('What’s that?',live)});
 // speech-to-text spells her name every which way ("Hey, Raina."); she sees it spelled right, so she never "corrects" it
 const NAME_SURE=/\b(R(?:[ae][iy]|ae|eh|eig)-?na|Reinn?ah?|Raynea)\b/gi;
-const NAME_CALL=/(^|\b(?:hey|hi|hello|yo|oh|ok(?:ay)?|thanks|thank you|morning|night|bye|sorry|wait|listen|look|so|right|well|merry christmas(?: eve)?|happy \w+),?\s+|,\s*)(R[ei]na|Reena|Rhina|Lena|Renna|Rain(?:ah)?|Ryna)(?=\W*$|[,.!?]\s)/gi;
-// "Reno" is a real place too, so it's only her name all by itself, or where it calls someone
-const NAME_RENO=/^(\W*|.*[a-z?!], |hey |hi )Reno(?=\W*$|, (?!nev|and|or))/i;
+const NAME_CALL=/(^|\b(?:hey|hi|hello|yo|oh|ok(?:ay)?|thanks|thank you|morning|night|bye|sorry|wait|listen|look|so|right|well|merry christmas(?: eve)?|happy \w+),?\s+|,\s*)(R[ei]na|Reena|Rhina|Lena|Renna|Rain(?:ah)?|Ryna|Ra(?:in|yn)[eo]r?|Raino|Renault|[FVW]a[iy]na)(?=\W*$|[,.!?]\s)/gi;
+// "Reno" is a real place too, so it's only her name all by itself, or where it calls someone ("Reno, look", "hey Reno what's up", "Reno can you...")
+const NAME_RENO=/(^\W*(?:(?:oh|okay|ok|so|no|yeah|wait|well|um|uh)\W+)*(?:(?:hey|hi|hello|yo)\W+)?|[a-z?!], |\b(?:hey|hi|hello|yo),? )Reno(?=\W*$|[.?!] |, (?!nev|and|or|calif)| (?:can|could|would|will|do|did|don.t|are|what|what.s|where|why|how|who|when|look|come|go|sit|stop|wait|tell|you|i|i.m|get|stand|take|let.s|please)\b)/gi;
 function fixName(t){return t.replace(NAME_RENO,'$1Reina').replace(NAME_CALL,(m,a)=>a+'Reina').replace(NAME_SURE,'Reina').replace(/\bReina'(?!s)/g,'Reina')}
 async function send(text,voice,redo){
  text=fixName((text||'').trim());if(!text&&!redo)return;
@@ -2446,7 +2446,7 @@ function transcribe(audio){
  worker.postMessage({t:'asr',id:++jobId,audio},[audio.buffer]);
 }
 /* ---------- older listening path: Scribe v2 per phrase, then the on-phone model. Used only if v3 Live (below) can't run ---------- */
-let sttOff=false;
+let sttOff=false,nameTerm=true; // her name is a word to listen for (20% more for listening); left out if the service ever refuses it
 function sttOn(){return !!elKey&&!sttOff}
 function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});logVoice('ears',e||{message:why},true);sys(NO_EARS?why.replace(' Using the weaker on-phone listener for now.',IN_ROOM?' She can’t hear you on this page until that’s fixed.':''):why);loadEars()}
 function sttBegin(){
@@ -2456,7 +2456,7 @@ function sttBegin(){
    const r=await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',{method:'POST',headers:{'xi-api-key':elKey}});
    if(!r.ok){let d='';try{d=await r.text()}catch(x){}const e=new Error('token '+r.status+' '+d.slice(0,120));e.status=r.status;e.detail=d;throw e}
    const {token}=await r.json();if(u.done)return;
-   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&include_timestamps=true&token='+encodeURIComponent(token));
+   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&language_code=en&include_timestamps=true'+(nameTerm?'&keyterms=Reina':'')+'&token='+encodeURIComponent(token));
    u.ws=ws;
    ws.onopen=()=>{u.open=true;u.q.splice(0).forEach(m=>ws.send(m))};
    ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(x){return}
@@ -2468,9 +2468,9 @@ function sttBegin(){
       if(ws_.length&&ws_.length<=4&&conf<-1.0){onTranscript(m.text||'',u,conf);return}
       onTranscript(m.text||'',u)}}
     else if(t==='committed_transcript'){if(!u.done){const txt=m.text||'';clearTimeout(u.wait);u.wait=setTimeout(()=>{if(!u.done){u.done=true;clearTimeout(u.timer);try{ws.close()}catch(x){}onTranscript(txt,u)}},300)}}
-    else if(/error|exceeded|limited|throttled/.test(t||'')){{const er=new Error(t+': '+(m.error||''));er.detail=JSON.stringify({detail:{status:t,message:m.error||''}});sttFallback(u,er,t==='auth_error'||t==='quota_exceeded')}}
+    else if(/error|exceeded|limited|throttled/.test(t||'')){{const er=new Error(t+': '+(m.error||''));if(/input|invalid/.test(t))nameTerm=false;er.detail=JSON.stringify({detail:{status:t,message:m.error||''}});sttFallback(u,er,t==='auth_error'||t==='quota_exceeded')}}
    };
-   ws.onerror=()=>sttFallback(u,new Error('connection failed'));
+   ws.onerror=()=>{if(!u.open)nameTerm=false;sttFallback(u,new Error('connection failed'))};
    ws.onclose=()=>{if(u.ending&&!u.done)sttFallback(u,new Error('closed early'))};
   }catch(e){sttFallback(u,e,e.status===401||e.status===403)}
  })();
@@ -2923,11 +2923,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227205933').then(({startHud})=>{
+ import('./hud.js?v=20261227223213').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227205933').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227223213').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -3049,7 +3049,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227205933')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227223213')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -3067,8 +3067,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227205933'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227205933'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227205933'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227223213'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227223213'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227223213'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -3077,7 +3077,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227205933').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227223213').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
