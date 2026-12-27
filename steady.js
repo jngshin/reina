@@ -156,22 +156,25 @@ export function takeSize(past = {}) { // past: pictures a second of the last tak
 
 // The tracking can also lose its measure: after a walk to another room one of its metres was only half of one, and she stood
 // there ten feet tall with her feet on the floor. A camera can't see that. But whoever walks is standing, and then holds the
-// phone about as high as ever. So a few seconds of walking tell how long the tracking's metre is by now.
+// phone about as high as ever. So a few seconds of walking tell how long the tracking's metre is by now. But only with the
+// camera looking ahead: walking along while reading the phone, held low, once made her a third of her size. A quick rise or
+// drop is the hand's doing and is left out; the metre changes slowly.
 export function makeStandard(ref = null) { // ref: how high the phone is held standing up, in metres, if that's known
-  let seen = [], ups = [], next = 0, on = false;
+  let seen = [], ups = [], next = 0, on = false, hand = 0, sum = 1;
   return {
     get ref() { return ref; }, get walking() { return on; },
     // x, z, up: where the phone is and how high above the floor, by the tracking. floor: is the floor in sight? Returns by how much its metre has changed, or 0
-    step(t, x, z, up, floor, usual = 1.43) {
-      if (t < next) return 0; next = t + 0.25; seen.push({ t, x, z }); while (seen[0].t < t - 2) seen.shift();
+    step(t, x, z, up, floor, usual = 1.43, ahead = true) {
+      if (t < next) return 0; next = t + 0.25; if (seen.length) { const d = up - seen.at(-1).up; if (Math.abs(d) > 0.05) hand += d; } seen.push({ t, x, z, up }); while (seen[0].t < t - 2) seen.shift(); // 5 cm in a quarter of a second
       const from = seen[0]; on = t - from.t > 1.7 && Math.hypot(x - from.x, z - from.z) > 0.45 * Math.min(1, up / (ref || usual)); // walking
-      if (!on || !floor) { if (ups.length && t - ups.at(-1).t > 4) ups = []; return 0; }
-      ups.push({ t, up }); if (ups.length > 14) ups.shift(); if (ups.length < 14) return 0;
+      if (!on || !floor || !ahead) { if (ups.length && t - ups.at(-1).t > 4) ups = []; return 0; }
+      ups.push({ t, up, kept: up - hand }); if (ups.length > 14) ups.shift(); if (ups.length < 14) return 0;
       const s = ups.map((u) => u.up).sort((a, b) => a - b), mid = s[7]; if (s[12] - s[1] > 0.2 * mid) return 0; // still going up or down
       if (!ref) { ref = mid > 1.2 && mid < 1.75 ? mid : usual; }
-      const k = mid / ref; if (Math.abs(k - 1) < 0.13 || k < 0.3 || k > 3) return 0; ups = []; return k;
+      const a = mid / ref, b = ups.map((u) => u.kept).sort((a, b) => a - b)[7] / ref; if ((a - 1) * (b - 1) <= 0) return 0; const k = Math.abs(a - 1) < Math.abs(b - 1) ? a : b; // with and without what the hand did: both have to say so
+      if (Math.abs(k - 1) < 0.13 || k < 0.3 || k > 3 || sum * k < 0.45 || sum * k > 2.2) return 0; ups = []; seen = []; hand = 0; sum *= k; return k; // sum: all of it since it was locked
     },
-    reset() { seen = []; ups = []; on = false; },
+    reset() { seen = []; ups = []; on = false; hand = 0; },
   };
 }
 
