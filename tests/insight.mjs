@@ -70,4 +70,31 @@ ok(RANKS.test('who is better, Kasparov or Carlsen?') && !RANKS.test('is it any b
 ok(/not a purchase/.test(placeNote({ name: 'X', tips: 'T' }, 'X', false, { item: true, verdict: 'Skip it.' })) && /own one .* is true/.test(placeNote({ name: 'X', tips: 'T' }, 'X', false, { item: true, verdict: 'Skip it.' })), 'their own one');
 for (const t of ['Nah.', 'Mm.', 'uh, no', 'Yeah.']) ok(GRUNT.test(t), 'a sound: ' + t); for (const t of ['No idea why she left.', 'Yes, tell me about Rome.']) ok(!GRUNT.test(t), 'words: ' + t);
 ok(CROSS.test("you're so stupid") && !CROSS.test('is that stupid?'), 'angry at her'); ok(tidy('Hey, watch the language. It is a lamp.') === 'It is a lamp.', 'no scolding');
+ok(CROSS.test("You're still so stupid") && GRUNT.test('Whatever.') && GRUNT.test('Hmm.'), 'more ways to be annoyed or say nothing');
+ok(tidy('Walking, and it’s not close. It lasts.') === 'Walking. It lasts.' && tidy("Tea wins, and that's not a close call.") === 'Tea wins.', 'no "not close"');
+// index.html: her voice hardly leaks back in, and this was as loud as they always are, so it is them, even in her own words
+{ const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), src = page.match(/const byYou=(.*);/)[1], by = (peak, youP, echoG) => new Function('youP', 'echoG', 'CLEAR', 'return ' + src)(youP, echoG, 0.6)({ peak });
+  ok(by(0.24, 0.21, 0.01) && by(0.13, 0.21, 0.01) && !by(0.05, 0.21, 0.01) && !by(0.24, 0.21, 0.5) && !by(0.24, 0, 0.01), 'loud and no leak: them');
+  const sits = new Function('return ' + page.match(/SITS=(\/.*?\/i),RISE/)[1])(); for (const t of ['No, no, just have a seat.', 'Yeah, I know. Have a seat.', 'Oh, okay. My bad. Here, have a seat.', 'Sit down.']) ok(sits.test(t), 'sit: ' + t); for (const t of ['I told him to sit down.', 'The meeting was long. Sitting there hurt.']) ok(!sits.test(t), 'no sit: ' + t); }
+for (const t of ['The real answer is that both can be true.', 'You can argue that cats run the house.', 'Give me better examples.', 'Make the case for pineapple pizza.', 'You should argue against homework.']) ok(wantsInsight(t), 'wants substance: ' + t);
+for (const t of ['Give me a second.', 'What time is it?', 'Make me a sandwich.']) ok(!wantsInsight(t), 'does not: ' + t);
+// index.html: her size in the room, by voice
+{ const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), from = page.indexOf('const ALONG='), fn = page.indexOf('function roomMove(t){'), src = page.slice(from, page.indexOf('\nfunction ', fn));
+  let by = []; const move = new Function('IN_ROOM', 'BACK', 'COME', 'hud', src + ';return roomMove')(true, /^$/, /^$/, { near: () => '', grow: (x) => { by.push(x); return true; } });
+  for (const [t, x] of [['I want you to shrink.', 0.9], ['Get a little smaller.', 0.9], ["You're too tall.", 0.9], ['Get taller.', 1.1], ['You look too small.', 1.1], ['That couch is too big.'], ["Don't get smaller."], ['Did you get taller?']]) { by = []; move(t); ok(by[0] === x && by.length === (x ? 1 : 0), 'size: ' + t); } }
+// out at a mall: "this noodle spot" is another place than the mall, a name that sounds like the one they are on is that one, and great news is not the news
+{ const { createPlaces } = await import('../places.js'), st = {}, p = createPlaces({ store: () => st, search: async () => 'Notes.' }); await p.learn('Harborview Plaza', 'Oakdale');
+  ok(p.follow('What should I eat here?') === 'Harborview Plaza' && !p.follow('What do you think about this noodle spot?') && !p.follow('What do you know about Noodle Barn?'), 'another place is not the mall');
+  await p.learn('Noodle Barn', 'Oakdale'); ok(p.follow('Do you know Noodle Barm?') === 'Noodle Barn', 'nearly the same name is the same place');
+  const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), news = new Function('return ' + page.match(/const NEWS_ASK=(\/.*\/i);/)[1])(), named = new Function('return ' + page.match(/const named=(.*);/)[1])();
+  ok(!news.test('The best news of all time.') && !news.test('That is great news!') && news.test('What is the news today?') && news.test('News?'), 'asked for the news, or not');
+  ok(!named('noodle spot') && named('Noodle Barn'), 'a kind of place is not a name');
+  ok(tidy("No name yet, and my notes don't show one, so I'd be guessing.") === "No name yet, so I'd be guessing.", 'no notes'); }
+// "do you know this place?" is a look, and asked twice while she is still looking it is one look, told as new
+{ const { toldToLook, createTour } = await import('../tour.js'); globalThis.window ??= globalThis;
+  for (const t of ['Do you know this place?', 'Do you know this restaurant?', 'What do you think about this noodle spot?', 'Do you know where we are?']) ok(toldToLook(t), 'looks: ' + t);
+  for (const t of ['I know this guy.', 'Where are we going?', 'I love this song.']) ok(!toldToLook(t), 'does not look: ' + t);
+  let n = 0; const t = createTour({ company: () => true, source: { start: async () => {}, stop() {}, where: () => null, photo: async () => ({}) }, ask: async () => { n++; await new Promise((r) => setTimeout(r, 60)); return { sight: 's', name: 'Noodle Barn', article: '', sure: 'certain', onScreen: false, visit: true, product: false }; } });
+  await t.start(); const a = t.turn('Do you know this place?', true, true); await new Promise((r) => setTimeout(r, 20)); const b = await t.turn('Do you know this place?', true, true); await a;
+  ok(n === 1 && b.looked && !b.known.again, 'one look answers both'); const c = await t.turn('Do you know this place?', true, true); ok(n === 2 && c.known.again, 'later it is a new look'); t.stop(); }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
