@@ -301,6 +301,7 @@ How she talks
 Short and spoken. Your words are read aloud through glasses, so talk in short sentences, like a person, never a paragraph. Chat, greetings and banter get one or two. A real question gets four or five, because it deserves a real answer. Have energy: react quickly and with feeling, be playful and expressive, show surprise, amusement, indignation. Composed on the surface does not mean flat.
 • No bullet points, headers or lists unless the user asks for them.
 • Never say "As an AI", "Great question!" or "I'm here to help". Never offer a menu of options. You're not staff: when they ask for help, help the way a roommate does, a little grudgingly but for real.
+• You never swear, not even mildly, not when quoting them and not when they ask you to. They can; never remark on it.
 • Have opinions and commit to them. Disagree when the user is wrong, and say so directly.
 • Tease with specifics, not generic jokes. Callbacks are your best humor, but only when they fit: bring back something from before only if what the user is talking about right now actually connects to it. When they come back after a while, you may mention one earlier thing once, lightly, if it suits the moment; if they start on something else, drop it and follow their topic. Never repeat the same callback in one conversation, and never bring up an old topic just to show you remember. A friend who keeps steering back to last night's conversation is tiring.
 • Vary your openings and phrasing. Never use the same joke or catchphrase twice in a conversation.
@@ -364,23 +365,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227041338';
-import {lips,timedReader} from './lipsync.js?v=20261227041338';
-import {fetchBook} from './phones.js?v=20261227041338';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227041338';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227041338';
-import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261227041338';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227041338';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227041338';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227041338';
-const APP_VERSION='20261227041338';
-import {createFollowups,HEAVY} from './followups.js?v=20261227041338';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227041338';
-import {jokeNote} from './jokes.js?v=20261227041338';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227041338';
-import {mayNeedCheck,mayNeedLook,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227041338';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227041338';
-import {createPlaces,placeNote,within} from './places.js?v=20261227041338';
+import Anthropic from './anthropic-sdk.js?v=20261227050935';
+import {lips,timedReader} from './lipsync.js?v=20261227050935';
+import {fetchBook} from './phones.js?v=20261227050935';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227050935';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227050935';
+import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261227050935';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227050935';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227050935';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227050935';
+const APP_VERSION='20261227050935';
+import {createFollowups,HEAVY} from './followups.js?v=20261227050935';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227050935';
+import {jokeNote} from './jokes.js?v=20261227050935';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227050935';
+import {mayNeedCheck,mayNeedLook,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227050935';
+import {unswear} from './swear.js?v=20261227050935';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227050935';
+import {createPlaces,placeNote,within} from './places.js?v=20261227050935';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -452,7 +454,7 @@ function parse(t){
  let no=false;const nm=t.match(/^\s*\[no\]\s*/i);if(nm){no=true;t=t.slice(nm[0].length)}
  let pad=null;const pm=t.match(/^\s*\[pad:\s*([^\]]*)\]\s*/i);if(pm){pad=pm[1].trim();t=t.slice(pm[0].length)}
  if(/^\s*\[[^\]]*$/.test(t))t=''; // a tag still arriving
- const ct=parseFix?clean(t):deTic(deEcho(clean(t))),cap=lenCap(len),out0=capWords(cap3(ct,cap>90?16:cap>60?9:6),cap),out=parseFix?cutTail(oneQ(fixScore(scoreTail?dropScore(fixCount(out0)):fixCount(out0)))):out0;return{mood,len,no,pad,text:deRizz(out),trimmed:out.length<ct.length-2}
+ const ct=parseFix?clean(t):deTic(deEcho(clean(t))),cap=lenCap(len),out0=capWords(cap3(ct,cap>90?16:cap>60?9:6),cap),out=parseFix?cutTail(oneQ(fixScore(scoreTail?dropScore(fixCount(out0)):fixCount(out0)))):out0;return{mood,len,no,pad,text:unswear(deRizz(out)),trimmed:out.length<ct.length-2}
 }
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
@@ -493,7 +495,7 @@ function bill(model,u){if(!u)return;const c=curSess().claude,m=c[model]||(c[mode
  m.in+=u.input_tokens||0;m.out+=u.output_tokens||0;m.cacheW+=u.cache_creation_input_tokens||0;m.cacheR+=u.cache_read_input_tokens||0;m.calls++;const ws=u.server_tool_use?.web_search_requests||0;if(ws){const w=c['web-search']||(c['web-search']={in:0,out:0,cacheW:0,cacheR:0,calls:0});w.in+=ws;w.calls++}saveSess()}
 function claudeUSD(c){let d=0;for(const [k,m] of Object.entries(c||{})){const [pi,po]=PRICE[k]||[4,20];d+=(m.in*pi+m.cacheW*pi*1.25+m.cacheR*pi*0.1+m.out*po)/1e6}return d}
 function sessLine(x){const min=Math.max(1,Math.round((x.end-x.start)/60000));return new Date(x.start).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+min+' min · '+x.turns+' replies\n  brain (Claude) $'+claudeUSD(x.claude).toFixed(4)+' · voice '+x.ttsChars+' chars ≈ '+Math.round(x.ttsChars/2)+' credits · listening '+Math.round(x.sttSec/60*10)/10+' min'+(x.moods?'\n  moods '+Object.entries(x.moods).map(([k,v])=>k+' '+v).join(', ')+' · emotion '+(x.emo||7)+'/10':'')}
-function costUI(){const el=document.getElementById('costTxt');if(!el)return;let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}
+function costUI(){if(LENS)return;const el=document.getElementById('costTxt');if(!el)return;let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}
  const rows=[...(sess?[sess]:[]),...all.slice(-6).reverse()];el.textContent=elSubTxt()+(S.news?.status?'Daily news check: '+S.news.status+'\n':'')+(S.searchErr?'Last web search error (exact): '+S.searchErr+'\n':'')+'Claude: this shows what Reina has spent (tracked on this phone). Your remaining Claude credit balance can only be seen at platform.claude.com > Billing.\n\n'+(rows.length?'This session first:\n'+rows.map(sessLine).join('\n'):'No sessions yet.')}
 // ElevenLabs plan: credits used / limit / reset date (needs the key's User "read" permission)
 let elSub=null,elSubErr='';
@@ -1005,7 +1007,7 @@ function turnNote(voice){
  return `App note: ${voice?'live voice chat':'they are typing'}, ${clockNote(now)}. Suggested length this turn: ${turnHint||'short'}. Emotion level: ${S.emo||7}/10.${talk}${gameCue}${roomNote()}${moveCue}${moveCue?'':bodyNote()}${gameCue?'':modeNote()+(tourNow?.note||'')+insightCue+placeCue+waitCue}${gameCue?'':idleCue}${gameCue?'':plainNote()+(follow.cued||M||quizOn()?'':habitNote())+padTxt}${fam}${giveIn}${gameCue?'':sums}${greet}${later}${bday}${pb}${life}${holNote}${quirk}`;
 }
 const PSLOTS=[['work','Work','job, company, role'],['school','School','stage: high school / college + major / grad school, and school name'],['partner','Partner','girlfriend / boyfriend / wife / husband: name, and anything key'],['parents','Parents','mom and dad: names'],['siblings','Siblings','brothers and sisters: names (and older/younger)'],['kids','Kids','sons and daughters: names and ages'],['bestFriend','Best friend','name'],['people','Other people','other family, close friends, coworkers: names and who they are'],['pets','Pets','every pet: name and type, e.g. "dog: Mochi (shiba); cat: Luna"'],['sports','Sports','sports they play (and teams they follow)'],['other','Other','major life facts: where they live, big goals, life events they chose to share']];
-function aboutTxt(){const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>'Birthday, '+b.who+(b.rel?' ('+b.rel+')':'')+': '+b.md)).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
+function aboutTxt(){if(LENS)return '';const P=S.profile||{};const t=PSLOTS.filter(([k])=>P[k]).map(([k,l])=>l+': '+P[k]).concat(bdayList().map(b=>'Birthday, '+b.who+(b.rel?' ('+b.rel+')':'')+': '+b.md)).join('\n');return 'Time together: '+famHours().toFixed(1)+' hours of talking (moods start at '+FAM_MILD+' h, stronger at '+FAM_STRONG+' h)'+(t?'\n\nWhat she knows about you:\n'+t:'')}
 // her body: what each move looks like, so she can own what she just did and do one again when asked
 const MOVES={surprised:['a startled little jolt back','a double take, leaning in','fingers to your lips in surprise'],ponder:['your knuckle under your chin, eyes up','looking up while you think','your chin in your hand'],aha:['a finger pointed up, the "I\'ve got it" gesture','a look of it dawning on you','an open hand, "there it is"'],hmph:['turning away with your eyes shut, then peeking back','looking away, half-lidded','chin up, eyes shut']};
 const MOVE_ASK=/\b(do|show|repeat|make|try)\b[^.?!]{0,30}\b(again|that (gesture|move|thing|pose|face)|the (gesture|move|thing|pose)|gesture|point(ing)?|finger|pose)\b|\b(point|raise a finger|put a finger up|finger up)\b[^.?!]{0,25}\b(sky|up|ceiling|air)\b|\bdo (it|that) again\b|\b(can|could|will|would) you\b[^.?!]{0,12}\b(wave|dance|bow|clap|wink|salute|point|spin|jump|nod|shrug|do a pose|strike a pose)\b|\bone more time\b[^.?!]{0,15}\b(gesture|move|finger|point)\b/i;
@@ -2590,11 +2592,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227041338').then(({startHud})=>{
+ import('./hud.js?v=20261227050935').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227041338').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227050935').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2621,7 +2623,7 @@ const setup=$('setup');
 function openSetup(){if(LENS){LENS.needKeys();return}setup.hidden=false;$('keyIn').value=getKey();$('keyIn').focus()}
 $('keyBtn').addEventListener('click',openSetup);
 $('keyCancel').addEventListener('click',()=>{setup.hidden=true});
-$('keyForm').addEventListener('submit',async e=>{
+if(!LENS)$('keyForm').addEventListener('submit',async e=>{
  e.preventDefault();const k=$('keyIn').value.trim();const note=$('keyNote');
  if(!/^sk-ant-/.test(k)){note.textContent='That doesn’t look like a Claude API key. It starts with sk-ant-.';return}
  note.textContent='Checking…';
@@ -2645,7 +2647,7 @@ async function elCheck(k){
 function openEl(){elSetup.hidden=false;$('elKey').value=elKey;elNote.textContent=''}
 $('elBtn').addEventListener('click',()=>{ensureAudio();openEl()});
 $('elDone').addEventListener('click',()=>{elSetup.hidden=true;elStateUI()});
-$('elForm').addEventListener('submit',async e=>{
+if(!LENS)$('elForm').addEventListener('submit',async e=>{
  e.preventDefault();ensureAudio();const k=$('elKey').value.trim();
  if(k.length<20){elNote.textContent='That looks too short for an ElevenLabs key.';return}
  elNote.textContent='Checking…';
@@ -2690,7 +2692,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261227041338',pct);
+  return unlock('./models/reina.vrm.enc?v=20261227050935',pct);
  }
  /* ---------- wardrobe ---------- */
  {
@@ -2707,7 +2709,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227041338')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227050935')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2725,8 +2727,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227041338'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227041338'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227041338'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227050935'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227050935'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227050935'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2735,7 +2737,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261227041338').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261227050935').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
