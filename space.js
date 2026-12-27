@@ -22,7 +22,7 @@ export function makeSpace({ width, height, note }) {
   /* ---------- her side ---------- */
   const view = { space: { makeWalk, makeStroll, eyes() { const T = vec.T; if (session) T.copy(vec.H).add(her.rig.position); else her.camera.getWorldPosition(T); return T; } } };
   function wear(avatar) { // her model is in
-    her = avatar; vec.T = her.camera.position.clone(); vec.D = her.camera.position.clone(); vec.O = her.camera.position.clone(); vec.H = her.camera.position.clone(); // H: where a headset is, in the room's metres
+    her = avatar; vec.T = her.camera.position.clone(); vec.D = her.camera.position.clone(); vec.O = her.camera.position.clone(); vec.H = her.camera.position.clone(); vec.V = her.camera.position.clone(); vec.Q = her.camera.quaternion.clone(); // H: where a headset is, in the room's metres
     if (kind !== 'headset') { her.renderer.setPixelRatio(1); her.renderer.setSize(width * fine, height * fine, false); }
   }
   // A camera alone can't tell a small room from a big one. What sets the size is how high above the floor the phone was when it
@@ -31,7 +31,7 @@ export function makeSpace({ width, height, note }) {
   const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }; try { for (const [k, v] of Object.entries(JSON.parse(localStorage[HOLD] || '{}'))) if (k in held && v > 0.5 && v < 2.6) held[k] = v; } catch (_) {}
   function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
   const steady = makeSteady(width, height), ruler = makeRuler(), ground = makeGround(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null, jogs = false, pace = null;
-  const feel = (e) => { const a = e.acceleration; if (a && a.x !== null && eye.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], eye.q); };
+  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (a && a.x !== null && eye.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], eye.q); };
   function measured(dt) {
     const t = now() / 1000, y = ground.read(t, map, [eye.x, eye.y, eye.z], size);
     if (y !== null && Math.abs(y - toFloor) > 0.03 * size) toFloor = y;
@@ -55,7 +55,30 @@ export function makeSpace({ width, height, note }) {
     if (!pace || !placed || session || tracking !== 'NORMAL') return; const c = her.camera.position, [x, z] = forward(), s = her.spot, dx = s.x - c.x, dz = s.z - c.z;
     her.stroll(pace.step(now() / 1000, { x: c.x, z: c.z }, { x, z }, s), { jog: jogs, watched: (dx * x + dz * z) / (Math.hypot(dx, dz) || 1) > 0.8 });
   }
-  function beside(on) { if (!!on === !!pace) return; pace = on ? makePace() : null; if (!on) her?.stroll(null); }
+  /* ---------- riding along in a car ----------
+     A phone's sensors feel the car, while the inside of it stands still in the picture, so room tracking loses its way in there.
+     So she's fixed to the picture instead: the phone sits in a mount, and where she is in its picture is set once, while parked.
+     u, v: where in the picture her chest is (0 to 1). d: metres from the phone. turn: degrees the phone is round toward her left from straight ahead of her. */
+  const SEATED = 'reina.space.seat', CHEST = 0.78; let seat = null, push = null;
+  const firstSeat = (side) => ({ side, u: 0.5, v: 0.5, d: 1.05, turn: side === 'left' ? -40 : 40 });
+  function ride(side = '') { // side: which side of the car she sits on; left out: as it was last time. restart() ends it
+    beside(false); let old = null; try { old = JSON.parse(localStorage[SEATED] || 'null'); } catch (_) {}
+    seat = side ? { ...firstSeat(side), ...(seat && { d: seat.d, u: seat.u, v: seat.v }) } : old && ['u', 'v', 'd', 'turn'].every((k) => Number.isFinite(old[k])) ? old : firstSeat('right'); push = { side: 0, ahead: 0 }; seat.on = false; seatAt({});
+  }
+  function seatAt(p) { if (!seat) return; const in01 = (x) => Math.max(0.05, Math.min(0.95, x)); Object.assign(seat, p); seat.u = in01(seat.u); seat.v = in01(seat.v); seat.d = Math.max(0.45, Math.min(2.6, seat.d)); try { localStorage[SEATED] = JSON.stringify({ side: seat.side, u: seat.u, v: seat.v, d: seat.d, turn: seat.turn }); } catch (_) {} }
+  function seated() { // the camera around her, instead of her in the room
+    const c = her.camera; if (!seat.q) { if (!eye.q || tracking !== 'NORMAL' && now() - started < 4000 || now() - started < 1200) return false; seat.q = eye.q.clone(); }
+    if (!seat.on) { if (!her.ride?.({ x: 0, z: 0, h: 0, side: seat.side, pull: () => push })) return false; seat.on = true; if (!placed) { placed = true; onState(); } }
+    vec.D.set(0, 0, -1).applyQuaternion(seat.q); const way = Math.atan2(-vec.D.x, -vec.D.z); seat.round = seat.turn * Math.PI / 180 - way; // how the car's own directions lie to the phone's
+    c.quaternion.copy(seat.q).premultiply(vec.Q.setFromAxisAngle(vec.O.set(0, 1, 0), seat.round));
+    vec.D.set(seat.u * 2 - 1, 1 - seat.v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(c.quaternion).normalize(); c.position.set(0, CHEST, 0).addScaledVector(vec.D, -seat.d); c.updateMatrixWorld(true); return true;
+  }
+  // how the car throws her about: against its own pull, which the phone feels with it (an iPhone gives that the other way round already)
+  function thrown(a, dt) {
+    const v = vec.V.set(a.x, a.y, a.z).applyQuaternion(seat.q).applyAxisAngle(vec.O.set(0, 1, 0), seat.round || 0), k = 1 - Math.exp(-dt / 0.4), calmly = (x) => Math.sign(x) * Math.max(0, Math.min(5, Math.abs(x)) - 0.15);
+    push.side += (calmly(v.x) - push.side) * k; push.ahead += (calmly(v.z) - push.ahead) * k;
+  }
+  function beside(on) { if (!!on === !!pace || on && seat) return; pace = on ? makePace() : null; if (!on) her?.stroll(null); }
   function aim() { const c = her.camera; c.position.set(eye.x / size, (eye.y - floor) / size, eye.z / size); if (eye.q) c.quaternion.copy(eye.q); c.updateMatrixWorld(true); }
   function forward() { vec.D.set(0, 0, -1).applyQuaternion(her.camera.quaternion); const l = Math.hypot(vec.D.x, vec.D.z) || 1; return [vec.D.x / l, vec.D.z / l]; }
   function put(d = FIRST) { // straight ahead of you, facing you
@@ -65,7 +88,7 @@ export function makeSpace({ width, height, note }) {
   function floorAt(o, d) { if (d.y > -0.03) return null; const k = -o.y / d.y, x = o.x + d.x * k, z = o.z + d.z * k; return Math.hypot(x - o.x, z - o.z) < 9 ? { x, z } : null; }
   // a touch at (u, v), each 0 to 1 across and down the picture: {on: 'her'} , {on: 'floor', x, z} or null
   function touch(u, v) {
-    if (!placed) return null; if (calm) { const x = (u - 0.5) * width / calm.zoom, y = (v - 0.5) * height / calm.zoom, s = Math.sin(calm.roll), k = Math.cos(calm.roll); u = 0.5 + ((x - calm.x) * k + (y - calm.y) * s) / width; v = 0.5 + ((y - calm.y) * k - (x - calm.x) * s) / height; }
+    if (!placed) return null; if (seat) return { on: 'her' }; if (calm) { const x = (u - 0.5) * width / calm.zoom, y = (v - 0.5) * height / calm.zoom, s = Math.sin(calm.roll), k = Math.cos(calm.roll); u = 0.5 + ((x - calm.x) * k + (y - calm.y) * s) / width; v = 0.5 + ((y - calm.y) * k - (x - calm.x) * s) / height; }
     const c = her.camera, o = vec.O.copy(c.position), d = vec.D.set(u * 2 - 1, 1 - v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(c.quaternion).normalize();
     return hit(o, d);
   }
@@ -75,13 +98,14 @@ export function makeSpace({ width, height, note }) {
     const f = floorAt(o, d); return f && { on: 'floor', ...f };
   }
   function go(x, z) { // never right on top of you
+    if (seat) return false;
     if (pace) { pace.over({ x, z }); return true; } // going along with you, it only picks the side
     const c = session ? vec.H : her.camera.position, dx = x - c.x, dz = z - c.z, l = Math.hypot(dx, dz); if (l < 0.75) { const k = 0.75 / (l || 1); x = c.x + (l ? dx : 0) * k; z = c.z + (l ? dz : 0.75) * k; }
     return her.walkTo(x, z, jogs);
   }
   // "come here", "back up": to that many metres from you, on the side of you she's already on
   function near(d) {
-    beside(false);
+    if (seat) return false; beside(false);
     const e = view.space.eyes(), l = Math.hypot(e.x, e.z) || 1; if (Math.abs(l - d) < 0.2) return false; // eyes() is measured from where she stands
     return her.walkTo(her.spot.x + e.x / l * (l - d), her.spot.z + e.z / l * (l - d), jogs);
   }
@@ -129,13 +153,13 @@ export function makeSpace({ width, height, note }) {
     await late(begun, 60000, 'the camera didn’t start');
   }
   let again = () => {}, stop = () => {};
-  function pose(x, y, z, r) { eye.x = x; eye.y = y; eye.z = z; if (her) { eye.q ||= her.camera.quaternion.clone(); eye.q.set(r.x, r.y, r.z, r.w); } }
+  function pose(x, y, z, r) { if (seat?.q) return; eye.x = x; eye.y = y; eye.z = z; if (her) { eye.q ||= her.camera.quaternion.clone(); eye.q.set(r.x, r.y, r.z, r.w); } }
   function lens(m) { const c = her.camera; c.projectionMatrix.fromArray(m); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
   function picture() {
     // Once for every picture of the camera, never by the clock: the clock dropped every third one whenever the two were a hair out
     // of step, and that was much of her shaking. The same place to the last digit means the same picture as before.
-    const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < 0.1 && here === drawn) return; last = t; drawn = here; frames++; if (dt > 0.045) behind++;
-    if (her) { if (kind === 'phone' && tracking === 'NORMAL') measured(Math.min(dt, 0.1)); aim(); along(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
+    const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < (seat ? 0.028 : 0.1) && here === drawn) return; last = t; drawn = here; frames++; if (dt > 0.045) behind++;
+    if (her && seat) { calm = null; ease(dt); if (seated()) her.frame(Math.min(dt, 0.1)); } else if (her) { if (kind === 'phone' && tracking === 'NORMAL') measured(Math.min(dt, 0.1)); aim(); along(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
     if (wanted) { const ok = wanted; wanted = null; ok(still()); }
     onFrame();
   }
@@ -202,17 +226,20 @@ export function makeSpace({ width, height, note }) {
   let headsetHere = false; // known before the tap, because a phone's permission question has to come straight from it
   const hasHeadset = navigator.xr?.isSessionSupported ? navigator.xr.isSessionSupported('immersive-ar').catch(() => false) : Promise.resolve(false); hasHeadset.then((y) => { headsetHere = y; });
 
+  function restart(how) { if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = false; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); }
+
   return {
     view, wear, begin, load, touch, go, near, light, hasHeadset,
     get jogs() { return jogs; }, set jogs(on) { jogs = !!on; }, // while it's on she jogs wherever she's sent
     get beside() { return !!pace; }, set beside(on) { beside(on); }, get besideNow() { return pace && { side: pace.side }; },
+    ride, seatAt, get seat() { return seat; }, get canRide() { return !!her?.ride; },
     get canSquat() { return !!her?.squat; }, get squatting() { return !!her?.squatting; }, squat(on) { if (on) beside(false); return !!her?.squat?.(on); }, // half down, to look closely at the floor in front of her
     get feed() { return feed; }, get kind() { return kind; }, get placed() { return placed; }, get steady() { return tracking === 'NORMAL'; }, get size() { return size; },
     fit(s) { // her size in the picture; her feet stay where they are
       byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return log && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, frames, behind, byHand, fine: +fine.toFixed(2) }; },
-    restart(how) { beside(false); byHand = false; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return log && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, frames, behind, byHand, fine: +fine.toFixed(2) }; },
+    restart,
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
     photo: () => (!feed || session ? Promise.resolve(null) : Promise.race([new Promise((ok) => { wanted = ok; }), new Promise((ok) => setTimeout(() => ok(null), 1500))])),

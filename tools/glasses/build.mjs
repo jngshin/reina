@@ -7,7 +7,7 @@ let NP = process.env.NP; if (!NP) { const at = path.join(os.tmpdir(), 'reina-esb
 const { build, transform } = await import(pathToFileURL(path.join(NP, 'esbuild/lib/main.js')));
 const none = 'export const ';
 const STAND_INS = { // what the small model has painted in already, or never wears
-  'creases.js': none + 'makeCreases = () => {}', 'layers.js': none + 'makeLayers = () => {}', 'roomlight.js': none + 'makeRoomLight = () => ({ shine() {}, wear() {}, live() {} })', 'fire.js': none + 'makeFire = () => null, flame = () => 1', 'space.js': none + 'makeSpace = () => null', 'gait.js': none + 'makeGait = () => {}, JOG = 0', 'sit.js': none + 'makeSit = () => {}, makeSquat = makeSit, SEAT = {}, SQUAT = SEAT',
+  'creases.js': none + 'makeCreases = () => {}', 'layers.js': none + 'makeLayers = () => {}', 'roomlight.js': none + 'makeRoomLight = () => ({ shine() {}, wear() {}, live() {} })', 'fire.js': none + 'makeFire = () => null, flame = () => 1', 'space.js': none + 'makeSpace = () => null', 'gait.js': none + 'makeGait = () => {}, JOG = 0', 'sit.js': none + 'makeSit = () => {}, makeSquat = makeSit, makeRide = makeSit, makeBelt = makeSit, SEAT = {}, SQUAT = SEAT, RIDE = SEAT',
   'glasses.js': none + 'makeGlasses = () => ({ show() {}, on: false }), glassesOn = () => false', 'rooms.js': none + 'lamp = [0, 0, [1.5, 1.3, 1]], PLAIN_LIGHT = { key: lamp, rim: lamp, fill: lamp, hemi: [0, 0, 0] }',
 };
 const small = { name: 'small', setup(b) {
