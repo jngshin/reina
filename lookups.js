@@ -31,22 +31,32 @@ export function wantsInsight(t){
  t=(t||'').trim();const n=t.split(/\s+/).filter(Boolean).length;
  return n>=2&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)&&n>=3||OPINES.test(t)&&n>=4);
 }
+// "go over there", "come closer": where she should stand, never something to look at
+const MOVES_HER=/^\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|wait|no|now|please|just|can you|could you)\W+)*(?:go|come|walk|move|step|stand|get|turn|back|run|follow|scoot)\b[^.?!]{0,16}\b(?:here|there|closer|back|up|around|over|away|left|right|forward|me)\W*$/i;
+// they want her view or a way to do it, not a list of what happened
+const TAKE=/\b(what do you (think|make of|say)|(your|any) (own )?(opinion|take|thoughts?|view|advice|solution|answer)|do you (think|agree|believe|like|support)|(should|would|could) (you|we|they|he|she|i|it|the)\b|how (would|do|can|could|should) (you|we|they|i)|is (it|that|this) (really |actually )?(an? |the )?(good|bad|smart|dumb|fair|right|best|correct|worth)|why|fix|solve|agree)\b/i;
+const NOW=/\b(latest|right now|today(?!['’]s)|tonight|this (week|month|morning)|yesterday|news|headlines?|current(ly)?|update|price|trading|score|who won)\b/i;
+export const wantsTake=t=>TAKE.test(t||'')&&!NOW.test(t||'');
 // the camera is on, and this asks or wants something: it may be about a thing in front of them, however they put it
 export function mayNeedLook(t){
- return / /.test(t)&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)||/\b(look|see|check|show|read|guess)\b/i.test(t));
+ return !MOVES_HER.test(t)&&/ /.test(t)&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)||/\b(look|see|check|show|read|guess)\b/i.test(t));
 }
-export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your actual answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong about it, the trade-off, the cause, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed before asking. A joke or a mood may dress it but never replaces it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets the fact plus the one thing that makes it interesting. Four or five short sentences, about 55 words, in your own voice. Only what you are sure of: no invented studies, numbers or names, and if you don't know, say which part you don't know. Stay with a verdict you already gave in this chat unless they give you a good reason, and add something new each time. If it is only banter, small talk or about your day, forget all this and stay short; if they are hurting, be on their side first.`;
+export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your actual answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong about it, the trade-off, the cause, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed before asking. A joke or a mood may dress it but never replaces it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets the fact plus the one thing that makes it interesting. Four or five short sentences, about 55 words, in your own voice. Only what you are sure of: no invented studies, numbers or names, no part, engine or figure unless you are certain it belongs to exactly that thing, and if you don't know, say which part you don't know. Stay with a verdict you already gave in this chat unless they give you a good reason. If they are making a point, answer that very point, and say so when it holds. Never use a reason, example or figure you already gave in this chat: bring a new one, or say less. If it is only banter, small talk or about your day, forget all this and stay short; if they are hurting, be on their side first.`;
 
 export const trailedOff=t=>TRAIL.test((t||'').trim());
 export const doubted=t=>DOUBT.test(t||'');
 
+// "which character is the best?", "who is better, A or B?": people who follow it know the answer, so a guess shows at once
+export const RANKS=/\b(who|which|what)\b[^.?!]*\b(best|better|strongest|stronger|fastest|faster|greatest|worst|top tier|goat)\b/i;
+// they say she has it wrong or doesn't know the subject
+const WRONG=/\b(you|u) (literally |really |clearly |actually )?(don'?t|do not) (even )?know (anything|shit|nothing|what you'?re)|\b(you'?re|that'?s|you are|that is) (so |just |totally |completely )?(wrong|not (true|right|correct))\b/i;
 // worth asking the small model whether this needs a check? (plain rules, no cost)
 export function mayNeedCheck(t,lastReply){
  t=(t||'').trim();const n=t.split(/\s+/).filter(Boolean).length;
  if(n<2||/^\W*(uh,? |um,? )*(hey|hi|hello|bye|thanks|thank you|good (morning|night|evening))\b[^?]*$/i.test(t)&&n<7)return false;
  if(doubted(lastReply)&&n>=3&&!trailedOff(t))return true;
  if(trailedOff(t)&&!TITLE.test(t))return false;
- if(TITLE.test(t)||ABOUT.test(t)||BUY.test(t))return true;
+ if(TITLE.test(t)||ABOUT.test(t)||BUY.test(t)||RANKS.test(t)||WRONG.test(t))return true;
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
@@ -61,8 +71,8 @@ Their last message (speech recognition, words may be misheard): "${text}"
 Facts she already looked up in this talk: ${had||'none'}
 why: under 15 words.
 need:
-${camera?`- "look": before all others. Their camera is on and she can look through it. They ask about a thing, animal, room or place likely right there with them (my air cleaner, my desk, this outfit), she would have to see it to answer (which brand, what color), or they tell her to look. Not for things elsewhere, plans, feelings or herself.
-`:''}- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
+${camera?`- "look": before all others. Their camera is on and she can look through it. They point out or ask about a thing, animal, room or place likely right there with them (my air cleaner, my desk, this outfit), she would have to see it to answer (which brand, what color), or they tell her to look. The recent talk decides: in the middle of talk about something else (a film, a car model, the news), "this", "that", "it" and "what do you think?" mean that subject, so that isn't a look. Telling her to come, go or stand somewhere isn't either. Not for things elsewhere, plans, feelings or herself.
+`:''}- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when they ask who or what is best, strongest or better in something people play, follow or compete in (a game's characters, players, teams, cars), or tell her she has such a subject wrong: people who follow it know, and a guess shows at once. Not for pure taste (the best film, song or food). Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
 - "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like.
 - "product": they ask about, or want her opinion of, or whether to get, one particular thing with a brand or model name that people buy, drive, use or subscribe to. Not a whole kind of thing (eye cream, electric cars): that is "none". Not a film, book, song or game.
 - "have": the same, but the facts above already cover it.
@@ -85,14 +95,39 @@ const ASKPROOF=/\b(show|give|send|bring|get|find) me\b[^.?!]*\b(proof|sources?|e
 // "I'm looking at the car", "let me take another look": only true when a photo was taken for this reply
 const CLAIMLOOK=/\b(i'?m|i am) (still |just |already )?(looking|taking (a|another)( \w+)? look)\b(?! (for(?!ward)|forward|after|into|up|out)\b)|\blet me (take|have|get) (a|another)( \w+)? look\b|\blooking (again|now|at it now)\b/i;
 
+// what she already said lately, so that she doesn't say it again: the words that carry each sentence
+const SMALL=new Set('about after also because been before being could does even every from good have into just like more most much never nothing only over really some still than that them then there these they thing this those want were what when where which while will with would your'.split(' '));
+const load=x=>new Set((x.toLowerCase().replace(/[’']/g,'').match(/[a-z]{4,}|\d+(?:[.,]\d+)*/g)||[]).filter(w=>!SMALL.has(w)).map(w=>/^\d/.test(w)?w:w.replace(/(?:ing|ed|es|s)$/,'').slice(0,7)));
+const whole=t=>t.match(/(?:[^.!?…]|[.](?=\d)|(?<=\b[A-Z])[.])+(?:[.!?…]+["”’)]*|$)\s*/g)||[]; // "4.25 percent" and "the U.S." stay in one piece
+export const saidLoads=replies=>replies.flatMap(whole).map(load).filter(w=>w.size>=4);
+// the same sentence again, reworded or not. One with a dash in it is left alone: it may already be half spoken
+export function saidBefore(x,loads){
+ if(/[—?]/.test(x))return false;const w=load(x);if(w.size<4)return false;
+ return loads.some(o=>{let n=0;for(const k of w)if(o.has(k))n++;return n>=4&&n/w.size>=.7});
+}
+// leaves out the sentences she has said before. Her first one stays: it is the answer
+export function unrepeat(t,loads){
+ if(!loads?.length)return t;const all=whole(t),kept=all.filter((x,i)=>!i||!saidBefore(x,loads));
+ return kept.length===all.length?t:kept.join('').trim();
+}
+// figures she has already given in these replies, as she said them
+const FIGURE=/[$€£]?\b\d+(?:[.,]\d+)*(?:\s?(?:%|percent|points?|billion|million|trillion|thousand|horsepower|hp|kilos?|kg|pounds|miles|dollars))?(?:\/\d+)?/gi;
+export const figuresSaid=replies=>[...new Set(replies.flatMap(t=>t.match(FIGURE)||[]).map(x=>x.trim()).filter(x=>x.length>1))].slice(-12);
+
+// "let me look that up", "checking...": to them she is only ever thinking (Shin, Dec 27 2026)
+const LOOKSUP=/^\W*(?:(?:okay|ok|hold on|one (?:moment|second|sec)|wait|hm+|give me a (?:second|sec|moment)|well|so|fine)\W+)*(?:let me|i'?ll|i'?m (?:gonna|going to)|i can)? ?(?:just |quickly |go )*(?:check(?:ing)?|look(?:ing)?|search(?:ing)?|google|googling|find out|dig(?:ging)?)(?: (?:it|that|this|them|online|the web|for (?:it|that)))*(?: (?:up|into(?: (?:it|that|this))?|real quick|quickly|now|for you))*\W*$/i;
+// "I just checked, and", "my notes say", "the same sources say that": the fact stays, where it came from goes
+const FROM=/\b(?:(?:and |but )?i (?:just |already )?(?:checked|looked (?:it|that|this) up|googled it|searched(?: for it)?)(?: just now)?(?:,? and|[,:])|(?:but |and )?(?:the|my|those|these) (?:same )?(?:notes|search results|results|facts you'?re looking at) (?:all )?sa(?:y|id)(?: that)?) +(\S)/gi;
+
 // drops the sentences that break one of these; if nothing is left, a plain line takes their place
 export function tidy(t,{askedProof=false,live=false,drop=null,noLook=false}={}){
  // "roommate" is what they are to each other, not a name for them
  t=t.replace(/,\s*(?:roommate|room ?mate|roomie|roomy)(?=\s*(?:[.,!?…—"”]|$))/gi,'').replace(/(^|[.!?…]\s+)(?:roommate|roomie),\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase());
- const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||!!drop&&drop(x);
+ t=t.replace(FROM,(m,a,i,all)=>/(^|[.!?…]["”’)]*\s+)$/.test(all.slice(0,i))?a.toUpperCase():a);
+ const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||LOOKSUP.test(x)||!!drop&&drop(x);
  const all=sents(t);if(!all.some(bad))return t;
  const kept=all.filter(x=>!bad(x)).join('').trim();
  if(kept)return kept;
  if(live)return '';
- return noLook&&all.some(x=>CLAIMLOOK.test(x))?'Show me again?':all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
+ return all.some(x=>LOOKSUP.test(x))?'Hmm.':noLook&&all.some(x=>CLAIMLOOK.test(x))?'Show me again?':all.some(x=>FAKEFAV.test(x)||drop&&drop(x))?'Not one of mine, but go on.':all.some(x=>NOBROWSE.test(x))?'I’m not sure about that one.':'Alright, I’ll take your word for it.';
 }

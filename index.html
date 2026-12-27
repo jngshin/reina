@@ -441,8 +441,8 @@ function deEcho(t){
  for(let i=0;i<2;i++){const m=t.match(/^([^.!?…]*)\?["”’]*(?:\s+|$)/);if(!m||!own(m[1]))break;if(t.length-m[0].length<4)return echoLive?'':t;t=t.slice(m[0].length);t=t[0].toUpperCase()+t.slice(1)}
  return t}
 // a word she leans on, and "this or that?" menus two turns running, are taken out here: telling her not to only makes her talk about it
-let noHonest=false,noMenu=false,noName='',askedProof=false,tasteSrc=null,noLook=false;
-const deTic=t=>{t=t.replace(/,? (?:Reina|she) (?:thinks|says|said)\b[^.!?]*(?=[.!?])/g,'');t=tidy(t,{askedProof,live:echoLive,noLook,drop:tasteSrc&&(x=>borrowed(x,tasteSrc))});t=t.replace(/\.{4,}\s*/g,'... ').replace(/\b(the |a )?bloody /gi,(m,a)=>a||'').replace(/\bhalf (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi,'half past $1').replace(/\bin the bin\b/gi,'in the trash').replace(/\b(f)avour|\b(c)olour/gi,(m,a,b)=>(a?a+'avor':b+'olor'));if(noHonest)t=t.replace(/(^|[.!?…]["”’]?\s+)honestly\?\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase()).replace(/(^|[.!?…]["”’]?\s+)honestly,\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase()).replace(/,? honestly(?=[,.!?…])/gi,'');
+let noHonest=false,noMenu=false,noName='',askedProof=false,tasteSrc=null,noLook=false,saidNow=null; // saidNow: what she said in her last replies, only while a new one comes in
+const deTic=t=>{t=t.replace(/,? (?:Reina|she) (?:thinks|says|said)\b[^.!?]*(?=[.!?])/g,'');t=tidy(t,{askedProof,live:echoLive,noLook,drop:tasteSrc&&(x=>borrowed(x,tasteSrc))});t=unrepeat(t,saidNow);t=t.replace(/\.{4,}\s*/g,'... ').replace(/\b(the |a )?bloody /gi,(m,a)=>a||'').replace(/\bhalf (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi,'half past $1').replace(/\bin the bin\b/gi,'in the trash').replace(/\b(f)avour|\b(c)olour/gi,(m,a,b)=>(a?a+'avor':b+'olor'));if(noHonest)t=t.replace(/(^|[.!?…]["”’]?\s+)honestly\?\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase()).replace(/(^|[.!?…]["”’]?\s+)honestly,\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase()).replace(/,? honestly(?=[,.!?…])/gi,'');
  if(noName)t=t.replace(new RegExp(',\\s*'+noName+'(?=[.,!?…])','g'),'').replace(new RegExp('^'+noName+',\\s*(\\S)'),(m,a)=>a.toUpperCase());
  if(noMenu&&!echoLive){const m=t.match(/^([\s\S]*[.!?…]["”’)]*)\s+[^.!?…]*\bor\b[^.!?…]*\?["”’)]*\s*$/);if(m&&m[1].split(/\s+/).length>5)t=m[1]}
  return t};
@@ -461,6 +461,7 @@ function parse(t){
 /* ---------- what she looks like: re-described automatically whenever the avatar file changes ---------- */
 let lookBusy=false;
 async function learnLook(hash){
+ if(LENS)return;
  if(!hash||lookBusy)return;
  if(S.lookHash===hash&&S.look)return;
  S.looks=S.looks||{};if(S.look&&S.lookHash)S.looks[S.lookHash]=S.look; // each outfit is only described once
@@ -510,9 +511,9 @@ async function fetchElSub(){
  try{const k=localStorage.getItem('reina.elkey')||'';if(!k)return;
   const r=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':k}});
   if(r.ok){elSub=await r.json();elSubErr='';if(sess){sess.elCreditsUsed=elSub.character_count;sess.elCreditLimit=elSub.character_limit;sess.elResetUnix=elSub.next_character_count_reset_unix;sess.elTier=elSub.tier;saveSess()}}
-  else elSubErr=(r.status===401||r.status===403)?'to see what\'s left, turn on "User: Read" for your ElevenLabs key (elevenlabs.io > Developers > API Keys > edit key). Her voice works either way.':'could not check right now ('+r.status+').';
+  else if(!LENS)elSubErr=(r.status===401||r.status===403)?'to see what\'s left, turn on "User: Read" for your ElevenLabs key (elevenlabs.io > Developers > API Keys > edit key). Her voice works either way.':'could not check right now ('+r.status+').';
   costUI();
- }catch(e){elSubErr='could not check right now.'}
+ }catch(e){if(!LENS)elSubErr='could not check right now.'}
 }
 setTimeout(fetchElSub,8000);setInterval(fetchElSub,10*60e3);document.getElementById('costBox')?.addEventListener('toggle',e=>{if(e.target.open)fetchElSub()});
 setInterval(()=>{if(sess){sess.ttsChars=(sess._tts0||0)+use.ttsChars;sess.sttSec=(sess._stt0||0)+use.sttMs/1000;saveSess()}costUI()},5000);
@@ -719,7 +720,7 @@ const OWN_LOOKUP=/\b(i|i'?ll|i'?m|i'?ve|he|she|they|we|he'?ll|she'?ll|they'?ll|h
 const FOLLOW_ASK=/^\s*(uh,? |um,? |oh,? |okay,? |ok,? |well,? |i'?m sorry,? (but )?)*(yes|yeah|yep|sure|ok(ay)?|please|pretty please|go ahead|go for it|do it|could you( please)?|can you( please)?|would you( please)?|come on|pl[sz])\b[^.?!]{0,30}[.?!]*\s*$/i;
 // "did you know that in LA the state fines you if..." : a claim about rules or money is checked before she agrees or argues
 const CLAIM_ASK=/\b(did you know|is it true|i (just )?(heard|read)|apparently|they say|do(n'?t)? you have to|are you allowed to)\b[^?!]*\b(law|legal|illegal|state|city|county|government|fines?|fined|tax(es)?|penalty|insurance|ban(ned)?|minimum wage|rent control|permit|ticket)\b/i;
-let claimTurn=false;
+let claimTurn=false,takeTurn=false; // takeTurn: they want her view of it, not a report
 let tourNow=null,tourForce=false; // what she sees this turn while on a tour, and whether "What's that?" was tapped
 let researchTurn=false;
 // set per turn by the check before her reply: a word came out garbled, they trailed off, what to search for, facts already found
@@ -729,6 +730,7 @@ const HER_TASTE=PERSONA.split('\n').filter(l=>/^(• (Well read|Your profile|Ani
 // her pick or ranking of anything (never cleared, not even by "Erase her memory": they are hers): decided without the chat in view, kept in S.tastes, the same answer next time
 const TASTE_WAIT=["Ooh, let me think...","Hmm, let me think about that one...","Give me a second, I want to get this right..."];
 const tasteLook=topic=>Promise.race([webSearchCall(`Search the web for how fans and critics discuss and rank this: ${topic}. Then list ten to twelve real ones that people rate highly, from different sources, including a few less obvious ones that have devoted fans. One line each: the name, then in under ten words what people say about it. Only what the search results say. No introduction.`,700,1).then(x=>x.text),new Promise(r=>setTimeout(()=>r(''),9000))]);
+const herLast=n=>S.msgs.filter(m=>m.role==='assistant').slice(-n).map(m=>m.content.replace(/\[[^\]]*\]/g,'').replace(/ —$/,''));
 const q0now=()=>(S.msgs[S.msgs.length-1]||{}).content||'';
 let tasteNow=null; // the picks she was handed for this reply
 // she named something else out loud than what was saved: what they heard is what counts from now on
@@ -747,22 +749,27 @@ async function tasteTurn(q,onNew){
 const places=createPlaces({store:()=>S.places=S.places||{},search:q=>webSearchCall(q,900,2).then(x=>x.text),
  onDone:o=>{save();if(o.err)noteErr('place',{message:o.err});try{const x=curSess();(x.places=x.places||[]).push({at:new Date().toISOString(),...o});if(x.places.length>40)x.places.shift();saveSess()}catch(e){}}});
 let placeAsk='',placeCue='',placeFollow=false,placeItem=false,insightCue=''; // the place or product this message is about, what she knows of it, and whether they really asked something
+// out touring, any "what's that?" gets a look. Otherwise only a plain "look at this" does by itself; lookFirst decides the rest, by what they are talking about
+const looksNow=q=>(modeOn()==='tour'?asksToLook:toldToLook)(q);
 async function lookFirst(q){
  garbled=trailing=checkHave=false;checkFor='';const as=S.msgs.filter(m=>m.role==='assistant'),last=parse(as[as.length-1]?.content||'').text;
  const camera=tour.on&&modeOn()!=='tour'&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content));
  if(!mayNeedCheck(q,last)&&!(camera&&mayNeedLook(q))){trailing=trailedOff(q)&&q.split(/\s+/).length>2;return}
- const had=lastDigest&&Date.now()-(S.lastResearchAt||0)<10*60e3?lastDigest:'';
+ const had=lastDigest&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3?lastDigest:'';
  let j;try{j=await Promise.race([needsCheck({text:q,talk:S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500),had,today:new Date().toDateString(),ask:quickJSON,camera}),new Promise(r=>setTimeout(()=>r(null),3500))])}catch(e){noteErr('check',e)}
  try{const x=curSess();(x.checks=x.checks||[]).push({at:new Date().toISOString(),q:q.slice(0,120),need:j?j.need:'none (no answer)',query:j?.query||''});if(x.checks.length>60)x.checks.shift();saveSess()}catch(e){}
- if(!j)return;
+ if(!j){tourForce=camera&&asksToLook(q);return} // no answer in time: go by their words alone
  if(j.need==='look')tourForce=true;
  else if(j.need==='ask')garbled=true;
  else if(j.need==='place'||j.need==='product'){placeAsk=j.query;placeItem=j.need==='product'}
- else if(j.need==='search'||j.need==='have'&&had){researchTurn=claimTurn=true;turnHint='medium';checkFor=j.query;checkHave=j.need==='have'}}
+ else if(j.need==='search'||j.need==='have'&&had&&!takeTurn){researchTurn=claimTurn=true;turnHint='medium';checkFor=j.query;checkHave=j.need==='have'}}
 // "say six sentences in a row": people ask this to test the sound
 const SENT_ASK=/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten) (full |whole |long |short )?sentences\b/i;let sentAsk=0;
 // the real question behind a short "go ahead" / "please": the last user message that wasn't one
 function realAsk(){const us=S.msgs.filter(m=>m.role==='user').map(m=>m.content);for(let i=us.length-1;i>=0&&i>=us.length-4;i--)if(!FOLLOW_ASK.test(us[i]))return us[i];return us[us.length-1]||''}
+// she looked this very subject up minutes ago and they aren't asking for anything newer: talk about it, don't search again
+function hasNews(q){if(!lastDigest||Date.now()-(S.lastNewsAt||0)>10*60e3||/\b(what|anything) else\b|\bdetails?\b|\b(latest|right now|today(?!['’]s)|tonight|yesterday|news|headlines?|update|score|who won)\b/i.test(q))return false;
+ const m=q.match(NEWS_ASK);return m?lastDigest.toLowerCase().includes(m[0].toLowerCase().split(' ').pop().replace(/s$/,'')):takeTurn}
 let bigTalk=false,newsTurn=false,newsDigest=null,contTurn=false,lastDigest=null;
 const KEEP_Q=['Want me to keep going?','Should I go on?','Want the rest?','Keep going, or is that enough?','There\'s more. Want it?','Shall I continue?'];
 let lastKeepQ=-1;
@@ -771,7 +778,7 @@ const STOP_ASK=/^\s*(uh|um|ok(ay)?|alright|hey|reina)?[\s,.!-]*(stop|shh+|shush|
 // the app runs the search itself before she answers a news/markets question, so she can't skip it or fake it
 async function newsLookup(q,kind){
  const ctx=S.msgs.slice(-6).map(m=>(m.role==='user'?'User: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500);
- const ask=kind==='claim'?`Today is ${new Date().toString()}. In a spoken chat, someone said (speech recognition, a word may be misheard): "${q}"\nWhat to check: ${checkFor}\nRecent chat for context:\n${ctx}\n\nSearch the web and settle whether what they said is true today. Then write a factual digest of up to 150 words: what is true, what isn't (official or unofficial, already out or not), with dates, only what the search results say. No opinions.`:kind==='research'?`Today is ${new Date().toString()}. The user asked Reina to look something up. Their words (from speech recognition, so a word may be misheard): "${q}"\nRecent chat for context (work out the topic from it if their words are just "please" or "go ahead"):\n${ctx}\n\nSearch the web for what they want to know (studies, surveys, data, facts). Then write a factual digest of up to 250 words: the key findings and numbers, who found them and when, only what the search results say. If sources disagree, say so. No opinions.`:`Today is ${new Date().toString()}. The user (country code ${userCountry()||'US'}) is asking about current news or markets. Their words (from speech recognition, so a word may be misheard, e.g. "meat" for "news"): "${q}"\nRecent chat for context:\n${ctx}\n\nSearch the web for the latest on exactly what they want (if it's general, today's top headlines; if markets, today's index moves and what drove them). Then write a factual digest of up to 250 words: the key facts and numbers with their dates, only what the search results say. No opinions.`;
+ const ask=kind==='claim'?`Today is ${new Date().toString()}. In a spoken chat, someone said (speech recognition, a word may be misheard): "${q}"\nWhat to check: ${checkFor}\nRecent chat for context:\n${ctx}\n\nSearch the web and settle it: the answer to what they asked, or whether what they said is true today. Then write a factual digest of up to 150 words: what is true, what isn't (official or unofficial, already out or not), with dates; for who or what is best, who comes out on top by results or by what experts and players agree on, and the main reason. Only what the search results say. No opinions.`:kind==='research'?`Today is ${new Date().toString()}. The user asked Reina to look something up. Their words (from speech recognition, so a word may be misheard): "${q}"\nRecent chat for context (work out the topic from it if their words are just "please" or "go ahead"):\n${ctx}\n\nSearch the web for what they want to know (studies, surveys, data, facts). Then write a factual digest of up to 250 words: the key findings and numbers, who found them and when, only what the search results say. If sources disagree, say so. No opinions.`:`Today is ${new Date().toString()}. The user (country code ${userCountry()||'US'}) is asking about current news or markets. Their words (from speech recognition, so a word may be misheard, e.g. "meat" for "news"): "${q}"\nRecent chat for context:\n${ctx}\n\nSearch the web for the latest on exactly what they want (if it's general, today's top headlines; if markets, today's index moves and what drove them). Then write a factual digest of up to 250 words: the key facts and numbers with their dates, only what the search results say. No opinions.`;
  const rec={at:new Date().toISOString(),kind:kind||'news',q:q.slice(0,120),searches:0,status:''};
  let digest='',err='';
  try{const res=await webSearchCall(ask,1200,3);rec.searches=res.searched;digest=res.text}catch(e){err=String(e?.message||e)}
@@ -807,7 +814,7 @@ function lenCap(len){
 }
 // safety net: at most 40 words, cut at a sentence end when possible
 // trim to about max words without ever stopping mid-sentence: let the sentence in progress finish (up to 30 extra words), else end at the last full sentence
-function capWords(t,max=70){const w=t.split(/\s+/);if(w.length<=max)return t;const END=/[.!?…]["”’)]*$/;
+function capWords(t,max=70){const w=t.split(/\s+/);if(w.length<=max)return t;const END=/(?<!\b[A-Z]\.?[A-Z]?)[.!?…]["”’)]*$/; // not the dot of "the U.S."
  for(let i=max-1;i<Math.min(w.length,max+30);i++)if(END.test(w[i])&&!(/\?/.test(w[i])&&(i<1||END.test(w[i-1]))))return w.slice(0,i+1).join(' ');
  const cut=w.slice(0,max).join(' ');const m=cut.match(/^[\s\S]*[.!?…]["”’)]*(?=\s|$)/);return m&&m[0].split(/\s+/).length>=4?m[0]:w.slice(0,max+30).join(' ').replace(/[,;:—-]*$/,'')+'…'}
 // safety net: never more than three sentences
@@ -861,7 +868,7 @@ Length levels (you pick one per reply with a tag, see Reply format):
 - short (up to 15 words): banter, greetings, reactions, yes/no. "Morning. You look like you skipped breakfast."
 - medium (up to 35 words): a simple question of fact. Give the answer and the one detail that makes it worth knowing, then stop. "Slowly, over centuries. Caesar's fire hurt it, but budget cuts and neglect finished the job."
 - long (up to about 70 words): when they ask what you think, whether something is true or worth it, what to do, or why and how, and when they ask you to explain something, tell a story or go on. Really dig in, like a friend who loves the topic. Still spoken, no lists. Rhythm to copy: "It burned slowly, over centuries. The fire just gets the credit." / "Morning. You look like you skipped breakfast." / "I'm a historian. Turn it off and on." Be lively: react fast and with feeling, and pick the mood that fits instead of defaulting to neutral. In voice chats their words come through speech-to-text, often in a noisy place like a car, so background sounds, the radio or other people can turn into stray words. If a message seems odd, out of place or cut off, assume you misheard: never accuse them of lying or of saying something they didn't, just ask lightly or carry on. Never name speech-to-text, a transcript, the mic, the radio or a glitch as the reason: you misheard, that's all. If a word makes no sense next to the rest, never invent a fact or a rumor to make it fit: ask what they meant, in a few words.
-Looking things up: when something needs checking online, it is looked up for you before you answer, and the facts are in the app note. So never say you can't browse, search or look things up, and never say you only know what you already have. If nothing was looked up, say what you think and that you aren't sure. What you remember can be months old: something you know as upcoming or rumored may be out by now, so don't call it that. When they tell you something you doubt, say so once, lightly, and move on: never keep demanding proof or a source.
+What you know: when something needs checking, the facts are in the app note before you answer. To them you are simply thinking and remembering, so just say it as something you know: never say you're looking something up, checking, searching or googling, before or after, and never bring up sources, notes or results. Only if they ask outright how you know, tell the truth in a few words. Never say you can't browse or look things up either. If the note has nothing on it, say what you think and that you aren't sure. Asked who or what is best at something other people follow closely (a game, a sport, cars), don't bluff: no "it's not close" unless the note backs it. What you remember can be months old: something you know as upcoming or rumored may be out by now, so don't call it that. When they tell you something you doubt, say so once, lightly, and move on: never keep demanding proof or a source.
 If your previous reply ends with "—", the user cut you off there; carry on naturally from what they said.
 Your memory of the user and your closeness level are in the next part of these instructions. They are your own memory from earlier chats, not something shown to the user: use them naturally, the way a friend just remembers things. Each turn ends with a short note from the app giving the local time; it is not from the user and never needs mentioning.
 
@@ -913,12 +920,13 @@ const kid=()=>S.msgs.some(m=>m.role==='user'&&/\b(i'?m|i am|im) (only |just )?(8
 const quizOn=()=>{const u=[];for(let i=S.msgs.length-1;i>=0&&u.length<14;i--){const m=S.msgs[i];if(m.role!=='user')continue;u.push(m.content);if(m.gap)break}const i=u.findIndex(x=>/\b(quiz|test) me\b/i.test(x));return i>=0&&!u.slice(0,i+1).some(x=>/\b(stop|enough|i'?m done|no more|that'?s it for|take a break|later|instead|something else)\b/i.test(x))};
 function plainNote(){
  const u=[...S.msgs].reverse().find(m=>m.role==='user'),t=(u&&u.content)||'';let o='';
+ if(insightCue||newsTurn||researchTurn){const f=figuresSaid(herLast(8));if(f.length>2)o+=` Figures you already gave them: ${f.join(', ')}. They know these: leave them out unless they ask.`}
  if(/\bi (never|didn'?t) sa(y|id)\b|\bthat'?s not what i said\b|\bno,? i said\b/i.test(t))o+=' You misheard them: own it in three or four words, no blame and no joke at their expense, then deal with what they really said.';
  if(/\bkeep talking\b|\bsay (something|anything|more)\b|\b\w+ sentences\b/i.test(t))o+=' They want to hear you talk, maybe to check the sound. Just talk, easily and in full sentences, about something you like or the thing you were on. Don\'t apologize, don\'t say you lost the thread, and don\'t say anything is wrong with you.';
  if(/\b(before or after|(which|who|what) (one )?(came|was|is|happened) (first|older|earlier|later))\b/i.test(t))o+=' They ask which came first: say the two dates first, then the answer that follows from them.';
  if(HELLO_ONLY.test(t)&&S.msgs.length>0&&!follow.cued)o+=' They only said hello: greet them back in a few words and leave it there. Bring up nothing about their work, their car, their partner or anything else you remember.';
  if(RECALL_ASK.test(t))o+=' They are asking you to remind them of something: look back through this chat and give all of it, exactly as they said it. If something was only a question or a maybe, keep it a maybe. If it is there, just say it: never claim you don\'t have it or didn\'t write it down. A code, a number or an address they gave you is theirs, so say it back, whatever you joked about it before. If it is nowhere in this chat or your memory, say plainly that they never told you: never pretend to half remember it, and never tell them to scroll up or look it up. Keep straight who said what: don\'t say they said something that was your idea.';
- if(lastDigest&&!newsTurn&&!researchTurn&&!contTurn&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3)o+=` Facts you looked up a few minutes ago, still good if they ask more about it: <<<${lastDigest.slice(0,1200)}>>>`;
+ if(lastDigest&&!newsTurn&&!researchTurn&&!contTurn&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3)o+=` Facts you know from a few minutes ago, still good if they ask more about it: <<<${lastDigest.slice(0,1200)}>>>`;
  if(/\bdo you (even |actually )?have (a |an |any )?(health |car |dental )*(insurance|job|car|boss|salary|degree|thesis|doctor|dentist)\b/i.test(t))o+=' You have no such thing: don\'t claim one. Dodge it with a joke in one line, as a roommate: no wires, code, servers or programs in the joke, and don\'t explain what you are.';
  if(((S.msgs.slice(-9).map(m=>m.content).join(' ').match(/\b(aces?|kings?|queens?|jacks?|pocket|suited|preflop|pre-?flop|flop|river|all[- ]in|overcards?|poker)\b/gi)||[]).length)>=3)o+=' Poker facts, all in before the flop: any pair against two higher cards is a near coin flip with the PAIR slightly ahead, about 53 to 47 (so ace king is the small underdog against nines). A pair against a lower pair: 80 to 20. Two higher cards against two lower ones: 63 to 37. A shared high card with a better kicker: 73 to 27. After the flop: number of outs times four for two cards to come, times two for one. Shoving ace king is still a fine play even though it is slightly behind a pair, because people often fold to it and many hands that call are worse: say that, and never say ace king was ahead of the pair or had the edge. Use these and nothing that contradicts them.';
  if(S.msgs.filter(m=>m.role==='user').slice(-6).some(m=>/\b(i'?m|i am|while) driving\b|\bbehind the wheel\b|\bat a (red )?light\b|\bon the (highway|freeway|405|road)\b|\b(gps|(next|my|the|missed( the)?) exit|merging|turn (left|right)|(change|switch|left|right|next|my) lanes?)\b/i.test(m.content)))o+=' They are driving: keep it to one short, calm sentence and ask nothing that needs an answer. You can\'t see the road or the map: never confirm a turn, a road, a landmark or a light, never ask them to read you a sign, and never give directions; if they ask, tell them to trust the GPS.'+(S.msgs.filter(m=>m.role==='assistant').slice(-6).some(m=>/\b(pull over|eyes on the road|off the road|look at your phone)\b/i.test(m.content))?' You already told them to be careful, so don\'t say it again: no pulling over, no eyes on the road. Just talk.':'');
@@ -980,15 +988,16 @@ function turnNote(voice){
  const dm=S.dayMood;
  if(dm&&Date.now()-dm.at<4*3600e3&&dm.turns<12){dm.turns++;fam+=` Your mood today: ${dm.strong?'':'a little '}${dm.m}, because ${dm.c}. Let it color your tone ${dm.turns>6?'only faintly now, it is fading':'subtly'}; explain why only if they ask; if they are having a rough day, set it aside and be there for them.`}
  let talk='';
- const STYLE=' Talk like a sharp roommate, not an analyst: open with your opinion in plain words, use two or three numbers at most in total, one figure per fact. If sources disagree, use the best-sourced figure or say it is unclear, and stay consistent with any figure you already gave. Keep it to about 70 words. If there is more worth saying, stop at a natural point and ask, in your own words, whether they want you to keep going. Do not end with "So my take" or a quiz question for them.';
- if(contTurn)talk=' They said yes to hearing more: carry on from exactly where you stopped with the next part, about 70 words, without repeating anything or re-introducing it.'+(lastDigest?` Facts you looked up earlier:\n<<<${lastDigest}>>>\nUse only these facts.`:'')+STYLE;
- else if(newsTurn&&newsDigest?.ok)talk=` They are asking about news or markets. You just looked it up; here is what you found:\n<<<${newsDigest.digest}>>>\nTell them about it in your own words with your take. Use only these facts: never invent headlines, prices, numbers or scores. Ignore anything you said earlier about not being able to look things up.`+STYLE;
- else if(claimTurn)talk=newsDigest?.ok?` They brought up something that can be checked, so you checked. What you found:\n<<<${newsDigest.digest}>>>\nReact in two or three sentences: tell them if it's right or not, with the one fact that matters, and what you think of it. Use only these facts and don't recite them. If you doubted them before and they were right, own it in a few words. If only part of it is right, say which part. Don't ask them for proof.`:' They brought up something you can\'t check right now. Don\'t say it is wrong or right as a fact: say what you think and that you aren\'t sure.';
- else if(researchTurn&&newsDigest?.ok)talk=` They asked you to look something up, so you did, right now. What you found:\n<<<${newsDigest.digest}>>>\nTell them what you found in your own words, with your take, in this same reply: don't just agree to do it. If it's about other places or other things than theirs, don't read it out: say you couldn't find theirs, and ask which town if that's what is missing. Use only these facts; never invent studies, surveys or numbers.`+STYLE;
- else if(researchTurn)talk=' They asked you to look something up. You tried just now and the search did not work. Say so briefly, in character, and only share what you know as your own rough sense of it, without citing studies, surveys or figures. Never give tech support.';
- else if(newsTurn)talk=' They are asking about news or markets. You tried to look it up just now and it did not work. Say so briefly, in character (annoyed at the internet, not apologetic), and do not guess any news or numbers. Never give tech support or tell them to contact anyone.';
+ const TAKE_NOTE='They want your own view: first answer exactly what they asked, then say why. One or two facts at most to back it up, no report on what happened.';
+ const STYLE=' Talk like a sharp roommate, not an analyst: open with your opinion in plain words, use two or three numbers at most in total, one figure per fact. If sources disagree, use the best-sourced figure or say it is unclear, and stay consistent with any figure you already gave. Keep it to about 70 words. '+(takeTurn?'Stop when your point is made: never ask whether to go on.':'If there is more worth saying, stop at a natural point and ask, in your own words, whether they want you to keep going.')+' Do not end with "So my take" or a quiz question for them.';
+ if(contTurn)talk=' They said yes to hearing more: carry on from exactly where you stopped with the next part, about 70 words, without repeating anything or re-introducing it.'+(lastDigest?` Facts you know:\n<<<${lastDigest}>>>\nUse only these facts.`:'')+STYLE;
+ else if(newsTurn&&newsDigest?.ok)talk=` They are asking about news or markets. Here is what you know about it, as of right now:\n<<<${newsDigest.digest}>>>\n${takeTurn?TAKE_NOTE:'Tell them about it in your own words with your take.'} Use only these facts: never invent headlines, prices, numbers or scores. Ignore anything you said earlier about not being able to look things up.`+STYLE;
+ else if(claimTurn)talk=newsDigest?.ok?` Here is what is true about this, as of right now:\n<<<${newsDigest.digest}>>>\n${takeTurn?TAKE_NOTE+' ':''}React in two or three sentences: answer what they asked, or tell them if what they said is right, with the one fact that matters, and what you think of it. If you said something else before, own that you had it wrong. Use only these facts and don't recite them. If you doubted them before and they were right, own it in a few words. If only part of it is right, say which part. Don't ask them for proof.`:' They brought up something you can\'t check right now. Don\'t say it is wrong or right as a fact: say what you think and that you aren\'t sure.';
+ else if(researchTurn&&newsDigest?.ok)talk=` They asked you to find something out. Here is what you know about it, as of right now:\n<<<${newsDigest.digest}>>>\nTell them in your own words, with your take, in this same reply: don't just agree to do it. If it's about other places or other things than theirs, don't read it out: say you couldn't find theirs, and ask which town if that's what is missing. Use only these facts; never invent studies, surveys or numbers.`+STYLE;
+ else if(researchTurn)talk=' They asked you to find something out, and nothing came of it. Say briefly, in character, that you can\'t come up with it right now, and only share what you know as your own rough sense of it, without citing studies, surveys or figures. Never give tech support.';
+ else if(newsTurn)talk=' They are asking about news or markets, and you have nothing on it right now. Say so briefly, in character (annoyed, not apologetic), and do not guess any news or numbers. Never give tech support or tell them to contact anyone.';
  else if(garbled)talk=' One word in their message was garbled, so you can\'t tell what they mean. Ask what they meant in under ten words, naming the part you did catch. Don\'t guess at it and state no facts about it.';
- else if(trailing)talk=' They trailed off mid-sentence. Don\'t answer, argue with or finish the half sentence: give them a few words to go on ("Like a what?").';
+ else if(trailing)talk=' They trailed off mid-sentence. Don\'t answer, argue with or finish the half sentence, and never tell them to finish it: two or three easy words, so they can go on.';
  else if(sentAsk)talk=` They asked you to say ${sentAsk} sentences in a row: say exactly ${sentAsk} short sentences now, about anything you like, with no questions in them.`;
  else if(bigTalk)talk=' They asked you to keep talking or to go into detail. If there is no topic on the table, pick one you find interesting and just talk; don\'t ask them what about.'+STYLE;
  let life='';
@@ -1031,7 +1040,7 @@ const COME=/\b(come|walk|get|step|move|stand)\b[^.?!]{0,14}\b(here|closer|over h
 const ALONG=/\b((walk|jog|run|stroll|come along|come|go) (along )?with me|(walk|jog|run|stay|keep) (right )?(next to|beside|alongside|by) me|keep up with me|follow me|by my side)\b/i,SITS=/^\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to)\W+)*(sit(\W*$| (down|there|here|on|over|next|beside|with|in|please|for)\b)|(have|take|grab) a seat\b)/i,RISE=/^\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to)\W+)*((get|stand) up\b(?! (early|at|to|on|for|with|and|from bed|comedy|comic|act|show))|get off (the|that|my) (couch|sofa|chair|bed|seat)\b)/i,STAY=/\b(stop following|stop walking|stay (here|there|right there|put)|wait (here|there|right there))\b/i;
 function roomMove(t){if(!IN_ROOM||!hud?.near)return '';if(RISE.test(t)&&hud.getUp?.())return ' They asked you to get up, and you are getting up right now. A few words at most, in your own way.';const sat=SITS.test(t)&&hud.sit?.(/\b(there|here|over)\b/i.test(t)?'there':/\bon (the|that|this|my|your)\b/i.test(t)?'on':'');if(sat)return sat==='which'?' They asked you to sit down, but you can\'t tell yet which seat they mean. Ask them, in a few words, to tap the spot on their screen.':sat==='there'?' They asked you to sit down, but you are already sitting. Say so in a few words.':' They asked you to sit down, and you are going over to sit right now. A few words at most, in your own way.';if(STAY.test(t)&&hud.beside(false))return ' They asked you to stay where you are, and you are stopping right there. A few words at most, in your own way.';if(!/\b(don.t|stop|quit)\b/i.test(t)&&ALONG.test(t)&&hud.beside(true))return ' They asked you to go along with them. You are doing it right now, at their side and at their speed. A few words at most, in your own way.';const d=BACK.test(t)?2.6:COME.test(t)?1.1:0;if(!d)return '';
  return hud.near(d)?` They asked you to ${d>2?'back up':'come closer'}, and you are walking there right now. A few words at most, in your own way.`:` They asked you to ${d>2?'back up':'come closer'}, but you are already there. Say so in a few words.`}
-const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} in their actual room, life-size, as they see it through their phone. You can walk around in it, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}`:'';
+const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} in their actual room, life-size, as they see it through their phone. You can walk around in it, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do. They see you there and you can't see yourself: if they say you look too big or too small, float, flicker or stand in the wrong spot, they are right. Say so with a shrug, and never blame them, their phone, the angle or the connection. When they send you somewhere, a word or two will do; never say what you are standing next to.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}`:'';
 function bodyNote(){const m=(avatar?.moves||[]).filter(x=>Date.now()-x.at<5*60e3).slice(-3);return m.length?` Your recent body moves on their screen (yours, so own them if asked): ${m.map(x=>(MOVES[x.name]||[])[x.take]||x.name).join('; ')}.`:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
@@ -1041,7 +1050,7 @@ function memoryBlock(){
  const look=LENS||S.look?`\nHow you look right now, in your current avatar (you know this the way anyone knows their own outfit; mention it only when it fits): ${LENS?LENS.look:S.look}`:'';
  const body=avatar?'\nYour body: they see you as an animated 3D character on their screen. You have a face, arms and hands, and you move: little gestures and reactions (a finger up when something clicks, a hand to your chin when you think, a jolt when surprised, turning away with a hmph). Never say you have no hands or no body, and never deny a move you just made. You are still an AI character, and you can say so if sincerely asked.':'';
  const specs=avatar?.glasses?.()?'\nRight now you also have your glasses on (big round ones with thin gold frames). You wear them some evenings when your eyes are tired. Mention them only if it comes up.':'';
- return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name; never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}${MODE_FACT}`;
+ return `Your name is Reina, and the person you're talking to is never Reina: never call them Reina, and "Hey, Reina" is them greeting you, not telling you their name. Their words come through speech recognition, which can misspell your name; never correct how they said or spelled it. It also garbles quick or slurred talk ("No, no, you're up to..." was "Nothing, what are you up to?"): work out the likeliest meaning from what was just said and answer that, without remarking on it. Names come through worst: one that doesn't fit is nearly always something you two are already on that sounds like it, so use the right name and never build on the wrong one. You get words only, no sound: you can't tell voices apart or hear that they are tired or upset, so never claim to. A line that reads like a video or someone else in the room, not like them talking to you, isn't yours to answer: let it go in a few words. If they call you their roommate, that is right. Only ask them to repeat when you truly can't guess.\nCall them by their name only if you know it, and never by a nickname, an initial or a pet name.\nWhat you remember about the person you're talking to, from your own earlier chats with them (background only: use a detail when the current topic calls for it, never just to show you remember): ${S.notes||'nothing yet; this may be your first real conversation.'}\nCloseness level: ${S.level}. Chats so far: ${S.chats}.${about?'\nWhat you know about their life (background, like a friend would: use it when it fits, never just to show you remember. All of it is THEIRS, not yours: their partner, their pet, their family, their job. You can never see any of them: don\'t say what one of them is doing or feeling right now, and don\'t drop one of their names out of nowhere, as a joke or to fill in a story of yours. If they told you they broke up with someone, that person is their ex: never "your girlfriend", and never that they\'re "gone"): '+about:''}\nYou have no mother, father, partner, pet, job or school of your own, so never say "my mother would", "my corgi" or that work has been a lot. Never invent a past you shared with them: you didn\'t watch the show with them, eat with them, go anywhere with them or tell them something last week unless it is in this chat or in your memory. What is in this chat did happen, days ago too: never deny an earlier talk that is right here. No "again?", no last time, no "since Thursday". If they mention a show, a place or an evening, it was theirs: ask about it.${prof}${nws}${S.birthday?' Their birthday: '+S.birthday+' (MM-DD). Never forget it.':''}${look}${body}${specs}${MODE_FACT}`;
 }
 function history(){
  // keep the last 100 to 119 messages (a whole conversation, a full game); the start only moves every 20 messages so the cache keeps hitting
@@ -1295,7 +1304,7 @@ window.reinaSigh={
 /* ---------- "hmm..." while she thinks ----------
    Short lines in her own voice, fetched once and kept on this device, so they can start the moment you stop talking:
    no request to wait for, and no waiting for your turn to be confirmed (talking on simply stops her). */
-const THINK=['Hmm...','Hm, okay...','Hmm, okay, so...']; // none that sound like she's checking something: those are SETUP_LINES.lookup, said only when she is
+const THINK=['Hmm...','Hm, okay...','Hmm, okay, so...']; // the longer ones, for when she really is looking something up, are SETUP_LINES.lookup. Shin's rule: she only ever sounds like she's thinking
 const cueBufs=new Map();let cueBusy=false;
 async function loadCues(){
  if(cueBusy||!elReady()||!S.voice)return;cueBusy=true;
@@ -1506,18 +1515,18 @@ const three=r=>`1) ${r.statements[0]} 2) ${r.statements[1]} 3) ${r.statements[2]
    (from the app, no waiting), ponders while it's prepared, and the game's own "ready" line follows. */
 const SETUP_LINES={
  look:["Hm, let me see...","Hold on, let me take a look...","Okay, give me a second to look...","Let me see that...","One second, I'm looking..."],
- lookup:["Give me a second, let me look that up...","Hold on, let me check...","One moment, let me find out...","Okay, let me look into that..."],
+ lookup:["Hmm, let me think about that...","Ooh, okay. Give me a second to think...","Hm, wait, it's coming to me...","Hold on, let me think...","Hmm, let me remember...","Okay, let me put my thoughts together...","Hm, that takes me a second..."],
  '20q':["Ooh, okay. Let me think of something...","Fine, you're on. Give me a second to pick one...","Yay, let's play. Let me come up with something...","Alright, hold on, I'm picking something good...","Sure. Let me think of a good one...","Okay, okay. One moment, I'm choosing...","Ha, deal. Let me pick something..."],
  who:["Ooh, fun. Let me pick who I am...","Okay, give me a second to become someone...","Fine. Let me decide who I'll be...","Alright, hold on, I'm choosing someone good..."],
- trivia:["Oh, you're on. Let me find some questions...","Trivia? Bad idea for you. One second...","Okay, let me dig up a good one...","Ha. Give me a moment to get the questions ready..."],
+ trivia:["Oh, you're on. Let me think up some questions...","Trivia? Bad idea for you. One second...","Okay, let me dig up a good one...","Ha. Give me a moment to get the questions ready..."],
  '2t':["Ooh, okay. Let me think up three things...","Fine. Give me a second to come up with a good lie...","Alright, one moment, I'm cooking something up..."],
  mystery:["Ooh, a case. Give me a moment to set it up...","A mystery? Yes. Let me get it ready...","Okay, detective. Hold on while I set the scene..."],
  riddle:["Let me think of a good one...","A riddle. One second...","Okay, let me pick a riddle..."],
  hang:["Okay, let me think of a word...","Hangman. Give me a second to pick a word...","Let me find a good word..."],
  again:["Again? Okay, let me think of a new one...","Round two. Give me a second...","Fine, another one. Let me pick...","Okay, a fresh one coming up. One second..."]};
-const LOOK_MORE=['Still looking...','Hang on, nearly there...','Bear with me...'];
+const LOOK_MORE=['Still looking...','Hang on, nearly there...','Bear with me...'],THINK_MORE=['Still thinking...','It\'s on the tip of my tongue...','Hang on, I almost have it...'];
 const SETUP_MORE=["Almost there...","Still thinking. It has to be a good one...","Hang on, nearly got it...","Bear with me..."];
-function setupLine(k){const a=SETUP_LINES[k]||SETUP_LINES['20q'],last=(S.setupLast||{})[k];let x;do{x=pickOne(a)}while(x===last&&a.length>1);(S.setupLast=S.setupLast||{})[k]=x;return x}
+function setupLine(k){const a=SETUP_LINES[k]||SETUP_LINES['20q'],last=[].concat((S.setupLast||{})[k]||[]);const x=pickOne(a.filter(t=>!last.includes(t)));(S.setupLast=S.setupLast||{})[k]=[...last,x].slice(-(a.length>>1));return x} // not one of the last few again
 // which game this message is about to start (only ones that need setting up), or ''
 function gameStarting(t){t=t||'';if(!S.game&&NO_MORE.test(t)&&!namesGame(t))return '';
  const w=wantsGame(t)||oneMore(t),k=w&&w[0];
@@ -2101,13 +2110,13 @@ async function send(text,voice,redo){
  {const ut=(S.msgs[S.msgs.length-1]||{}).content||text;const follow=FOLLOW_ASK.test(text||ut);turnHint=hintFor(follow?realAsk():(text||ut));{const q=text||ut;const prevA=[...S.msgs].reverse().find(m=>m.role==='assistant');const askedMore=prevA&&/(keep going|go on|want the rest|continue|there'?s more|is that enough)[^?]*\?["”’)]*\s*$/i.test(prevA.content);
 {const m=q.match(SENT_ASK);sentAsk=m?Math.min(10,+m[1]||NUMW.indexOf(m[1].toLowerCase())):0;if(sentAsk)turnHint='long'}
 bigTalk=false;contTurn=!!askedMore&&/^\s*(yes|yeah|yep|yup|sure|ok(ay)?|go on|keep going|continue|go ahead|more|please|do it|uh huh|mhm)\b/i.test(q);
-const gameTalk=S.game||S.again;newsTurn=!contTurn&&(NEWS_ASK.test(gameTalk?q.replace(/\b(scores?|who won)\b/gi,''):q)||(Date.now()-(S.lastNewsAt||0)<4*60e3&&/\b(what else|anything else|details?|why|what about|how about)\b/i.test(q)&&/\?/.test(q)&&q.length<90&&!/\b(i|my|you|your)\b/i.test(q)));if(contTurn){bigTalk=true;turnHint='long'}const recentTalk=S.msgs.slice(-4).map(m=>parse(m.content).text).join(' ');
+const gameTalk=S.game||S.again;newsTurn=!contTurn&&(NEWS_ASK.test(gameTalk?q.replace(/\b(scores?|who won)\b/gi,''):q)||(Date.now()-(S.lastNewsAt||0)<4*60e3&&/\b(what else|anything else|details?|why|what about|how about)\b/i.test(q)&&/\?/.test(q)&&q.length<90&&!/\b(i|my|you|your)\b/i.test(q)));takeTurn=wantsTake(q);if(newsTurn&&hasNews(q))newsTurn=false;if(contTurn){bigTalk=true;turnHint='long'}const recentTalk=S.msgs.slice(-4).map(m=>parse(m.content).text).join(' ');
 researchTurn=!contTurn&&!newsTurn&&((RESEARCH_ASK.test(q)&&!OWN_LOOKUP.test(q)&&!/\b(no|don'?t|without|not) (you )?(dare )?(use |using )?(google|googling|look)/i.test(q))||(follow&&RESEARCH_ASK.test(recentTalk)));claimTurn=!contTurn&&!newsTurn&&!researchTurn&&CLAIM_ASK.test(q);if(researchTurn)turnHint='long';if(claimTurn){researchTurn=true;turnHint='medium'}
 bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(q)}const w=(text||'').split(/\s+/).filter(Boolean).length;if(w)S.avgWords=Math.round(((S.avgWords||12)*0.85+w*0.15)*10)/10;
   // feedback: "go on" after a short reply means she was too brief
   if(/^(go on|tell me more|keep going|and\??|more)\b/i.test((text||'').trim()))S.lenBias=Math.min(1,(S.lenBias||0)+0.15)}
  S.last=Date.now();save();
- const my=++turn;
+ const my=++turn;saidNow=null;
  preLine='';preEl=null;curEl=bubble('r','');curEl.textContent='…';curText='';spoken='';reactsSeen=0;avatar?.dropReactions?.();
  try{sceneCalm=!!danger()||S.msgs.slice(-5).some(m=>m.role==='user'&&HEAVY.test(m.content))}catch(e){sceneCalm=false}
  setMood('thinking');setPhase('thinking');
@@ -2130,15 +2139,15 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    if(modeSaid)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
    // a look or a lookup takes a few seconds, so she says so at once instead of going quiet
    const playing=S.game||(S.mystery&&S.mystery.stage==='play');garbled=trailing=checkHave=false;checkFor='';placeAsk=placeCue=insightCue='';placeFollow=placeItem=false;
-   if(!gk&&!playing&&!newsTurn&&!contTurn&&!danger()&&!modeSaid&&modeOn()!=='game'&&!songOver()){placeFollow=!!(placeAsk=places.follow(q0));if(wantsInsight(q0)&&!quizOn()&&!mystery.turn){insightCue=insightNote;turnHint='long'}}
+   if(!gk&&!playing&&!newsTurn&&!contTurn&&!danger()&&!modeSaid&&modeOn()!=='game'&&!songOver()){placeFollow=!!(placeAsk=places.item&&RANKS.test(q0)?'':places.follow(q0));if(wantsInsight(q0)&&!quizOn()&&!mystery.turn){insightCue=insightNote;turnHint='long'}}
    if(placeAsk)researchTurn=claimTurn=false; // she has it already, or is about to
-   else if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!modeSaid&&modeOn()!=='game'&&!songOver()&&!(tour.on&&(tourForce||asksToLook(q0)||modeOn()==='tour'&&asksAround(q0)))){await lookFirst(q0);if(my!==turn)return}
+   else if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!modeSaid&&modeOn()!=='game'&&!songOver()&&!(tour.on&&(tourForce||looksNow(q0)||modeOn()==='tour'&&asksAround(q0)))){await lookFirst(q0);if(my!==turn)return}
    const reuse=checkHave||researchTurn&&!checkFor&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3;
-   const need=gk||modeSaid?'':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&(tourForce||asksToLook(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':placeAsk&&!places.known(placeAsk)?'lookup':'';
+   const need=gk||modeSaid?'':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&(tourForce||looksNow(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':placeAsk&&!places.known(placeAsk)?'lookup':'';
    let wait='',more=0,t0=Date.now();const sure=!unfinished(q0);
    const begin=k=>{preLine=setupLine(k);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}
     const now=k===need&&sure&&playCue(preLine);if(!now)say(preLine);if(k===need){wait=k;logCue({kind:k,text:preLine,instant:now})} // a sentence that sounds finished gets it at once
-    more=setTimeout(()=>{if(my!==turn)return;const m=pickOne(wait?LOOK_MORE:SETUP_MORE);preLine+=' '+m;el.textContent=preLine;say(m)},7000)};
+    more=setTimeout(()=>{if(my!==turn)return;const m=pickOne(wait==='look'?LOOK_MORE:wait?THINK_MORE:SETUP_MORE);preLine+=' '+m;el.textContent=preLine;say(m)},7000)};
    setupSaid=!!gk;if(gk||need&&!playing)begin(gk||need);
    // any other reply worth a thought: a "hmm" if she hasn't got her answer ready almost at once
    thinkTurn=!gk&&!need&&!modeSaid&&!songOver()&&voice&&live&&!sceneCalm&&!(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)&&!trailing&&S.userCount-thinkAt>3&&!asksTaste(q0,S.lastTaste?.at)&&worthThought(q0);
@@ -2159,12 +2168,12 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
   sums='';tasteSrc=tasteNow=null;let taste='';if(!gameCue&&!danger()&&!(placeAsk&&!/\byour?\b/i.test(q0now()))){taste=await tasteTurn(((S.msgs[S.msgs.length-1]||{}).content)||'',()=>{if(my!==turn||preLine)return;preLine=pickOne(TASTE_WAIT);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}if(!playCue(preLine))say(preLine);logCue({kind:'taste',text:preLine})});if(my!==turn)return}
-  if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=dateNote(u,new Date())+spellNote(u)+jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
+  if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=await dateNote(u,new Date())+await spellNote(u)+jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
   sums+=taste;
   // on a tour she takes a look first; a news or research question, a game and driving go the usual way
   {const q=text||(S.msgs[S.msgs.length-1]||{}).content||'',force=tourForce;tourForce=false;tourNow=null;
    if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
-    const t0=Date.now(),now=await tour.turn(q,force);if(my!==turn)return;tourNow=now;if(now&&(now.around||now.known?.named)&&turnHint!=='long')turnHint='medium';
+    const t0=Date.now(),now=await tour.turn(q,force,modeOn()!=='tour');if(my!==turn)return;tourNow=now;if(now&&(now.around||now.known?.named)&&turnHint!=='long')turnHint='medium';
     if(now?.looked||now?.failed){if(now.looked)turnHint=insightCue||modeOn()==='tour'?'long':'medium';const x=curSess();(x.looks=x.looks||[]).push({at:new Date().toISOString(),name:now.known?.name||'',sure:now.known?.sure||'',article:now.known?.title||'',ms:Date.now()-t0,failed:now.failed});saveSess()}}}
   // a place in view or asked about: what to order, what it's known for. The first answer waits a little; if it isn't back, the next one has it
   if(!gameCue){const k=tourNow?.looked&&tourNow.known,seen=k&&k.name&&(k.visit||k.product)?k.name:'',name=seen||(k&&places.item?'':placeAsk);
@@ -2183,6 +2192,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}},{type:'text',text:memoryBlock()}],
    messages:(()=>{const h=history(),u=h[h.length-1];if(tourNow?.photo&&u?.role==='user')u.content.push({type:'image',source:{type:'base64',media_type:tourNow.photo.type,data:tourNow.photo.data}});return [...h,{role:'system',content:(h.gapNote?h.gapNote+' ':'')+turnNote(speakNow)+mutedNote()}]})()
   });
+  saidNow=gameCue||danger()||quizOn()||RECALL_ASK.test(q0now())||/\b(repeat|say (that|it) again|again)\b/i.test(q0now())?null:saidLoads(herLast(12));
   stream.on('text',(_d,snap)=>{
    if(my!==turn)return;
    curText+=_d;snap=curText;const p=parse(snap);
@@ -2197,10 +2207,11 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(fin.stop_reason==='refusal'&&!curText)curText='[mood:annoyed] I’d rather not answer that one.';
   const p=parse(curText);setMood(p.mood||'neutral');noteReacts(curText,true,speakNow||(S.voice&&elReady()));
   // she was cut at the word limit: end on a keep-going question (unless she already asked one)
-  let addQ='';if(p.trimmed&&bigTalk&&!mystery.turn&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
+  let addQ='';if(p.trimmed&&bigTalk&&(!takeTurn||contTurn)&&!mystery.turn&&lenCap(p.len)>=60&&!/\?["”’)]*\s*$/.test(p.text)){addQ=keepQ();p.text=p.text+' '+addQ}
   if(tailLine){addQ=tailLine;p.text=(p.text+' '+addQ).trim()}
   if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow){flush(curText,true);if(addQ){let buf='';for(const x of sents(addQ)){buf=buf?buf+' '+x:x;if(buf.length>=40){sayPart(buf);buf=''}}if(buf)sayPart(buf)}}else say(p.text);
+  saidNow=null;
   if(muted){hud?.tell(p.text);const x=curSess();x.mutedTurns=(x.mutedTurns||0)+1} // on the pages without a chat, her words show for a moment
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now();const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null&&!gameCue){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
@@ -2662,8 +2673,8 @@ $('face').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking'){int
 /* ---------- setup: API key ---------- */
 const setup=$('setup');
 function openSetup(){if(LENS){LENS.needKeys();return}setup.hidden=false;$('keyIn').value=getKey();$('keyIn').focus()}
-$('keyBtn').addEventListener('click',openSetup);
-$('keyCancel').addEventListener('click',()=>{setup.hidden=true});
+if(!LENS)$('keyBtn').addEventListener('click',openSetup);
+if(!LENS)$('keyCancel').addEventListener('click',()=>{setup.hidden=true});
 if(!LENS)$('keyForm').addEventListener('submit',async e=>{
  e.preventDefault();const k=$('keyIn').value.trim();const note=$('keyNote');
  if(!/^sk-ant-/.test(k)){note.textContent='That doesn’t look like a Claude API key. It starts with sk-ant-.';return}
@@ -2675,19 +2686,19 @@ if(!LENS)$('keyForm').addEventListener('submit',async e=>{
   makeClient(k);setup.hidden=true;note.textContent='';setStatus('Ready');loadEars();if(!elKey)openEl();
  }catch(err){note.textContent=err?.status===401?'That key was rejected. Check you copied all of it.':'Couldn’t check the key: '+(err?.message||'network error').slice(0,120)}
 });
-$('keyForget').addEventListener('click',()=>{try{localStorage.removeItem(KKEY)}catch(e){}makeClient('');$('keyIn').value='';$('keyNote').textContent='Key removed from this phone.'});
+if(!LENS)$('keyForget').addEventListener('click',()=>{try{localStorage.removeItem(KKEY)}catch(e){}makeClient('');$('keyIn').value='';$('keyNote').textContent='Key removed from this phone.'});
 
 
 /* ---------- setup: ElevenLabs ---------- */
 const elSetup=$('elSetup'),elNote=$('elNote');
-function elStateUI(){$('elState').textContent=elKey?(elOff?'Voice: paused after an ElevenLabs error. Tap Hear her to retry.':'Voice: on'):'Voice: off. Tap Voice key to give Reina her voice.'}
+function elStateUI(){if(LENS)return;$('elState').textContent=elKey?(elOff?'Voice: paused after an ElevenLabs error. Tap Hear her to retry.':'Voice: on'):'Voice: off. Tap Voice key to give Reina her voice.'}
 async function elCheck(k){
  const r=await fetch('https://api.elevenlabs.io/v1/voices/'+EL_VOICE,{headers:{'xi-api-key':k}});
  if(!r.ok){const e=new Error('check');e.status=r.status;try{e.detail=await r.text()}catch(x){}throw e}
 }
 function openEl(){elSetup.hidden=false;$('elKey').value=elKey;elNote.textContent=''}
-$('elBtn').addEventListener('click',()=>{ensureAudio();openEl()});
-$('elDone').addEventListener('click',()=>{elSetup.hidden=true;elStateUI()});
+if(!LENS)$('elBtn').addEventListener('click',()=>{ensureAudio();openEl()});
+if(!LENS)$('elDone').addEventListener('click',()=>{elSetup.hidden=true;elStateUI()});
 if(!LENS)$('elForm').addEventListener('submit',async e=>{
  e.preventDefault();ensureAudio();const k=$('elKey').value.trim();
  if(k.length<20){elNote.textContent='That looks too short for an ElevenLabs key.';return}
@@ -2699,8 +2710,8 @@ if(!LENS)$('elForm').addEventListener('submit',async e=>{
   elNote.textContent=err.status===401?'That key was rejected. Check you copied all of it.':err.status===404?'Reina’s voice isn’t available to this account. Add it to your ElevenLabs voices, then try again.':'Couldn’t check the key ('+(err.status||err.message)+').';
  }
 });
-$('elTest').addEventListener('click',()=>{ensureAudio();if(!elKey){elNote.textContent='Paste and save the key first.';return}elOff=false;hush();spoken='';say('Reina. I’ll be in the corner of your view. Try not to make it boring.')});
-$('elForget').addEventListener('click',()=>{try{localStorage.removeItem(EKEY)}catch(e){}elKey='';hush();$('elKey').value='';elNote.textContent='Voice key removed. Reina replies in text until you add one.';elStateUI()});
+if(!LENS)$('elTest').addEventListener('click',()=>{ensureAudio();if(!elKey){elNote.textContent='Paste and save the key first.';return}elOff=false;hush();spoken='';say('Reina. I’ll be in the corner of your view. Try not to make it boring.')});
+if(!LENS)$('elForget').addEventListener('click',()=>{try{localStorage.removeItem(EKEY)}catch(e){}elKey='';hush();$('elKey').value='';elNote.textContent='Voice key removed. Reina replies in text until you add one.';elStateUI()});
 elStateUI();
 
 
@@ -2739,7 +2750,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   return unlock('./models/reina.vrm.enc?v=20261227101645',pct);
  }
  /* ---------- wardrobe ---------- */
- {
+ if(!LENS){
   const box=$('wardrobe'),grid=$('outfits');let drawn=false;
   box.hidden=!mk||!window.crypto?.subtle;
   box.addEventListener('toggle',async()=>{
@@ -2825,12 +2836,12 @@ spk.addEventListener('click',()=>{S.voice=!S.voice;save();spkUI();if(!S.voice)hu
 const emo=$('emo');S.emo=S.emo||7;emo.value=S.emo;$('emoV').textContent=S.emo;
 function applyEmo(){$('emoV').textContent=S.emo;avatar?.setIntensity?.(0.55+S.emo*0.07)}
 emo.addEventListener('input',()=>{S.emo=+emo.value;save();applyEmo()});
-$('recBox').addEventListener('toggle',()=>{if($('recBox').open)recUI()});
-$('trDl2').addEventListener('click',()=>{const t=savedSessions().filter(x=>x.lines&&x.lines.length).sort((a,b)=>a.start-b.start).map(transcriptTxt).join('\n----------\n\n')||'No chats saved yet.\n';dlFile('reina-chats.txt',t)});
-$('trDl').addEventListener('click',()=>{let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess)all.push(sess);
+if(!LENS)$('recBox').addEventListener('toggle',()=>{if($('recBox').open)recUI()});
+if(!LENS)$('trDl2').addEventListener('click',()=>{const t=savedSessions().filter(x=>x.lines&&x.lines.length).sort((a,b)=>a.start-b.start).map(transcriptTxt).join('\n----------\n\n')||'No chats saved yet.\n';dlFile('reina-chats.txt',t)});
+if(!LENS)$('trDl').addEventListener('click',()=>{let all=[];try{all=JSON.parse(localStorage.getItem('reina.sessions')||'[]')}catch(e){}if(sess)all.push(sess);
  const md=all.filter(x=>x.lines&&x.lines.length).map(transcriptMd).join('\n---\n\n')||'No transcripts yet.\n';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='reina-transcripts.md';document.body.append(a);a.click();a.remove()});
-$('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim();const n=$('logNote');
+if(!LENS)$('logSave').addEventListener('click',async()=>{const k=$('logKey').value.trim();const n=$('logNote');
  if(!k){try{localStorage.removeItem(LOGKEY)}catch(e){}n.textContent='Log key removed.';return}
  n.textContent='Checking…';
  try{const r=await fetch('https://api.github.com/repos/'+LOGREPO,{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'}});
