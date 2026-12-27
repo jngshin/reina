@@ -1,8 +1,8 @@
 // How Reina stands: her weight on one leg, the way people really wait, instead of square on both.
 // She changes legs slowly and rarely. In between nothing sways, so the pose reads well even in a very small picture.
 
-import { makeGait } from './gait.js?v=20261227001543';
-import { SEAT } from './sit.js?v=20261227001543';
+import { makeGait } from './gait.js?v=20261227013846';
+import { SEAT } from './sit.js?v=20261227013846';
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; // soft start and stop
 const DEG = Math.PI / 180;
 // degrees and metres at full weight on one leg
@@ -45,10 +45,10 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
       qh.slerp(joint(now.gait, 'hips', now.cycle, Q(), false, g), now.go);
     }
     if (sit) { // onto a seat behind her: her feet stay where they are (sit.js)
-      const low = legs[0].floor.y - 0.089, on = smooth(sit.low); at.set(at.x + (home.x - at.x) * on, at.y + (low + sit.height + SEAT.over - at.y) * sit.low, at.z - SEAT.back * sit.back);
+      const low = legs[0].floor.y - 0.089, on = smooth(sit.low); at.set(at.x + (home.x - at.x) * on, at.y + (low + sit.height + SEAT.over + (sit.bump || 0) - at.y) * sit.low, at.z - SEAT.back * sit.back);
       qh.slerp(Q(), on * 0.7).premultiply(Q().setFromAxisAngle(V().set(1, 0, 0), sit.hips * DEG));
     }
-    const y = drop(at, qh, feet, now ? now.go * (now.gait.run ? 0.012 * Math.min(1, now.big * 3) : 0.0025 * now.big) : 0, now ? STAND.soft - 0.003 * now.go * now.big : STAND.soft); // walking, a leg may straighten a little more
+    const y = drop(at, qh, feet, now ? now.go * (0.0025 * now.big + ((0.012 * Math.min(1, now.big * 3)) - 0.0025 * now.big) * (now.gait.run || 0)) : 0, now ? STAND.soft - 0.003 * now.go * now.big : STAND.soft); // walking, a leg may straighten a little more
     at.y += y; hips.position.copy(at); hips.quaternion.copy(qh);
     const back = qh.clone().invert();
     for (const [i, l] of legs.entries()) {
