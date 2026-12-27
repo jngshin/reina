@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261227225245';
-import { makeHabits } from './habits.js?v=20261227225245';
-import { makeHands, makeTalk } from './hands.js?v=20261227225245';
-import { makeCreases } from './creases.js?v=20261227225245';
-import { makeMouth, EXTRA } from './mouth.js?v=20261227225245';
-import { makeLayers } from './layers.js?v=20261227225245';
-import { makeRoomLight } from './roomlight.js?v=20261227225245';
-import { makeHair } from './hair.js?v=20261227225245';
-import { makeTie } from './tie.js?v=20261227225245';
-import { makeStance, STAND } from './stance.js?v=20261227225245';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227225245';
-import { makeGait, JOG } from './gait.js?v=20261227225245';
-import { makeEyes } from './eyes.js?v=20261227225245';
-import { makeReactions } from './reactions.js?v=20261227225245';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261227225245';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227225245';
+import { SHAPES } from './lipsync.js?v=20261227230615';
+import { makeHabits } from './habits.js?v=20261227230615';
+import { makeHands, makeTalk } from './hands.js?v=20261227230615';
+import { makeCreases } from './creases.js?v=20261227230615';
+import { makeMouth, EXTRA } from './mouth.js?v=20261227230615';
+import { makeLayers } from './layers.js?v=20261227230615';
+import { makeRoomLight } from './roomlight.js?v=20261227230615';
+import { makeHair } from './hair.js?v=20261227230615';
+import { makeTie } from './tie.js?v=20261227230615';
+import { makeStance, STAND } from './stance.js?v=20261227230615';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227230615';
+import { makeGait, JOG } from './gait.js?v=20261227230615';
+import { makeEyes } from './eyes.js?v=20261227230615';
+import { makeReactions } from './reactions.js?v=20261227230615';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261227230615';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227230615';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -118,7 +118,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     place();
   }
   let baseDist = 1;
-  const WALK = 1; // how fast she walks, times walk.js's own pace (1 m a second)
+  let brisk = 1; const hurry = () => (trip.steer ? trip.rate || 1 : trip.now?.gait?.run ? 1 : brisk); // brisk: how fast she walks, times walk.js's own pace (1 m a second). A jog keeps its own, and beside you she keeps yours
   const STRIDE = ['spine', 'chest', 'upperChest', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm'], joint = makeGait(THREE), turned = new THREE.Quaternion(), carry = new THREE.Euler(), OUT = 0.27, BACK = 0.1, BY = { wide: 0.22, deep: 0.2 }, wrist = new THREE.Vector3();
   let walker = null, jogger = null, trip = null, after = null, sit = null, seat = null, hung = 1, tripT = 0, turnWait = 0, aimYaw = 0, aimPitch = 0, legsGo = 0;
   const CLIP = /[?&]clip=1\b/.test(location.search); let clipZ = view ? view.zoom : 1; // recording view zoom: 1 = head to the second blazer button; bigger shows more of her, the top stays just above her head
@@ -286,7 +286,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * WALK) }, sit?.now), go = legsGo, still = 1 - Math.max(go, sit ? (sit.now.calm ?? sit.now.back) * 0.9 : 0), bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * hurry()) }, sit?.now), go = legsGo, still = 1 - Math.max(go, sit ? (sit.now.calm ?? sit.now.back) * 0.9 : 0), bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
     if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (still * k * STAND.twist + idle.body * 0.3) * DEG + aimYaw * 0.08, lean + still * k * STAND.spine * DEG);
     if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG + aimYaw * 0.1, -lean * 0.45 + (move.lean + still * k * STAND.chest) * DEG);
@@ -621,11 +621,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   const lookWay = new THREE.Vector3();
   function stepSpace(dt) {
     if (trip) {
-      tripT += dt * WALK * (trip.rate || 1); const p = trip.now = trip.at(tripT); spotNow.x = p.x; spotNow.z = p.z; spotNow.h = p.h; legsGo = p.go;
+      tripT += dt * hurry(); const p = trip.now = trip.at(tripT); spotNow.x = p.x; spotNow.z = p.z; spotNow.h = p.h; legsGo = p.go;
       if (tripT >= trip.length) { Object.assign(spotNow, trip.to); trip = null; legsGo = 0; space.arrived?.(); }
     }
     yaw = spotNow.h; rig.position.set(-spotNow.x, 0, -spotNow.z); rig.updateMatrixWorld(true);
-    you.copy(space.eyes()); const flat = Math.hypot(you.x, you.z), off = Math.atan2(Math.sin(Math.atan2(you.x, you.z) - yaw), Math.cos(Math.atan2(you.x, you.z) - yaw)), seen = Math.abs(off) < (trip?.steer ? 2.1 : legsGo > 0.3 ? 1.35 : 2.2) && flat > 0.15 && (!trip?.steer || glance(dt));
+    you.copy(space.eyes()); if (sit && !sit.now.squat && !sit.now.ride) { const b = SEAT.back * sit.now.low; you.x += Math.sin(yaw) * b; you.z += Math.cos(yaw) * b; } // on a seat her head is that far behind her feet, so someone right beside her is beside her, not behind
+    const flat = Math.hypot(you.x, you.z), off = Math.atan2(Math.sin(Math.atan2(you.x, you.z) - yaw), Math.cos(Math.atan2(you.x, you.z) - yaw)), seen = Math.abs(off) < (trip?.steer ? 2.1 : legsGo > 0.3 ? 1.35 : 2.2) && flat > 0.15 && (!trip?.steer || glance(dt));
     // her head follows you as far as a neck goes; when you walk around her, she steps round to face you
     const up = Math.atan2(you.y - frameY - 0.06 + (sit ? sit.now.low * (STANDS - sit.now.height) : 0), Math.max(0.3, flat));
     const free = seen && !(sit?.now.look > 0.2), away = sit?.now.ride && !sit.now.you; // away: riding along, she looks at the road or out of her window
@@ -729,6 +730,6 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  const inRoom = space && { frame, stroll, rescale, get strolling() { return !!trip?.steer; }, walkTo(...a) { offSeat(); return walkTo(...a); }, sitOn, settle, standUp() { offSeat(); sit?.stand(); }, get chair() { return chair; }, get sitting() { return !!sit && !sit.now.squat && !sit.now.ride && !sit.leaving; }, get seating() { return !!(seat && !seat.squat); }, squat, ride, get riding() { return !!sit?.now.ride; }, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, headAt: () => frameY, get walking() { return !!trip; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
+  const inRoom = space && { frame, stroll, rescale, get strolling() { return !!trip?.steer; }, walkTo(...a) { offSeat(); return walkTo(...a); }, sitOn, settle, standUp() { offSeat(); sit?.stand(); }, get chair() { return chair; }, get sitting() { return !!sit && !sit.now.squat && !sit.now.ride && !sit.leaving; }, get seating() { return !!(seat && !seat.squat); }, squat, ride, get riding() { return !!sit?.now.ride; }, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, headAt: () => frameY, get walking() { return !!trip; }, get brisk() { return brisk; }, set brisk(k) { brisk = k; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
   return space ? Object.defineProperties(all, Object.getOwnPropertyDescriptors(inRoom)) : all; // not a spread: that would read each getter once and keep it
 }
