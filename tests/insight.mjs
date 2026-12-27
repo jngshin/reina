@@ -1,7 +1,7 @@
 // node tests/insight.mjs : every real question gets insight, chat stays short, a product gets looked up, and she keeps to what she said.
-import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck } from '../lookups.js';
+import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck, wantsTake, saidLoads, saidBefore, unrepeat, figuresSaid } from '../lookups.js';
 import { createPlaces, placeNote, productPrompt } from '../places.js';
-import { asksToLook, createTour } from '../tour.js';
+import { asksToLook, toldToLook, createTour } from '../tour.js';
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
 for (const t of ['Bring a question for you. Do you think eye cream is bullshit?', 'should I buy a Tesla?', 'why do people like this?', 'Like, what do you think about this?', "No, you're supposed to tell me.", 'is college worth it anymore', 'how do planes stay up?', 'what should I say to my boss tomorrow?', 'Do aliens exist?', 'which is better, iPhone or Android?', 'your thoughts on tattoos', 'why is rent so high', 'I think AI is going to take all the jobs', 'is it bad to sleep with a fan on?', 'who was the best Roman emperor?', 'can you explain inflation to me?', 'what makes a good first date?', 'How does your day affect your sleep?', 'pineapple on pizza is so underrated honestly', 'should I text her back?', 'What is Kahana Feld?', 'so why did Rome fall', 'What do you think about this place?', 'could you beat me at poker?', 'what are you afraid of?', "what's going on with housing prices?"]) ok(wantsInsight(t), 'real question: ' + t);
 for (const t of ['Hey, Reina.', 'how are you?', "how's it going", 'hey how was your day?', 'what are you up to?', "what's up", 'watchu up to?', 'whatcha doing', 'are you there?', 'Reina, can you hear me?', 'did you eat?', 'what time is it?', 'What?', 'huh?', 'what the fuck?', 'can you sing something?', 'could you turn it up?', 'I am so tired today', 'good night', 'thanks', 'just got home', 'really?', 'what are you wearing?', 'you know what?', 'so I was like...', 'did you miss me?', 'how are you feeling today?', 'are you mad at me?']) ok(!wantsInsight(t), 'chat stays short: ' + t);
@@ -39,4 +39,20 @@ const T = createTour({ source: { start: async () => {}, stop() {}, where: () => 
 await T.start(); let t = await T.turn('what do you think about this?'); ok(t.known.product && !t.known.visit && /never the one about its brand/.test(prompt), 'the look marks a product');
 seen.name = "Kiehl's Super Multi-Corrective Eye Zone Treatment"; t = await T.turn('look at this again'); ok(t.known.name === KIEHLS, 'the same jar keeps its name, so it is not searched twice');
 T.forget(); t = await T.turn('hello'); ok(!t.known, 'a new chat forgets what they looked at'); T.stop();
+// mid-talk, "this" and "that" are the subject, not the room; only a plain "look at this" gets a photo by itself
+for (const t of ['look at this', "what's this?", 'take a look', 'what am I holding?']) ok(toldToLook(t), 'told: ' + t);
+for (const t of ['what do you think about this car?', 'so can this one beat the other three?', 'what is that supposed to mean', 'how about that bridge in the film?']) ok(!toldToLook(t), 'left to the check: ' + t);
+for (const t of ['Go over here.', 'okay come closer', 'can you walk over there?', 'step back']) ok(!mayNeedLook(t), 'where to stand, no look: ' + t);
+ok(mayNeedLook('is this lamp any good?'), 'a lamp may need a look');
+// an old look at home fades once the talk moves on, and comes back by name
+{ seen.name = 'Lava lamp'; await T.start(); await T.turn('look at this'); let k = (await T.turn('is it old?', false, true)).known; ok(k, 'still on it');
+  for (const t of ['anyway, how was Rome founded?', 'by whom?']) k = (await T.turn(t, false, true)).known; ok(!k, 'moved on: the look is gone'); k = (await T.turn('would the lamp fit in Rome?', false, true)).known; ok(k, 'named again: it is back'); T.stop(); }
+// her view, not a report; and nothing she said before
+for (const t of ['how would you fix rent?', 'Do you think higher rates are smart in today’s economy?', 'is that the right answer?']) ok(wantsTake(t), 'a view: ' + t);
+for (const t of ["what's the latest on inflation?", 'give me the news', 'what happened to the stock market today?']) ok(!wantsTake(t), 'a report: ' + t);
+{ const L = saidLoads(['A cast iron pan holds heat, so the steak browns instead of steaming.']);
+  ok(saidBefore('The steak browns instead of steaming because cast iron holds heat.', L), 'reworded repeat'); ok(!saidBefore('Salt it an hour before, so the surface dries.', L), 'a new point');
+  ok(unrepeat('Cast iron. A cast iron pan holds heat, so steak browns instead of steaming. Salt it early.', L) === 'Cast iron. Salt it early.', 'the repeat goes');
+  const one = 'A cast iron pan holds heat, so the steak browns instead of steaming.'; ok(unrepeat(one, L) === one, 'the answer itself stays'); ok(unrepeat(one, null) === one, 'off');
+  ok(figuresSaid(['It rose 4.25 percent, then 3%.', 'About $20 in 1994.']).join('|') === '4.25 percent|3%|$20|1994', 'figures'); }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
