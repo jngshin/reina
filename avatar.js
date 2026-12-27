@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261227020543';
-import { makeHabits } from './habits.js?v=20261227020543';
-import { makeHands, makeTalk } from './hands.js?v=20261227020543';
-import { makeCreases } from './creases.js?v=20261227020543';
-import { makeMouth, EXTRA } from './mouth.js?v=20261227020543';
-import { makeLayers } from './layers.js?v=20261227020543';
-import { makeRoomLight } from './roomlight.js?v=20261227020543';
-import { makeHair } from './hair.js?v=20261227020543';
-import { makeTie } from './tie.js?v=20261227020543';
-import { makeStance, STAND } from './stance.js?v=20261227020543';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227020543';
-import { makeGait, JOG } from './gait.js?v=20261227020543';
-import { makeEyes } from './eyes.js?v=20261227020543';
-import { makeReactions } from './reactions.js?v=20261227020543';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261227020543';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227020543';
+import { SHAPES } from './lipsync.js?v=20261227022625';
+import { makeHabits } from './habits.js?v=20261227022625';
+import { makeHands, makeTalk } from './hands.js?v=20261227022625';
+import { makeCreases } from './creases.js?v=20261227022625';
+import { makeMouth, EXTRA } from './mouth.js?v=20261227022625';
+import { makeLayers } from './layers.js?v=20261227022625';
+import { makeRoomLight } from './roomlight.js?v=20261227022625';
+import { makeHair } from './hair.js?v=20261227022625';
+import { makeTie } from './tie.js?v=20261227022625';
+import { makeStance, STAND } from './stance.js?v=20261227022625';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227022625';
+import { makeGait, JOG } from './gait.js?v=20261227022625';
+import { makeEyes } from './eyes.js?v=20261227022625';
+import { makeReactions } from './reactions.js?v=20261227022625';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261227022625';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227022625';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -564,7 +564,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
      She always stays at the middle of her own scene, where her hair, light and hands are worked out, and the camera moves
      around her instead: rig holds the camera, shifted by where she stands. Only her turning is real turning. */
   const spotNow = { x: 0, z: 0, h: 0 }, rig = new THREE.Object3D(), you = new THREE.Vector3(), aside = new THREE.Vector3();
-  let sun = null, floor = null, feetDark = [];
+  let sun = null, floor = null, feetDark = [], onSeat = null;
   function enterSpace() {
     scene.add(rig); rig.add(camera); walker = space.makeWalk(stance.rest()); jogger = space.makeWalk(stance.rest(), JOG); findSkirt();
     // her shadow on the real floor: a soft one from a ceiling light, and a dark touch under each shoe
@@ -572,10 +572,10 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     sun = new THREE.DirectionalLight(0xffffff, 0); sun.position.set(0.7, 3, 0.9); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.radius = 7; sun.shadow.blurSamples = 12;
     Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.3, bottom: -1.1, near: 0.5, far: 5 }); scene.add(sun, sun.target);
     vrm.scene.traverse((o) => { if (o.isMesh && !/face/i.test([].concat(o.material)[0]?.name || '')) o.castShadow = true; });
-    floor = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.renderOrder = -2; scene.add(floor);
+    floor = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false })); floor.rotation.order = 'YXZ'; floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.renderOrder = -2; scene.add(floor);
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; const f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(0.45, 'rgba(0,0,0,.55)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
     const dark = new THREE.CanvasTexture(c), patch = (w, h, o) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: dark, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2; m.renderOrder = -1; m.position.y = 0.002; scene.add(m); return m; };
-    feetDark = ['left', 'right'].map((s) => [bone(s + 'Foot'), patch(0.17, 0.36, 0.6), 0.6]);
+    feetDark = ['left', 'right'].map((s) => [bone(s + 'Foot'), patch(0.17, 0.36, 0.6), 0.6]); onSeat = patch(0.56, 0.62, 0);
   }
   // Her skirt hangs from her thigh bones, so a step would lift the whole of it. This lets it hang from her hips instead, and
   // follow a thigh mostly on the side that thigh pushes against.
@@ -639,7 +639,11 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (!trip) { trip = space.makeStroll(walker.parts, spotNow); tripT = 0; turnWait = 0; } trip.goal = goal; trip.steer(tripT, trip.now ? lastDt : 0, goal, o.jog); trip.now ||= trip.at(0);
   }
   let lastDt = 0;
-  function rescale(k) { if (trip?.scale) { trip.scale(k); spotNow.x *= k; spotNow.z *= k; } else putAt(spotNow.x * k, spotNow.z * k, spotNow.h); } // the room turned out bigger or smaller than it seemed
+  function rescale(k) {
+    if (chair) { chair.x *= k; chair.z *= k; chair.height *= k; } if (seat?.height) seat.height *= k;
+    if (sit && !sit.now.squat && chair) { settle(); return; } if (trip && !trip.scale) { putAt(spotNow.x * k, spotNow.z * k, spotNow.h); return; }
+    trip?.scale(k); spotNow.x *= k; spotNow.z *= k;
+  } // the room turned out bigger or smaller than it seemed
   // walks to a place on the floor (the room's own metres) and ends up facing you; the place she already stands on = only turn
   function walkTo(x, z, jog = false, face = null) { // face: which way to end up, if not toward you
     if (sit?.now.ride) return false;
@@ -649,11 +653,17 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     trip = (jog ? jogger : walker).plan({ ...spotNow }, { x, z, h }); tripT = 0; turnWait = 0; trip.now = trip.at(0); return true;
   }
   // sits down on something real. x, z: the middle of the seat; h: which way it faces; height: of the seat
+  let chair = null; // the last thing she sat on, or is on her way to
   const STANDS = 0.84; // how high her hips are over a seat of no height at all
   function sitOn(x, z, h, height = 0.45, jog = false) {
     if (!walker) return false;
-    walkTo(x + Math.sin(h) * SEAT.back, z + Math.cos(h) * SEAT.back, jog, h); seat = { height }; return true;
+    walkTo(x + Math.sin(h) * SEAT.back, z + Math.cos(h) * SEAT.back, jog, h); seat = { height }; chair = { x, z, h, height }; return true;
   }
+  function settle(c) { // moves her where she sits, all at once: the seat was a bit off
+    if (!chair || !sit || sit.now.squat || sit.now.ride) return false; Object.assign(chair, c); sit.now.height = chair.height;
+    Object.assign(spotNow, { x: chair.x + Math.sin(chair.h) * SEAT.back, z: chair.z + Math.cos(chair.h) * SEAT.back, h: chair.h }); return true;
+  }
+  const offSeat = () => { if (seat && !seat.squat) seat = null; }; // she was on her way to a seat, and now she isn't
   // half-squats where she stands to look at something on the floor, until squat(false); from a walk, once she's there
   function squat(on = true) {
     if (!on) { if (seat?.squat) seat = null; if (sit?.now.squat) sit.stand(); return true; }
@@ -670,12 +680,15 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     for (let i = 0; i < 20; i++) step(0.05); // settled before you see her
     belt = makeBelt(THREE, vrm, bone, sit.out); scene.add(belt.group); belt.update(); return true;
   }
-  function putAt(x, z, h) { if (belt) { belt.dispose(); belt = null; } trip = null; after = null; sit = seat = null; legsGo = 0; Object.assign(spotNow, { x, z, h }); }
+  function putAt(x, z, h) { if (belt) { belt.dispose(); belt = null; } trip = null; after = null; sit = seat = chair = null; legsGo = 0; Object.assign(spotNow, { x, z, h }); }
   // one picture of her in the room; draws nothing but her and her shadow
   function frame(dt) {
     if (!vrm) return;
     if (after && !trip && !sit) { const next = after; after = null; walkTo(...next); }
     lastDt = Math.min(dt, 0.1); step(lastDt); roomLight.live(t);
+    // on a seat her shadow falls on that, and only what's in front of it on the floor
+    const on = sit && chair && !sit.now.squat && !sit.now.ride ? sit.now.low : 0, sx = Math.sin(spotNow.h), sz = Math.cos(spotNow.h); floor.rotation.y = spotNow.h; floor.position.set(sx * on * 0.8, 0, sz * on * 0.8);
+    onSeat.visible = on > 0.02; if (onSeat.visible) { onSeat.position.set(-sx * 0.33, sit.now.height + 0.004, -sz * 0.33); onSeat.rotation.y = spotNow.h; onSeat.material.opacity = 0.6 * smooth01(on * 2 - 1); }
     floor.visible = !sit?.now.ride; feetDark.forEach(([b, m, o]) => { m.visible = floor.visible;  b.getWorldPosition(you); b.getWorldDirection(lookWay); const high = Math.max(0, you.y - 0.09); m.rotation.y = Math.atan2(lookWay.x, lookWay.z); m.position.x = you.x + Math.sin(m.rotation.y) * 0.045; m.position.z = you.z + Math.cos(m.rotation.y) * 0.045; m.material.opacity = o * Math.max(0, 1 - high * 9); });
     renderer.render(scene, camera);
   }
@@ -708,6 +721,6 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  const inRoom = space && { frame, stroll, rescale, get strolling() { return !!trip?.steer; }, walkTo, sitOn, standUp: () => sit?.stand(), get sitting() { return !!sit && !sit.now.squat; }, squat, ride, get riding() { return !!sit?.now.ride; }, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, headAt: () => frameY, get walking() { return !!trip; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
+  const inRoom = space && { frame, stroll, rescale, get strolling() { return !!trip?.steer; }, walkTo(...a) { offSeat(); return walkTo(...a); }, sitOn, settle, standUp() { offSeat(); sit?.stand(); }, get chair() { return chair; }, get sitting() { return !!sit && !sit.now.squat && !sit.now.ride && !sit.leaving; }, get seating() { return !!(seat && !seat.squat); }, squat, ride, get riding() { return !!sit?.now.ride; }, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, headAt: () => frameY, get walking() { return !!trip; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
   return space ? Object.defineProperties(all, Object.getOwnPropertyDescriptors(inRoom)) : all; // not a spread: that would read each getter once and keep it
 }
