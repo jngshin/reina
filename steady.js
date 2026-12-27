@@ -120,7 +120,7 @@ export function makeGround() {
 // Look at a stove for a while and its top is the lowest thing mapped, so it passes for the floor and she climbs onto it.
 // up: how high the phone would be above it. was: how high it was above the floor a moment ago. usual: how high it is held.
 // The tracking slipping by a metre takes the floor along, and leaves the phone as high above it as before; a worktop doesn't.
-export const worktop = (up, was, usual) => up < was - 0.35 && up < usual - 0.35;
+export const worktop = (up, was, usual) => up < was - 0.15 && up < usual - 0.35; // 0.15: a coffee table is only 0.28 high, and on top of that she towered over someone sitting
 
 // How high a phone can really be held. The ruler can be wrong and sure of it: over a stove it said 1.09 for someone standing,
 // which made her a third too big, and that was remembered for the next visit.
@@ -147,5 +147,22 @@ export function makeTrust() {
     get lost() { return lost; }, get since() { return since; },
     calm: (t) => !lost && t - fastAt > 1, // no fast turn just now, so what the tracking says about height counts too
     reset() { g = null; apart = okAt = null; lost = false; rate = 0; fastAt = -9; },
+  };
+}
+
+// A phone that can't keep up draws her a little coarser, as long as that really makes it faster. Pictures come in whole ticks of
+// the screen, 2 or 3 of them, so a first step can help and not show: it takes both steps before it gives up.
+export function makeEase() {
+  let fine = 1, good = 1, slow = [], before = 0, done = false; // good: the size that is known to have helped
+  return {
+    get fine() { return fine; },
+    again() { done = false; slow = []; before = 0; }, // recording starts, and that's extra work: worth another try
+    step(dt) { // true: `fine` changed
+      if (done || dt > 0.25) return false; slow.push(dt); if (slow.length < 90) return false;
+      const mean = slow.reduce((a, b) => a + b) / slow.length, was = fine; slow = [];
+      if (before && mean < before * 0.95) { before = 0; good = fine; if (fine < 0.75) done = true; return false; }
+      if (!before && mean <= 0.036) return false;
+      before ||= mean; if (fine > 0.75) fine = +(fine - 0.15).toFixed(2); else { fine = good; done = true; } return fine !== was;
+    },
   };
 }

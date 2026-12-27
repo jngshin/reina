@@ -1,5 +1,5 @@
 // node tests/steady.mjs : the room page's steady picture and its ruler (steady.js), on made-up hands and sensors.
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely } from '../steady.js';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase } from '../steady.js';
 let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
 class Quat { constructor(q) { this._x = q.x; this._y = q.y; this._z = q.z; this._w = q.w; } get x() { return this._x; } get y() { return this._y; } get z() { return this._z; } get w() { return this._w; } } // like three.js, whose numbers are getters
@@ -36,6 +36,13 @@ ok(hold(1.45, still) === null, 'a phone held still says nothing');
   ok(worktop(0.64, 1.55, 1.63) && worktop(0.8, 1.5, 1.63) && worktop(0.45, 1.3, 1.63), 'a stove is not the floor');
   ok(!worktop(1.45, 1.5, 1.63) && !worktop(1.5, 2.5, 1.63), 'the floor is, also a metre off after a fast turn');
   ok(!worktop(0.6, 0.65, 1.63) && !worktop(0.95, 1.05, 1.08), 'and with the phone held low, or sitting down');
+  ok(worktop(0.5, 0.79, 1.44), 'nor is a coffee table, with the phone held low');
+  { // work: how long a picture takes at full size; it is shown at the next tick of a 60 Hz screen, and coarser drawing saves some of it
+    const run = (work, save, n = 900) => { const e = makeEase(); for (let i = 0; i < n; i++) e.step(Math.ceil((work - save * (1 - e.fine)) * 60) / 60); return e; };
+    ok(run(0.037, 0.02).fine === 0.7, 'drawing her coarser is tried twice before it is given up'); ok(run(0.034, 0.02).fine === 0.85, 'no coarser than it has to be');
+    const e = run(0.045, 0); ok(e.fine === 1, 'and not at all when it does not help'); ok(run(0.03, 0.02).fine === 1, 'nor when all is well');
+    e.again(); for (let i = 0; i < 90; i++) e.step(0.05); ok(e.fine === 0.85, 'recording tries again');
+  }
   ok(!likely('stand', 1.09) && !likely('stand', 1.19) && likely('stand', 1.63) && likely('stand', 1.35), 'nobody stands with the phone at 1.09 or 1.19');
   ok(likely('sit', 1.08) && !likely('sit', 1.63), 'sitting has its own range');
 }
