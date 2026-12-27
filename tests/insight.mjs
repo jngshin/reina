@@ -90,4 +90,11 @@ for (const t of ['Give me a second.', 'What time is it?', 'Make me a sandwich.']
   ok(!news.test('The best news of all time.') && !news.test('That is great news!') && news.test('What is the news today?') && news.test('News?'), 'asked for the news, or not');
   ok(!named('noodle spot') && named('Noodle Barn'), 'a kind of place is not a name');
   ok(tidy("No name yet, and my notes don't show one, so I'd be guessing.") === "No name yet, so I'd be guessing.", 'no notes'); }
+// "do you know this place?" is a look, and asked twice while she is still looking it is one look, told as new
+{ const { toldToLook, createTour } = await import('../tour.js'); globalThis.window ??= globalThis;
+  for (const t of ['Do you know this place?', 'Do you know this restaurant?', 'What do you think about this noodle spot?', 'Do you know where we are?']) ok(toldToLook(t), 'looks: ' + t);
+  for (const t of ['I know this guy.', 'Where are we going?', 'I love this song.']) ok(!toldToLook(t), 'does not look: ' + t);
+  let n = 0; const t = createTour({ company: () => true, source: { start: async () => {}, stop() {}, where: () => null, photo: async () => ({}) }, ask: async () => { n++; await new Promise((r) => setTimeout(r, 60)); return { sight: 's', name: 'Noodle Barn', article: '', sure: 'certain', onScreen: false, visit: true, product: false }; } });
+  await t.start(); const a = t.turn('Do you know this place?', true, true); await new Promise((r) => setTimeout(r, 20)); const b = await t.turn('Do you know this place?', true, true); await a;
+  ok(n === 1 && b.looked && !b.known.again, 'one look answers both'); const c = await t.turn('Do you know this place?', true, true); ok(n === 2 && c.known.again, 'later it is a new look'); t.stop(); }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
