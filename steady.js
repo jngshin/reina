@@ -118,6 +118,11 @@ export function makeGround() {
 // The tracking slipping by a metre takes the floor along, and leaves the phone as high above it as before; a worktop doesn't.
 export const worktop = (up, was, usual) => up < was - 0.35 && up < usual - 0.35;
 
+// How high a phone can really be held. The ruler can be wrong and sure of it: over a stove it said 1.09 for someone standing,
+// which made her a third too big, and that was remembered for the next visit.
+const HELD = { stand: [1.3, 1.9], sit: [0.8, 1.4] };
+export const likely = (posture, h) => { const [a, b] = HELD[posture] || HELD.stand; return h >= a && h <= b; };
+
 const FAST = 110 * Math.PI / 180, OFF = 20 * Math.PI / 180, CALMED = 60 * Math.PI / 180, around = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // turning this fast can throw it; this far from the gyroscope is wrong; this slow again before it's believed
 export function makeTrust() {
   let g = null, rate = 0, fastAt = -9, apart = null, lost = false, since = 0, okAt = null, was = 0;
@@ -135,6 +140,8 @@ export function makeTrust() {
       if (okAt === null || t - okAt < 0.35) return 'lost'; lost = false; was = t; apart = around(yaw - g.yaw); return 'back';
     },
     get yaw() { return g ? around(g.yaw + (apart ?? 0)) : null; }, // where the phone points, by the gyroscope alone
-    get lost() { return lost; }, calm: (t) => !lost && t - fastAt > 1, // calm: no fast turn just now, so what the tracking says about height counts too get since() { return since; }, reset() { g = null; apart = okAt = null; lost = false; rate = 0; fastAt = -9; },
+    get lost() { return lost; }, get since() { return since; },
+    calm: (t) => !lost && t - fastAt > 1, // no fast turn just now, so what the tracking says about height counts too
+    reset() { g = null; apart = okAt = null; lost = false; rate = 0; fastAt = -9; },
   };
 }
