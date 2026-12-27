@@ -93,11 +93,21 @@ for (const t of ['Give me a second.', 'What time is it?', 'Make me a sandwich.']
   ok(tidy("No name yet, and my notes don't show one, so I'd be guessing.") === "No name yet, so I'd be guessing.", 'no notes'); }
 // "do you know this place?" is a look, and asked twice while she is still looking it is one look, told as new
 { const { toldToLook, createTour } = await import('../tour.js'); globalThis.window ??= globalThis;
-  for (const t of ['Do you know this place?', 'Do you know this restaurant?', 'What do you think about this noodle spot?', 'Do you know where we are?']) ok(toldToLook(t), 'looks: ' + t);
+  for (const t of ['Do you know this place?', 'Do you know this restaurant?', 'What is this place?', 'which mall is this?', 'What do you think about this noodle spot?', 'Do you know where we are?']) ok(toldToLook(t), 'looks: ' + t);
   for (const t of ['I know this guy.', 'Where are we going?', 'I love this song.']) ok(!toldToLook(t), 'does not look: ' + t);
   let n = 0; const t = createTour({ company: () => true, source: { start: async () => {}, stop() {}, where: () => null, photo: async () => ({}) }, ask: async () => { n++; await new Promise((r) => setTimeout(r, 60)); return { sight: 's', name: 'Noodle Barn', article: '', sure: 'certain', onScreen: false, visit: true, product: false }; } });
   await t.start(); const a = t.turn('Do you know this place?', true, true); await new Promise((r) => setTimeout(r, 20)); const b = await t.turn('Do you know this place?', true, true); await a;
   ok(n === 1 && b.looked && !b.known.again, 'one look answers both'); const c = await t.turn('Do you know this place?', true, true); ok(n === 2 && c.known.again, 'later it is a new look'); t.stop(); }
+// a place with no sign in view: the look is told what was said and where they are
+{ const { createTour } = await import('../tour.js'); let p = ''; const t = createTour({ company: () => true, talk: () => 'Where they were a while ago: Harbor Mall.\n', source: { start: async () => {}, stop() {}, where: () => null, photo: async () => ({}) }, ask: async (q) => { p = q.prompt; return { sight: 's', name: '', article: '', sure: 'no', onScreen: false, visit: false, product: false }; } });
+  await t.start(); await t.turn('Do you know this noodle spot?', true, true); t.stop(); ok(p.includes('Harbor Mall') && p.includes('without a readable name'), 'the look knows where they are');
+  for (const q of ['Do you know Noodle Barn?', "You really don't know it? Noodle Barn?", 'Do you really know Harbor Mall?']) ok(mayNeedCheck(q, ''), 'a place by name is checked: ' + q);
+  for (const q of ['do you know what I mean?', 'Do you know why?', 'Oh, Reina, Reina?']) ok(!mayNeedCheck(q, ''), 'not checked: ' + q); }
+// "where are we?" gets a place, not a review of the shelves
+{ const { createTour } = await import('../tour.js'); let p = '', name = ''; const t = createTour({ company: () => true, source: { start: async () => {}, stop() {}, where: () => null, photo: async () => ({}) }, ask: async (q) => { p = q.prompt; return { sight: 'Shelves of hats.', name, article: '', sure: name ? 'likely' : 'no', onScreen: false, visit: !!name, product: false }; } });
+  await t.start(); let a = await t.turn('You know where we are?', true, true); ok(p.includes('want to know where they are') && a.note.includes('what kind of place') && !a.note.includes('Pick a side'), 'no name: says what kind of place');
+  name = 'Hat Hall'; a = await t.turn('which store is this?', true, true); ok(a.note.includes('probably Hat Hall') && !a.note.includes('Pick a side'), 'a name: says it first');
+  a = await t.turn('What do you think of this hat?', true, true); ok(a.note.includes('Pick a side') && !p.includes('want to know where they are'), 'an opinion is still one'); t.stop(); }
 // her name, however it was heard; the city stays the city
 { const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), fix = new Function(page.slice(page.indexOf('const NAME_SURE='), page.indexOf('async function send(')) + ';return fixName')();
   for (const [t, w] of [['Reno.', 'Reina.'], ['Hey Reno.', 'Hey Reina.'], ['Hey, Reno, look at this.', 'Hey, Reina, look at this.'], ["Hey Reno what's up?", "Hey Reina what's up?"], ['Reno can you see this?', 'Reina can you see this?'], ['Oh, Reno, stop.', 'Oh, Reina, stop.'], ['What do you think, Reno?', 'What do you think, Reina?'], ['Rainer.', 'Reina.'], ['Faina, do you like soup?', 'Reina, do you like soup?'], ['Hey, Raina.', 'Hey, Reina.']]) ok(fix(t) === w, 'her name: ' + t + ' > ' + fix(t));

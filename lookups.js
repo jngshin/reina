@@ -7,7 +7,9 @@ const RECENT=/\b(released?|release date|came out|comes? out|coming out|dropped|l
 const TELLS=/\b(did you (hear|see|know)|have you (heard|seen)|(do|don'?t|did) (you|ya) know (the|this|that|about|if)|you know (that|about|how|people)|you heard|i (just )?(heard|read|saw) (that|about|they|people|on|some))\b/i;
 // "Halo 7", "iPhone 18", "PS5": a name with a number, or a name in capitals
 // "tell me about the Hollywood Bowl", "what do you know about...": a named place, shop or person
-const ABOUT=/\b(?:[Tt]ell me (?:more )?about|(?:do|what do|have) you (?:ever )?(?:know|heard) (?:about|of)|[Ww]hat'?s|[Ww]hat is|[Ww]here'?s|[Ww]here is) (?:the |a )?[A-Z][a-z]+/;
+const ABOUT=/\b(?:[Tt]ell me (?:more )?about|(?:[Dd]o|[Ww]hat do|[Hh]ave|[Dd]on.t) you (?:ever |really |even )?(?:know|heard)(?: about| of)?|[Ww]hat'?s|[Ww]hat is|[Ww]here'?s|[Ww]here is) (?:the |a )?[A-Z][a-z]+/;
+// a name on its own: "Noodle Barn?"
+const NAMED=/(?:^|[.?!,] )(?!Reina)[A-Z][a-z]+ [A-Z][a-z]+\?/;
 const TITLE=/\b(?!(?:I|OK|TV|LA|US|USA|UK|AC|AM|PM|AI|DJ|ID|NYC|LOL|OMG|WTF)\b)[A-Z]{2,}[0-9]*\b|\b[A-Z][A-Za-z]+ (?:\d{1,4}|[IVX]{2,})\b|\b[a-z]Phone\b/;
 // "should I buy a Tesla?", "is the Dyson any good?": something people buy, judged on today's reviews and prices
 const BUY=/\b[Ss]hould (I|i|we) (buy|get|order|switch to|upgrade|try|subscribe)\b|\b(any good|worth (it|buying|getting|the (money|price|hype|upgrade)))\b|\b(is|are) (the |a |an |my |these |those )?[A-Z][\w'’&-]+[^.?!]*\b(good|legit|bullshit|overrated|better|scam)\b|\b(think|thoughts|opinion|feel) (of|about|on) (the |a |an |my )?[A-Z][\w'’&-]+/;
@@ -62,7 +64,7 @@ export function mayNeedCheck(t,lastReply){
  if(n<2||/^\W*(uh,? |um,? )*(hey|hi|hello|bye|thanks|thank you|good (morning|night|evening))\b[^?]*$/i.test(t)&&n<7)return false;
  if(doubted(lastReply)&&n>=3&&!trailedOff(t))return true;
  if(trailedOff(t)&&!TITLE.test(t))return false;
- if(TITLE.test(t)||ABOUT.test(t)||BUY.test(t)||RANKS.test(t)||WRONG.test(t))return true;
+ if(TITLE.test(t)||NAMED.test(t)||ABOUT.test(t)||BUY.test(t)||RANKS.test(t)||WRONG.test(t))return true;
  return n>=4&&(TELLS.test(t)||RECENT.test(t)&&!OWN.test(t));
 }
 
