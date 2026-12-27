@@ -367,24 +367,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227204735';
-import {lips,timedReader} from './lipsync.js?v=20261227204735';
-import {fetchBook} from './phones.js?v=20261227204735';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227204735';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227204735';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227204735';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227204735';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227204735';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227204735';
-const APP_VERSION='20261227204735';
-import {createFollowups,HEAVY} from './followups.js?v=20261227204735';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227204735';
-import {jokeNote} from './jokes.js?v=20261227204735';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227204735';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227204735';
-import {unswear} from './swear.js?v=20261227204735';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227204735';
-import {createPlaces,placeNote,within} from './places.js?v=20261227204735';
+import Anthropic from './anthropic-sdk.js?v=20261227210557';
+import {lips,timedReader} from './lipsync.js?v=20261227210557';
+import {fetchBook} from './phones.js?v=20261227210557';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227210557';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227210557';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227210557';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227210557';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227210557';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227210557';
+const APP_VERSION='20261227210557';
+import {createFollowups,HEAVY} from './followups.js?v=20261227210557';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227210557';
+import {jokeNote} from './jokes.js?v=20261227210557';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227210557';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227210557';
+import {unswear} from './swear.js?v=20261227210557';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227210557';
+import {createPlaces,placeNote,within} from './places.js?v=20261227210557';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1937,6 +1937,10 @@ const STEP='reina.room.step';let stepNow='';
 let stepAt=0;
 function roomStep(name){if(!IN_ROOM)return;if(name!==stepNow)stepAt=Date.now();stepNow=name;let room=null;try{const r=hud?.room?.();if(r)room={frames:r.frames,points:r.points}}catch(e){}
  try{localStorage.setItem(STEP,JSON.stringify({step:name,at:Date.now(),secs:Math.round((Date.now()-stepAt)/1000),live,room,err:lastErr,v:APP_VERSION}))}catch(e){}}
+// on a weak signal a part of the page can fail to download, and then its buttons never come. The browser won't fetch that part again without a reload
+let half=0; // 1: about to reload, 2: gave up
+function halfLoaded(e){if(half===1||!/import|module|fetch|load/i.test(e?.message||''))return;let n=9;if(!half)try{n=+sessionStorage.getItem('reina.again')||0;sessionStorage.setItem('reina.again',n<3?n+1:0)}catch(x){}
+ half=n<3?1:2;if(n<3)setTimeout(()=>location.reload(),1500*(n+1));else{const v=$('vrmLoad');v.hidden=false;v.textContent='The signal is too weak to load Reina. Try again in a better spot.'}}
 if(IN_ROOM){
  try{const was=JSON.parse(localStorage.getItem(STEP)||'null');if(was){const k=localStorage.getItem(LOGKEY);if(k)fetch('https://api.github.com/repos/'+LOGREPO+'/contents/crash/'+new Date(was.at).toISOString().replace(/[:.]/g,'-')+'.json',{method:'PUT',headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'room page stopped at '+was.step,content:btoa(JSON.stringify({...was,now:APP_VERSION,ua:navigator.userAgent}))})}).catch(()=>{});setTimeout(()=>noteErr('room page stopped at',{message:was.step}),0)}}catch(e){}
  roomStep('page');setInterval(()=>{if(!document.hidden)roomStep(stepNow)},1000); // still alive, and doing this
@@ -2649,16 +2653,16 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227204735').then(({startHud})=>{
+ import('./hud.js?v=20261227210557').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227204735').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227210557').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
    take:()=>{if(!S.msgs.length)return;if(phase==='thinking'||phase==='speaking')interrupt();freshTake()}}); // every recording starts its own chat
- }).catch(e=>noteErr('hud',e));
+ }).catch(e=>{noteErr('hud',e);if(!LENS)halfLoaded(e)});
  if(!document.body.classList.contains('film'))endTakes();
 }else if(document.body.classList.contains('clip')){document.addEventListener('keydown',e=>{if(e.repeat||/^(TEXTAREA|INPUT|SELECT|BUTTON)$/.test(document.activeElement?.tagName||''))return;if(e.code==='Space'){e.preventDefault();call.click()}else if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(live)endLive();freshTake()}});
  // zoom and side, remembered between visits
@@ -2751,13 +2755,13 @@ window.reinaTalking=()=>face.classList.contains('talk');
  }
  async function loadModel(){
   if(LENS)return null; // the glasses page brings its own model
-  const pct=n=>{vl.hidden=false;vl.textContent='Loading Reina… '+n+'%'};
+  const pct=n=>{if(half)return;vl.hidden=false;vl.textContent='Loading Reina… '+n+'%'};
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file&&!IN_ROOM)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
   roomStep('model');
   // the room page holds the tracking, the camera and the recorder too, so there her pictures are lighter (tools/room/lighten.py)
-  if(IN_ROOM)try{return await unlock('./models/reina-room.vrm.enc?h=ec8e8d60b0',pct)}catch(e){console.warn('light model failed',e)}
+  if(IN_ROOM)try{return await unlock('./models/reina-room.vrm.enc?h=ec8e8d60b0',pct)}catch(e){console.warn('light model failed',e);if(!/^model /.test(e.message)&&e.name!=='OperationError')throw e}
   return unlock('./models/reina.vrm.enc?h=3257eca620',pct);
  }
  /* ---------- wardrobe ---------- */
@@ -2775,7 +2779,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227204735')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227210557')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2793,17 +2797,17 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227204735'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227204735'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227204735'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
-   onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
-   onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
+  fetchBook('./pronounce.txt?v=20261227210557'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227210557'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227210557'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+   onReady:()=>{if(IN_ROOM)wearSpace();try{sessionStorage.removeItem('reina.again')}catch(e){}if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
+   onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');if(!LENS)halfLoaded(e);console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
  $('vrm').addEventListener('click',()=>{if(isSpeaking()||phase==='thinking')interrupt()});
 }
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227204735').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227210557').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
