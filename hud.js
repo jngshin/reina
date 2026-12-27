@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227050935';
-import { makeSpace } from './space.js?v=20261227050935';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227050935';
+import { makeFire, flame } from './fire.js?v=20261227083530';
+import { makeSpace } from './space.js?v=20261227083530';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227083530';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -354,7 +354,12 @@ export function startHud(app) {
     const say = card.querySelector('p'), [start, seated, riding] = card.querySelectorAll('button'), both = (a, b = '') => { start.textContent = a; seated.textContent = b; seated.hidden = riding.hidden = !b; start.disabled = seated.disabled = false; }; document.body.append(card); bar.hidden = true;
     const phone = matchMedia('(pointer:coarse)').matches, why = 'Point your phone at an open bit of floor, about two big steps away. She’ll stand there. Are you standing or sitting? That sets her height. In a parked car, put the phone in a mount that faces the passenger seat.';
     say.textContent = why; both('I’m standing', 'I’m sitting');
-    space.hasHeadset.then((y) => { if (y) { say.textContent = 'She’ll stand in front of you. Point at the floor and pinch to send her there, or at her to talk.'; both('Step into the room'); } else if (phone) space.load().catch(() => {}); else { say.textContent = 'Open this page on your iPhone. A computer can’t tell where its camera is in the room.'; start.hidden = seated.hidden = riding.hidden = !q.has('any'); } });
+    // one heavy thing at a time: her model first, the room tracking once it's in. Both at once is more than a phone browser may hold
+    async function prepare() {
+      both('Getting Reina ready…'); start.disabled = true; for (let i = 0; i < 150 && !app.ready(); i++) await new Promise((r) => setTimeout(r, 200));
+      app.step?.('tracking'); await Promise.race([space.load().catch(() => {}), new Promise((r) => setTimeout(r, 20000))]); app.step?.('ready'); if (!space.kind) both('I’m standing', 'I’m sitting');
+    }
+    space.hasHeadset.then((y) => { if (y) { say.textContent = 'She’ll stand in front of you. Point at the floor and pinch to send her there, or at her to talk.'; both('Step into the room'); } else if (phone) prepare(); else { say.textContent = 'Open this page on your iPhone. A computer can’t tell where its camera is in the room.'; start.hidden = seated.hidden = riding.hidden = !q.has('any'); } });
     if (q.has('any')) space.view.any = true; // for tests on a computer
     let look = 0; const find = () => { clearInterval(look); const at = Date.now(); api.tell('Move your phone slowly from side to side, so it can find your floor.'); look = setInterval(() => { if (space.placed && app.ready()) { clearInterval(look); near.hidden = over.hidden = tall.hidden = false; api.tell('Tap the floor and she walks there. If her height is off, tap Height.'); } else if (!app.ready() && Date.now() - at > 4000) api.tell('Reina is still loading…'); }, 400); };
     // the passenger seat: set up once while parked, and after that there is nothing to touch on the road
@@ -374,8 +379,8 @@ export function startHud(app) {
     start.onclick = () => go('stand'); seated.onclick = () => go('sit'); riding.onclick = () => go('ride');
     const go = (how) => {
       if (space.kind) { space.restart(how); card.hidden = true; bar.hidden = false; if (how === 'ride') board(); else find(); return; }
-      both('Starting…'); start.disabled = true; const wasLive = app.live(); app.sound0?.(); // sound has to be unlocked inside the tap
-      space.begin(how).then((kind) => { if (!kind) return; card.hidden = true; bar.hidden = false; if (kind === 'headset') { if (!wasLive) app.talk(); return; } if (how === 'ride') { board(); app.eyes?.(); return; } if (kind === 'turning') { api.tell('Full room tracking didn’t load, so stay in one spot and look around. Reload to try again.'); setTimeout(find, 6000); } else find(); app.eyes?.(); },
+      both('Starting…'); start.disabled = true; app.step?.('camera'); const wasLive = app.live(); app.sound0?.(); // sound has to be unlocked inside the tap
+      space.begin(how).then((kind) => { if (!kind) return; app.step?.('in the room'); card.hidden = true; bar.hidden = false; if (kind === 'headset') { if (!wasLive) app.talk(); return; } if (how === 'ride') { board(); app.eyes?.(); return; } if (kind === 'turning') { api.tell('Full room tracking didn’t load, so stay in one spot and look around. Reload to try again.'); setTimeout(find, 6000); } else find(); app.eyes?.(); },
         (e) => { app.note('space', e); say.textContent = e.name === 'MotionDenied' ? 'She needs your phone’s motion sensor to stay put in the room. Close this tab, open the page again and tap Allow.' : e.name === 'NotAllowedError' ? 'She needs your camera. Allow it for this page in your browser’s settings, then try again.' : `The camera didn’t start (${e.message}). Reload the page and try again.`; })
         .finally(() => { if (!card.hidden) both('I’m standing', 'I’m sitting'); });
     };
@@ -420,10 +425,10 @@ export function startHud(app) {
     catch (e) { rec = null; app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
     rec.ondataavailable = (e) => { if (!e.data.size) return; parts.push(e.data); kept = kept.then(() => store.part(take.id, e.data)).catch((x) => { app.note('takes', x); take.lost = true; }); };
     rec.onerror = (e) => app.note('film', e.error || e);
-    rec.onstop = () => { const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
+    rec.onstop = () => { app.step?.('recorded'); const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
       kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).finally(() => done(take, new Blob(parts, { type: take.type }))); };
     app.take?.(); // she forgets what was said before this take
-    store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000);
+    store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000); app.step?.('recording');
   }
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; };
   function sheet() { document.querySelector('.filmDone')?.close(); const box = el('dialog', '', 'filmDone'); document.body.append(box); return box; }
