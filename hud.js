@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227224314';
-import { makeSpace } from './space.js?v=20261227224314';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227224314';
+import { makeFire, flame } from './fire.js?v=20261227230531';
+import { makeSpace } from './space.js?v=20261227230531';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227230531';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -345,15 +345,15 @@ export function startHud(app) {
 
   if (SPACE) {
     bCam.remove(); bVid.remove(); bWorn.remove(); bPlace.remove(); document.body.classList.add('space'); told = app.note;
-    const near = button('Come here', () => space.near(1.1)), tall = button('Height', () => sizing()), over = button('Start over', () => { card.hidden = false; bar.hidden = true; say.textContent = why; both('I’m standing', 'I’m sitting'); }); near.hidden = over.hidden = tall.hidden = true; for (const b of [near, tall, over]) b.dataset.room = '1';
+    const near = button('Come here', () => space.near(1.1)), tall = button('Height', () => sizing()), speed = button('Walk speed', () => { walkS.value = space.brisk; speedy(); walker.hidden = false; bar.hidden = true; }), over = button('Start over', () => { card.hidden = false; bar.hidden = true; say.textContent = why; both('I’m standing', 'I’m sitting'); }); near.hidden = over.hidden = tall.hidden = speed.hidden = true; for (const b of [near, tall, speed, over]) b.dataset.room = '1';
     // her moves, also while recording (the video is the picture alone, so no button is ever in it): Jog stays on until it's tapped again, Squat until she's told to get up or sent somewhere
     jog = button('Jog', () => { space.jogs = !space.jogs; if (space.jogs) api.tell('Tap the floor and she jogs there.'); }); squat = button('Squat', () => space.squat(!space.squatting));
     beside = button('With me', () => { space.beside = !space.beside; if (space.beside) api.tell('Start walking. She stays beside you, and jogs when you do. Tap the floor on your other side to move her there.'); });
     let picking = false; const pickSeat = (on) => { picking = on; api.tell(on ? 'Tap the middle of a chair or couch, right where she should sit.' : ''); };
     sitB = button('Sit', () => { if (space.sitting || space.seating) space.getUp(); else pickSeat(!picking); }); Object.defineProperty(sitB, 'on', { get: () => picking || space.sitting || space.seating });
     for (const b of [jog, squat, beside, sitB]) { b.classList.add('filmMove'); b.hidden = true; } bRec.after(jog, beside, squat, sitB);
-    const card = document.createElement('div'); card.className = 'spaceStart'; card.innerHTML = '<h1>Reina, in your room</h1><p></p><div><button type="button" class="ib"></button><button type="button" class="ib" hidden></button><button type="button" class="ib ride" hidden>Passenger seat</button></div><small>Room tracking by 8th Wall, © 2026 Niantic Spatial, Inc., provided as is under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License</a>.</small>';
-    const say = card.querySelector('p'), [start, seated, riding] = card.querySelectorAll('button'), both = (a, b = '') => { start.textContent = a; seated.textContent = b; seated.hidden = riding.hidden = !b; start.disabled = seated.disabled = false; }; document.body.append(card); bar.hidden = true;
+    const card = document.createElement('div'); card.className = 'spaceStart'; card.innerHTML = '<h1>Reina, in your room</h1><p></p><div><button type="button" class="ib"></button><button type="button" class="ib" hidden></button><button type="button" class="ib ride" hidden>Passenger seat</button><button type="button" class="ib films" hidden>Takes</button></div><small>Room tracking by 8th Wall, © 2026 Niantic Spatial, Inc., provided as is under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License</a>.</small>';
+    const say = card.querySelector('p'), [start, seated, riding, films] = card.querySelectorAll('button'), both = (a, b = '') => { start.textContent = a; seated.textContent = b; seated.hidden = riding.hidden = !b; start.disabled = seated.disabled = false; }; document.body.append(card); bar.hidden = true;
     const phone = matchMedia('(pointer:coarse)').matches, why = 'Point your phone at an open bit of floor, about two big steps away. She’ll stand there. Are you standing or sitting? That sets her height. In a parked car, put the phone in a mount that faces the passenger seat.';
     say.textContent = why; both('I’m standing', 'I’m sitting');
     // one heavy thing at a time: her model first, the room tracking once it's in. Both at once is more than a phone browser may hold
@@ -378,6 +378,7 @@ export function startHud(app) {
     const cosyOff = () => { cosy.hidden = true; bar.hidden = false; }; cosy.querySelector('button').onclick = cosyOff;
     chairB = button('Move her', () => { if (!space.sitting) return; faced = space.chair.h; turnS.value = 0; highS.value = space.chair.height; api.tell(''); cosy.hidden = false; bar.hidden = true; }); chairB.hidden = true; chairB.classList.add('filmMove'); squat.after(chairB);
     seatB = button('Move her', () => { sides(); belt.hidden = false; bar.hidden = true; }); seatB.hidden = true;
+    films.onclick = list; store.list().then((l) => { films.hidden = !l.length; }).catch(() => {}); // also before the camera is on: sending long takes and tracking the room at once makes the phone hot
     start.onclick = () => go('stand'); seated.onclick = () => go('sit'); riding.onclick = () => go('ride');
     const go = (how) => {
       if (space.kind) { space.restart(how); card.hidden = true; bar.hidden = false; if (how === 'ride') board(); else find(); return; }
@@ -388,7 +389,7 @@ export function startHud(app) {
     };
     space.on({ frame: draw, state() { if (!space.kind) { card.hidden = false; bar.hidden = true; both('Step into the room'); } }, tap: (h) => { if (h?.on === 'her') { if (busy()) app.interrupt(); else app.talk(); } else if (h) space.go(h.x, h.z); } });
     // api.grow(1.1): a tenth taller, 0.9: a tenth shorter. False when that can't be done
-    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.grow = (k) => space.grow(k) && (range.value = Math.log2(space.size), true); api.sit = (where) => { const s = space.sitDown(where); if (s === 'going') api.tell('If she’s not quite on it once she sits, tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); Object.defineProperty(api, 'wasLost', { get: () => space.wasLost });
+    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.grow = (k) => space.grow(k) && (range.value = Math.log2(space.size), true); api.sit = (where) => { const s = space.sitDown(where); if (s === 'going') api.tell('Once she sits, she’s locked there. Not quite on the seat? Tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); Object.defineProperty(api, 'wasLost', { get: () => space.wasLost });
     let told0 = false; setInterval(() => { const l = space.placed && !space.seat && space.lost; if (l && !told0) api.tell('Lost track of the room. Slow down and point at something with detail on it.'); else if (!l && told0) api.tell(''); told0 = l; }, 300); api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
     api.room = () => space.log; Object.defineProperty(api, 'riding', { get: () => !!space.seat });
     // her height: one slider, and her feet stay put. Once it's right you lock it, and then nothing changes it but this. It is remembered, for standing and for sitting
@@ -398,6 +399,11 @@ export function startHud(app) {
     const sizing = () => { space.lock(false, !space.locked); sizer.hidden = false; bar.hidden = true; range.value = Math.log2(space.size); };
     sizer.querySelector('button').onclick = () => { space.lock(true); sizer.hidden = true; bar.hidden = false; api.tell('Locked. Tap the floor and she walks there. To change her size, tap Height.'); };
     setInterval(() => { if (!sizer.hidden && !space.byHand) range.value = Math.log2(space.size); }, 300); // until you touch it, it follows what the page works out
+    // how fast she walks where you send her. Beside you ("With me") she keeps to your own speed, so this doesn't touch it
+    const walker = document.createElement('div'); walker.className = 'filmPlace'; walker.hidden = true; walker.setAttribute('role', 'group'); walker.setAttribute('aria-label', 'Her walking speed');
+    walker.innerHTML = '<p></p><input type="range" min="0.5" max="1.3" step="0.05" aria-label="Her walking speed"><div class="spaceSize"><span>Slower</span><button type="button" class="ib done">Done</button><span>Faster</span></div>'; document.body.append(walker);
+    const walkS = walker.querySelector('input'), speedy = () => { walker.querySelector('p').textContent = `She walks ${(walkS.value * 2.4).toFixed(1)} miles an hour. Tap the floor to try it. With me always matches your own speed.`; }; walkS.oninput = () => { space.brisk = +walkS.value; speedy(); };
+    walker.querySelector('button').onclick = () => { walker.hidden = true; bar.hidden = false; };
     // left open and forgotten: ten minutes without a touch or a word and the camera stops, so the phone can cool down and lock its screen
     const nap = document.createElement('div'); nap.className = 'spaceStart'; nap.hidden = true; nap.innerHTML = '<h1>Reina’s taking a break</h1><p>Nobody touched the page or talked for ten minutes, so the camera is off and she stopped listening.</p><div><button type="button" class="ib">Wake her</button></div>'; document.body.append(nap);
     let used = Date.now(); const REST = 10 * 60000; document.addEventListener('pointerdown', () => { used = Date.now(); }, true);
@@ -410,13 +416,13 @@ export function startHud(app) {
     out.addEventListener('pointerdown', (e) => { e.preventDefault(); down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size === 1) { moved = 0; from = [e.clientX, e.clientY]; } else if (down.size === 2) { moved = 99; two = { d: pair(), size: space.size, far: space.seat?.d }; } });
     out.addEventListener('pointermove', (e) => { if (!down.has(e.pointerId)) return; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (space.seat) { if (belt.hidden) return; if (down.size === 2 && two) space.seatAt({ d: two.far * two.d / pair() }); else if (held) { const r = out.getBoundingClientRect(); space.seatAt({ u: space.seat.u + (e.clientX - held[0]) / Math.max(r.width, r.height * W / H), v: space.seat.v + (e.clientY - held[1]) / Math.max(r.height, r.width * H / W) }); } held = down.size === 1 ? [e.clientX, e.clientY] : null; moved = 99; return; } if (!cosy.hidden) { if (down.size === 1 && held) space.nudge({ from: onPic(...held), to: onPic(e.clientX, e.clientY) }); held = down.size === 1 ? [e.clientX, e.clientY] : null; moved = 99; return; } if (down.size === 2 && two) { if (!sizer.hidden) space.fit(two.size * pair() / two.d); range.value = Math.log2(space.size); } else if (from) moved = Math.max(moved, Math.hypot(e.clientX - from[0], e.clientY - from[1])); });
     const onPic = (x, y) => { const r = out.getBoundingClientRect(), k = Math.max(r.width / W, r.height / H); return [((x - r.left - r.width / 2) / k + W / 2) / W, ((y - r.top - r.height / 2) / k + H / 2) / H]; }; // a place on the screen, as part of the picture
-    const end = (e) => { held = null; if (!down.delete(e.pointerId)) return; if (down.size) { two = null; return; } if (e.type === 'pointerup' && moved < 14) { const p = onPic(e.clientX, e.clientY); if (!cosy.hidden) return; if (picking) { if (space.sitAt(...p)) { pickSeat(false); ring(e.clientX, e.clientY); api.tell('If she’s not quite on it once she sits, tap Move her.'); } else api.tell('That’s too far off. Tap the seat itself, from a few steps away.'); return; } const h = space.touch(...p); if (h?.on === 'her') { if (busy()) app.interrupt(); else if (!app.live()) app.talk(); } else if (h) { space.go(h.x, h.z); ring(e.clientX, e.clientY); } } };
+    const end = (e) => { held = null; if (!down.delete(e.pointerId)) return; if (down.size) { two = null; return; } if (e.type === 'pointerup' && moved < 14) { const p = onPic(e.clientX, e.clientY); if (!cosy.hidden) return; if (picking) { if (space.sitAt(...p)) { pickSeat(false); ring(e.clientX, e.clientY); api.tell('Once she sits, she’s locked there. Not quite on the seat? Tap Move her.'); } else api.tell('That’s too far off. Tap the seat itself, from a few steps away.'); return; } const h = space.touch(...p); if (h?.on === 'her') { if (busy()) app.interrupt(); else if (!app.live()) app.talk(); } else if (h && space.sitting) api.tell('She’s locked to her seat. Tap Get up first.'); else if (h) { space.go(h.x, h.z); ring(e.clientX, e.clientY); } } };
     out.addEventListener('pointerup', end); out.addEventListener('pointercancel', end);
     const ring = (x, y) => { const r = document.createElement('i'); r.className = 'spaceTap'; r.style.left = x + 'px'; r.style.top = y + 'px'; document.body.append(r); setTimeout(() => r.remove(), 700); };
   }
 
   let rec = null, began = 0, wanted = false;
-  api.busy = () => !!rec || wanted || !!document.querySelector('.filmDone'); // no page refresh in the middle of a take or a save
+  api.busy = () => !!rec || wanted || !!outbox || !!document.querySelector('.filmDone'); // no page refresh in the middle of a take or a save
   // 4 Mbit/s: still clean at 1080p, and about 30 MB a minute, so a clip of around 35 seconds fits in an email (MAIL allows for the third that attachments grow by)
   const MAIL = 18e6, size = (n) => `${Math.max(.1, n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB, ${n <= MAIL ? 'small enough to email' : 'too big for most email'}. `;
   const type = () => ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((x) => window.MediaRecorder?.isTypeSupported?.(x));
@@ -448,17 +454,46 @@ export function startHud(app) {
   }
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; };
   function sheet() { document.querySelector('.filmDone')?.close(); const box = el('dialog', '', 'filmDone'); document.body.append(box); return box; }
+  /* ---------- which takes Claude has ----------
+     The private log itself says so, not this phone: every piece of a take has to be there. Sending goes on when the list is closed. */
+  const went = new Set(); let there = null, outbox = null, painted = () => {}; // there: file names in the log; null: not known. outbox: {id, k, left} while takes are being sent
+  const stamp = (t) => t.id.slice(0, 19).replace(/[:T]/g, '-'), nameOf = (t, type) => had(t).name || (ROOM ? 'reina-' : SPACE ? 'reina-room-' : 'reina-glasses-') + stamp(t) + (type.includes('webm') ? '.webm' : '.mp4');
+  function had(t) { // k: how much of it is there, 0 to 1
+    if (t.sent || went.has(t.id)) return { k: 1 }; const s = (there || []).filter((n) => n.includes(stamp(t))); if (!s.length) return { k: 0 };
+    const parts = new Set(s.map((n) => /\.part(\d+)of(\d+)$/.exec(n)).filter(Boolean).map((m) => m[1])), of = +(/of(\d+)$/.exec(s[0])?.[1] || 1); return { k: parts.size ? parts.size / of : 1, name: s[0].replace(/\.part\d+of\d+$/, '') };
+  }
+  const check = async () => { try { there = await app.sent(); } catch (e) { app.note('takes', e); } painted(); };
+  async function sendAll(takes) {
+    if (outbox) return; outbox = { id: '', k: 0, left: takes.length, why: '' }; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // or the phone would lock itself halfway
+    let failed = 0, why = ''; for (const t of takes) {
+      Object.assign(outbox, { id: t.id, k: had(t).k }); painted();
+      for (let n = 0; ; n++) { // it goes on where it stopped, so another try costs little
+        try { const v = await store.video(t); if (v.size) { await app.send(nameOf(t, v.type), v, (k) => { if (outbox) outbox.k = k; painted(); }); went.add(t.id); t.sent = t.saved = true; await store.put(t).catch(() => {}); } else { await store.drop(t.id); count(); } break; }
+        catch (e) { why = e.message; if (n < 2 && !/log key/.test(why)) { await new Promise((ok) => setTimeout(ok, 3000)); continue; } app.note('send', e); failed++; break; }
+      }
+      outbox.left--;
+    }
+    outbox = null; awake?.release?.().catch(() => {}); if (failed) await check(); painted(failed ? `${failed === 1 ? 'One take' : failed + ' takes'} didn’t go through (${why}). Nothing is lost. Tap Send to go on where it stopped.` : 'All sent. Claude has them.');
+  }
   async function list() { // every take still on this device
-    const box = sheet(), rows = el('div', '', 'filmTakes'), close = el('button', 'Close', 'ib'); box.onclose = () => box.remove(); close.type = 'button'; close.onclick = () => box.close();
-    for (const t of await store.list()) { const b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (t.saved ? '' : ' · not saved yet'), 'ib'); b.type = 'button'; const open = async (send) => { const v = await store.video(t); if (v.size) done(t, v, send); else { await store.drop(t.id); count(); list(); } }; b.onclick = () => open(false);
-      const s = el('button', 'Send to Claude', 'ib'), line = el('div', '', 'filmTake'); s.type = 'button'; s.onclick = () => open(true); line.append(b, s); rows.append(line); }
-    if (!rows.children.length) rows.append(el('p', 'No takes on this device.'));
-    box.append(rows, close); box.showModal();
+    const box = sheet(), top = el('p'), all = el('button', '', 'ib filmAll'), rows = el('div', '', 'filmTakes'), close = el('button', 'Close', 'ib'); all.type = close.type = 'button'; close.onclick = () => box.close(); top.setAttribute('role', 'status'); all.hidden = true;
+    const takes = await store.list(), lines = []; let last = ''; const missing = () => takes.filter((t) => had(t).k < 1);
+    for (const t of takes) {
+      const line = el('div', '', 'filmTake'), b = el('button', new Date(t.id).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }), 'ib'), mark = el('small'), s = el('button', 'Send', 'ib'); b.type = s.type = 'button'; b.append(mark);
+      b.onclick = async () => { const v = await store.video(t); if (v.size) done(t, v); else { await store.drop(t.id); count(); list(); } }; s.onclick = () => sendAll([t]); line.append(b, s); rows.append(line); lines.push([t, mark, s, line]);
+    }
+    let checked = !!there; const paint = (say = '') => { last = outbox ? '' : say || last; const left = missing();
+      for (const [t, mark, s, line] of lines) { const { k } = had(t), now = outbox?.id === t.id; line.classList.toggle('sent', k >= 1); s.hidden = k >= 1 || !!outbox || !checked;
+        mark.textContent = now ? `Sending… ${Math.round(outbox.k * 100)}%` : k >= 1 ? '✓ Claude has it' : !checked ? 'Checking…' : !there ? 'Can’t check right now' : k ? `Only ${Math.round(k * 100)}% sent` : 'Not sent yet'; }
+      top.textContent = !takes.length ? 'No takes on this device.' : outbox ? `Sending. ${outbox.left} to go. Keep this page open.` : last || (!checked ? 'Checking which ones Claude has…' : !there ? 'No connection to the log, so it isn’t sure which ones Claude has.' : left.length ? `${left.length} of ${takes.length} not sent yet.` : 'Claude has all of them.');
+      all.hidden = !checked || !left.length || !!outbox; all.textContent = left.length === 1 ? 'Send it to Claude' : `Send all ${left.length} to Claude`; };
+    painted = paint; box.onclose = () => { if (painted === paint) painted = () => {}; box.remove(); }; all.onclick = () => sendAll(missing());
+    box.append(top, all, rows, close); paint(); box.showModal(); if (takes.length) { await check(); checked = true; paint(); }
   }
   function done(take, blob, send) { // send: start sending it at once
-    const name = (ROOM ? 'reina-' : SPACE ? 'reina-room-' : 'reina-glasses-') + take.id.slice(0, 19).replace(/[:T]/g, '-') + (blob.type.includes('webm') ? '.webm' : '.mp4'), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
+    const name = nameOf(take, blob.type), file = new File([blob], name, { type: blob.type }), url = URL.createObjectURL(blob);
     const box = sheet(), v = el('video'), row = el('div', '', 'row'), say = el('p', size(blob.size) + (take.lost ? 'This phone couldn’t keep a copy, so save it before you close this.' : 'Kept on this device until you delete it.')), more = el('div', '', 'row'), facts = el('p');
-    const long = SPACE && blob.size > 100e6; if (!long) v.src = url; v.hidden = long; v.controls = true; v.playsInline = true; say.setAttribute('role', 'status'); more.hidden = true;
+    const long = SPACE && blob.size > 30e6; if (!long) v.src = url; v.hidden = long; v.controls = true; v.playsInline = true; say.setAttribute('role', 'status'); more.hidden = true;
     const mk = (to, t, f) => { const b = el('button', t, 'ib'); b.type = 'button'; b.onclick = () => f(b); to.append(b); return b; };
     const saved = () => { take.saved = true; if (!take.lost) store.put(take).catch(() => {}); };
     const phone = matchMedia('(pointer:coarse)').matches;
@@ -476,11 +511,12 @@ export function startHud(app) {
     const open = el('a', 'Open video', 'ib'); open.href = url; open.target = '_blank'; open.rel = 'noopener'; more.append(open);
     const down = el('a', 'Download', 'ib'); down.href = url; down.download = name; more.append(down);
     const bSend = mk(row, 'Send to Claude', async (b) => { // goes to the private log repository, with the key already saved in this browser
-      b.disabled = true; try { await app.send(name, blob, (k) => { say.textContent = `Sending… ${Math.round(k * 100)}%. Keep this page open.`; }); saved(); say.textContent = 'Sent to your private log. Tell Claude “take sent” and it can give you the file.'; }
+      if (outbox) { say.textContent = 'Your takes are being sent already. Tap Takes to see how far it is.'; return; }
+      b.disabled = true; try { await app.send(name, blob, (k) => { say.textContent = `Sending… ${Math.round(k * 100)}%. Keep this page open.`; }); went.add(take.id); take.sent = true; saved(); say.textContent = 'Sent to your private log. Tell Claude “take sent” and it can give you the file.'; }
       catch (e) { app.note('send', e); say.textContent = `Sending failed (${e.message}). Your take is still here.`; } b.disabled = false; });
     // the video's own size, so a copy that some app shrank on the way can be told from the take itself
     v.onloadedmetadata = () => { if (v.videoWidth) facts.textContent = `${v.videoWidth} x ${v.videoHeight}`; };
-    if (long) mk(row, 'Watch', (b) => { b.remove(); v.hidden = false; v.src = url; }); // a ten minute take plays only when asked: loading it by itself, on top of the room, may be what closed the page on the iPhone
+    if (long) mk(row, 'Watch', (b) => { b.remove(); v.hidden = false; v.src = url; }); // a ten minute take plays only when asked: loading it by itself, on top of the room, may be what closed the page on the iPhone, last seen after 70 MB
     let sure = false; mk(row, 'Delete', async (b) => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } await store.drop(take.id).catch(() => {}); count(); box.close(); });
     mk(row, 'Close', () => box.close()); box.onclose = () => { box.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
     box.append(v, facts, say, row, more); box.showModal(); app.step?.(long ? 'long take shown' : 'take shown'); if (send) bSend.click();

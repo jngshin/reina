@@ -1,5 +1,6 @@
 // node tests/steady.mjs : the room page's steady picture and its ruler (steady.js), on made-up hands and sensors.
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, takeSize } from '../steady.js';
+import { makeBearing } from '../beside.js';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from '../steady.js';
 let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
 class Quat { constructor(q) { this._x = q.x; this._y = q.y; this._z = q.z; this._w = q.w; } get x() { return this._x; } get y() { return this._y; } get z() { return this._z; } get w() { return this._w; } } // like three.js, whose numbers are getters
@@ -77,6 +78,35 @@ ok([{}, { full: 29 }, { full: 20 }, { full: 20, small: 28 }, { full: 20, small: 
   const dark = go(slow, (t) => slow(t < 3 ? t : t < 6 ? 3 : t), (t) => t < 3 || t > 6), d = dark.filter((o) => o.s === 'lost'), b = dark.filter((o) => o.s === 'back'); ok(Math.abs(d[0].t - 3) < 0.05 && b.length === 1 && b[0].t > 6.3 && b[0].t < 6.5, 'it says so itself: lost until it has been fine for a moment', b[0]?.t.toFixed(2));
   ok(d.every((o) => Math.abs(wide(o.by)) < 0.02), 'and all the while the gyroscope says where you look');
   ok(go((t) => 0, (t) => 0.12 * Math.min(4, t)).every((o) => o.s === 'good'), 'a slow drift while you walk is no reason');
+}
+{ // she sits on a bench and you beside her, facing a lake. bad(t, away): what the tracking does wrong, added to the truth; null: it's lost
+  const DEG = Math.PI / 180, her = { x: 0.75, z: 0.1 }, near = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // where: where you really look and sit, by the second. shakes: how hard the phone is shaken, in m/s²
+  const go = (secs, look, bad, { body = () => [0, 0], shakes = () => 0.12, size = 1.1 } = {}) => {
+    const P = makePin(), B = makeBearing(); let most = 0, moved = 0, was = null, ups = 0;
+    for (let t = 1; t < secs; t += 1 / 30) {
+      const yaw = look(t), [bx, bz] = body(t), true_ = { x: (bx + Math.sin(yaw) * 0.35) * size, z: (bz + Math.cos(yaw) * 0.35) * size, high: (1.1 + 0.01 * Math.sin(t)) * size }, off = Math.abs(near(Math.atan2(her.x - bx, her.z - bz) - yaw)), e = bad(t);
+      for (const d of [0.02, 0.04]) P.shook(t - 0.04 + d, [shakes(t), 0, 0]); B.feel(t - 0.03, yaw + 2);
+      const c = Math.cos(e?.[2] || 0), s = Math.sin(e?.[2] || 0), T = e && { x: true_.x * c + true_.z * s + e[0] * size, z: true_.z * c - true_.x * s + e[1] * size }, b = e && B.step(t, T, yaw + (e[2] || 0), false);
+      const p = P.step(t, b && { x: b.x, z: b.z, yaw: near(yaw + (e[2] || 0) + b.off), high: true_.high + (e[3] || 0) * size + (go.lift || 0) }, near(yaw + 2), { x: her.x * size, z: her.z * size }, size);
+      let used = p || b && { ...b, yaw: near(yaw + (e[2] || 0) + b.off), high: true_.high + (e[3] || 0) * size + (go.lift || 0) }; if (p?.keep) { B.adopt(t, T, yaw + (e[2] || 0), p); go.lift = p.high - true_.high - (e[3] || 0) * size; }
+      if (!used) continue; ups += P.up ? 1 : 0;
+      if (off < 30 * DEG && t > 3) { // where she is in the picture, against where the bench is: metres
+        const seen = (c, y) => { const x = her.x * size - c.x, z = her.z * size - c.z; return [x * Math.cos(y) - z * Math.sin(y), x * Math.sin(y) + z * Math.cos(y)]; }, a = seen(used, used.yaw), r = seen(true_, yaw), d = Math.hypot(a[0] - r[0], a[1] - r[1], used.high - true_.high) / size;
+        most = Math.max(most, d); if (was && was.t > t - 0.05) moved = Math.max(moved, Math.hypot(a[0] - r[0] - was.x, a[1] - r[1] - was.z)); was = { t, x: a[0] - r[0], z: a[1] - r[1] };
+      }
+    } go.lift = 0; return { off: +most.toFixed(2), hop: +moved.toFixed(3), times: P.times, up: P.up };
+  };
+  const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, HER = Math.atan2(her.x, her.z), glance = (t) => { const s = t % 20; return HER * (s < 8 ? 1 : s < 9 ? 1 - smooth(s - 8) : s < 18 ? 0 : s < 19 ? smooth(s - 18) : 1); }; // 8 s at her, 9 s at the lake, and back
+  const since = (t) => Math.max(0, Math.min(9.5, t % 20 - 8.5)), rounds = (t) => Math.floor((t + 11.5) / 20);
+  let r = go(200, glance, () => [0, 0]); ok(r.off < 0.02 && !r.times, 'the bench by the lake, tracking fine: ten looks away and back, nothing touched', JSON.stringify(r));
+  r = go(200, glance, (t) => { const n = rounds(t), k = since(t) / 9.5 * (t % 20 > 8.5 ? 1 : 0), d = n - (t % 20 > 8.5 ? 1 : 0) + k; return [1.5 * d, -0.8 * d, 12 * DEG * d, 0.3 * d]; }); ok(r.off < 0.12 && r.hop < 0.03 && r.times >= 9, 'it wanders off 1.7 m, turns and sinks every time you look at the lake: she stays on the bench', JSON.stringify(r));
+  r = go(200, glance, (t) => (t % 20 > 9 && t % 20 < 19.4 ? [2, 1, 0.3, 0.2] : [0, 0])); ok(r.off < 0.12 && r.hop < 0.03, 'and it finds the bench again only once you look at it', JSON.stringify(r));
+  r = go(200, glance, (t) => (t % 20 > 10 && t % 20 < 19.5 ? null : [Math.floor((t + 9) / 20) * 0.7, 0])); ok(r.off < 0.12 && r.hop < 0.03, 'and when the lake makes it lose its way altogether', JSON.stringify(r));
+  r = go(60, () => HER, (t) => (t < 20 ? [0, 0] : [0.6, 0.3, 0.2])); ok(r.off < 0.05, 'a jump while you look at her: she stays', JSON.stringify(r));
+  r = go(60, glance, () => [0, 0], { shakes: (t) => (Math.abs(t % 20 - 8.5) < 0.6 || Math.abs(t % 20 - 18.5) < 0.6 ? 2 : 0.12) }); ok(r.off < 0.02 && !r.up, 'a quick turn is no step', JSON.stringify(r));
+  r = go(60, (t) => (t < 20 ? glance(t) : t < 40 ? HER + (Math.PI - HER) * smooth(t - 20) : Math.PI + (HER - Math.PI) * smooth(t - 40)), () => [0, 0], { body: (t) => { const k = smooth((t - 22) / 12); return [-6 * k, -3 * k]; }, shakes: (t) => (t > 21 && t < 35 ? 1.4 : 0.12) }); ok(r.off < 0.1, 'you get up and walk off, looking away: the bench stays behind', JSON.stringify(r));
+  r = go(60, (t) => (t < 20 ? HER : HER + 0.2), () => [0, 0], { body: (t) => [0.25 * Math.sin(t / 3), 0.15 * Math.sin(t / 2)] }); ok(r.off < 0.03, 'leaning toward her still brings her closer', JSON.stringify(r));
 }
 { // everything the room page asks of these is really there (a comment once swallowed two of them)
   const src = (await import('node:fs')).readFileSync(new URL('../space.js', import.meta.url), 'utf8'), all = { trust: makeTrust(), ground: makeGround(), ruler: makeRuler(), steady: makeSteady(1080, 1920) }, gone = [];
