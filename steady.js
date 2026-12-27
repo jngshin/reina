@@ -123,6 +123,30 @@ export function makeGround() {
 // sure: the floor was found before, so it takes less to doubt a higher one. A couch seat, 0.33 up, once passed for it.
 export const worktop = (up, was, usual, sure) => up < was - 0.15 && up < usual - (sure ? 0.2 : 0.35); // 0.15: a coffee table is only 0.28 high, and on top of that she towered over someone sitting
 
+// Once her size is locked the floor is as good as locked too: a room has one. From here on a new reading is an error until it
+// proves otherwise. Small ones are followed. A jump counts only when it puts the phone back at the height it's usually held at,
+// and nothing is left at the old height: then it was the tracking that slid, and not a couch or a table that passed for the floor.
+// When the tracking runs off altogether (a shoe held up close did that: 12 metres up), the floor goes along with it.
+export function makeLevel(floor, up, unit) { // up: how high the phone is held, in the tracking's own steps, like the floor. unit: such steps in a metre
+  let usual = up, last = null, heights = [], next = 0, till = -1, from = null; // till: it ran off just now, so it isn't believed again before then
+  return {
+    get floor() { return floor; }, get usual() { return usual; },
+    // y: a floor just read, or null. there: is anything still mapped at this height? Returns true while the tracking is running off
+    step(t, cam, y, there = () => false) {
+      const dt = last ? t - last.t : 0, moved = last ? cam - last.cam : 0, was = cam - floor; last = { t, cam };
+      if (dt > 0 && Math.abs(moved) > 0.12 * unit && Math.abs(moved) / dt > 3 * unit || was < 0.05 * unit || was > Math.max(2.05 * unit, usual + 0.6 * unit)) { if (t >= till) from = { t, cam }; till = Math.max(till, t + 0.5); }
+      if (t < till) { if (t - from.t > 0.4) { if (Math.abs(cam - from.cam) > 0.15 * unit) till = t + 0.5; from = { t, cam }; } /* still on its way */ floor = cam - usual; return true; } // no hand is that fast, that low or that high
+      let sure = false; if (y !== null) {
+        const would = cam - y, off = Math.abs(y - floor);
+        if (off <= 0.12 * unit || Math.abs(would - usual) < 0.15 * unit && Math.abs(was - usual) > Math.abs(would - usual) + 0.1 * unit && !there(floor)) floor = y;
+        sure = floor === y;
+      }
+      if (sure && t >= next) { next = t + 0.5; heights.push(cam - floor); if (heights.length > 120) heights.shift(); if (heights.length >= 40) usual = [...heights].sort((a, b) => a - b)[heights.length >> 1]; } // over the last minute, and only while the floor itself is seen
+      return false;
+    },
+  };
+}
+
 // How high a phone can really be held. The ruler can be wrong and sure of it: over a stove it said 1.09 for someone standing,
 // which made her a third too big, and that was remembered for the next visit.
 const HELD = { stand: [1.3, 1.9], sit: [0.8, 1.4] };
