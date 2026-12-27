@@ -47,6 +47,7 @@ const SOFT = { curl: [0.14, 0.2, 0.26, 0.28], fan: 0.05, thumb: [0.45, 0.35, 0.3
 export const RESTS = {
   behind: { from: 'hips', back: true, at: [-0.075, 0.02, -0.16], elbow: [-1, 0, -0.4], fingers: [0.8, -0.55, -0.1], palm: [0, 0.1, -1], shape: SOFT },
   lap: { from: 'hips', at: [-0.045, 0.09, 0.165], elbow: [-0.8, -0.4, -0.6], fingers: [0.72, -0.12, 0.6], palm: [0, -1, 0.1], shape: SOFT }, // one hand over the other
+  knee: { from: 'UpperLeg', at: [-0.012, -0.32, 0.078], elbow: [-0.75, 0.1, -0.6], fingers: [0.22, -0.62, 0.75], palm: [0, -0.75, -0.65], shape: SOFT }, // on her own knee
   under: { from: 'hips', at: [-0.045, 0.066, 0.18], elbow: [-0.8, -0.4, -0.6], fingers: [0.78, -0.1, 0.5], palm: [0, -1, 0.1], shape: SOFT },
 };
 
@@ -156,7 +157,7 @@ export function makeHands(THREE, bone) {
   // Where a gesture's wrist goes, in space. Going from one gesture straight to the next slides between them.
   const KEYS = ['at', 'elbow', 'fingers', 'palm'], held = { left: null, right: null };
   function placed(side, pose) {
-    const s = side === 'right' ? -1 : 1, from = bone(pose.from || 'upperChest') || bone('chest'), mir = (a) => V(a[0] * -s, a[1], a[2]);
+    const s = side === 'right' ? -1 : 1, from = bone(pose.from || 'upperChest') || bone(side + pose.from) || bone('chest'), mir = (a) => V(a[0] * -s, a[1], a[2]);
     return { at: from.localToWorld(mir(pose.at)), elbow: mir(pose.elbow).normalize(), fingers: mir(pose.fingers).normalize(), palm: mir(pose.palm).normalize() };
   }
   function aim(side, pose, dt, slide) {
@@ -180,7 +181,7 @@ export function makeHands(THREE, bone) {
       const under = base && RESTS[base[side]];
       const keep = (pose?.free ? 1 - a.w : 1) * much; // where this arm rests; a gesture sets off from there
       if (under?.at && keep > 0.001) {
-        const p = placed(side, under), hips = bone(under.from).getWorldQuaternion(Q()); hips.normalize();
+        const p = placed(side, under), hips = (bone(under.from) || bone('hips')).getWorldQuaternion(Q()); hips.normalize();
         for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips);
         reach(root, side, p, much < 1 && under.back ? keep * keep * (3 - 2 * keep) : keep, true, 0, under.back, under.back && much < 1 ? 0.16 : 0); ready = false;
       }

@@ -24,3 +24,22 @@ export function makeSit(height, hands = 1) { // hands: how far behind her back t
   }
   return { step, now, stand() { if (!up) { up = true; way = UP; t = 0; } }, get down() { return !up && t >= way.time + 0.6; }, get over() { return up && t >= way.time + 0.55; }, get leaving() { return up; } };
 }
+
+// A half-squat to look at something small on the floor in front of her: knees together, back straight, hands on her knees,
+// her head tipped to one side and then the other. She holds it until stand() is called. Same numbers as above.
+export const SQUAT = { height: 0.53, back: 0.47, hips: 16, chest: 35, look: 0.62, down: 1.5, up: 1.35 }; // height of an unseen seat; back: part of the way a seat is behind her; hips, chest: how far she leans (degrees); look: how far ahead the thing is (metres)
+export function makeSquat(hands = 1) {
+  let t = 0, held = 0, up = false, from = 1;
+  const now = { height: SQUAT.height, low: 0, back: 0, hips: 0, chest: 0, behind: hands, lap: 0, calm: 0, look: 0, tilt: 0, squat: true };
+  const soft = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (6 * x - 15) + 10); };
+  function step(dt) {
+    t += dt; held += dt; const T = up ? SQUAT.up : SQUAT.down, on = (late, long = 1) => { const k = soft((t / T - late) / long); return up ? from * (1 - k) : k; };
+    const low = on(up ? 0.04 : 0.08, 0.92), lean = on(up ? 0.12 : 0, 0.88);
+    now.low = low; now.back = low * SQUAT.back; now.calm = low; now.hips = SQUAT.hips * lean; now.chest = (SQUAT.chest + Math.sin(held * 0.9) * 1.2) * lean;
+    now.behind = up ? soft((t - T + 0.3) / 0.9) : hands * (1 - soft(t / 0.75)); now.lap = up ? 1 - soft(t / (T * 0.8)) : t < 0.7 && hands > 0.01 ? 0 : soft((t - 0.7 * hands) / 1); // her hands come to her knees as they come up to meet them
+    now.look = up ? 1 - soft((t - 0.15) / 0.9) : soft(t / 0.8);
+    now.tilt = now.look * (12 * Math.sin(Math.max(0, held - 0.9) * 1.15) * soft((held - 0.9) / 0.8));
+    return now;
+  }
+  return { step, now, stand() { if (!up) { up = true; from = soft((t / SQUAT.down - 0.08) / 0.92) || 0; t = 0; } }, get down() { return !up && t >= SQUAT.down; }, get over() { return up && t >= SQUAT.up + 0.65; }, get leaving() { return up; } };
+}

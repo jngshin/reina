@@ -13,7 +13,7 @@ import { makeRoomLight } from './roomlight.js?v=20261227001322';
 import { makeHair } from './hair.js?v=20261227001322';
 import { makeTie } from './tie.js?v=20261227001322';
 import { makeStance, STAND } from './stance.js?v=20261227001322';
-import { makeSit, SEAT } from './sit.js?v=20261227001322';
+import { makeSit, makeSquat, SEAT, SQUAT } from './sit.js?v=20261227001322';
 import { makeGait, JOG } from './gait.js?v=20261227001322';
 import { makeEyes } from './eyes.js?v=20261227001322';
 import { makeReactions } from './reactions.js?v=20261227001322';
@@ -286,7 +286,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     lean = ease(lean, leanGoal + idle.lean * DEG, idle.lean ? 0.35 : 1.1, dt);
     attend = ease(attend, listening ? 1 : 0, 0.5, dt); // leaning in while you talk
 
-    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * WALK) }, sit?.now), go = legsGo, still = 1 - Math.max(go, sit ? sit.now.back * 0.9 : 0), bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
+    const k = stance.update(dt, habitsFree() && !idle.arm && !idle.body && !idle.up && !scene_.small, idle.body * 0.5, trip && { at: (ahead) => trip.at(tripT + ahead * WALK) }, sit?.now), go = legsGo, still = 1 - Math.max(go, sit ? (sit.now.calm ?? sit.now.back) * 0.9 : 0), bodyTilt = still * k * (STAND.hip + STAND.spine + STAND.chest) * DEG, bodyTurn = still * (k * (STAND.turn + STAND.twist) + STAND.face) * DEG;
     const sp = bone('spine'), ch = bone('chest'), uc = bone('upperChest'), nk = bone('neck');
     if (sp) sp.rotation.set(attend * 1.6 * DEG + drift(0, 0.31) * 0.5 * DEG, drift(1, 0.23) * 0.9 * DEG + (still * k * STAND.twist + idle.body * 0.3) * DEG + aimYaw * 0.08, lean + still * k * STAND.spine * DEG);
     if (ch) ch.rotation.set((-inhale * 1.5 - move.back - idle.arch) * DEG, idle.body * 0.2 * DEG + aimYaw * 0.1, -lean * 0.45 + (move.lean + still * k * STAND.chest) * DEG);
@@ -310,7 +310,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       const s = n === 'left' ? 1 : -1, g = trip.now.gait, w = trip.now.arms, d = g.loose * DEG * w, b = bone(n + 'Shoulder'), u = bone(n + 'UpperArm'), h = bone(n + 'Hand'); if (!b || !u || !h) continue;
       b.quaternion.multiply(turned.setFromEuler(carry.set(0, 0, -s * d))); u.quaternion.premultiply(turned.setFromEuler(carry.set(0, 0, s * d)));
       const lag = Math.sin((trip.now.cycle + (s > 0 ? 0 : 0.5) - 0.06) * Math.PI * 2); // how fast this arm swings forward
-      h.quaternion.multiply(turned.setFromEuler(carry.set(0, s * w * trip.now.big * g.trail * DEG * lag, -s * w * 6 * DEG)));
+      if (g.trail) h.quaternion.multiply(turned.setFromEuler(carry.set(0, s * w * trip.now.big * g.trail * DEG * lag, -s * w * 6 * Math.min(1, g.trail / 11) * DEG)));
     }
     if (go && trip?.now.gait.run) for (const n of ['left', 'right']) { // a jog: elbows bent, thumbs up
       const s = n === 'left' ? 1 : -1, w = trip.now.arms * trip.now.gait.run, u = bone(n + 'UpperArm'), l = bone(n + 'LowerArm'), h = bone(n + 'Hand'), body = bone('upperChest') || chest; if (!u || !l || !h || !body) continue;
@@ -368,7 +368,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const toYou = aimYaw * 0.82;
     if (head) head.rotation.set(x * 0.65 - aimPitch * 0.6, y * 0.6 + toYou * 0.6 - bodyTurn * 0.5, z * 0.65 - bodyTilt * 0.5);
     if (nk) nk.rotation.set(x * 0.35 - aimPitch * 0.4, y * 0.4 + toYou * 0.4 - bodyTurn * 0.5, z * 0.35 - bodyTilt * 0.5);
-    if (sit) for (const b of [head, nk]) if (b) b.rotation.x -= sit.now.chest * DEG * 0.36; // she keeps her eyes up
+    if (sit) for (const b of [head, nk]) if (b) { b.rotation.x -= sit.now.chest * DEG * (sit.now.squat ? 0.2 : 0.36); if (sit.now.squat) b.rotation.z += sit.now.tilt * DEG * 0.5; } // she keeps her eyes up, or on what she squats down to
     if (go && trip) for (const [n, b] of [['head', head], ['neck', nk]]) b?.quaternion.multiply(joint(trip.now.gait, n, trip.now.cycle, turned, true, trip.now.big * go)); // and her head stays level
 
     // hands: hanging loose, or a waiting habit, or a gesture that goes with her words. She turns under your finger, so
@@ -377,7 +377,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const arms = { ...said.arms }, a = idle.arm;
     if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
-    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, sit && sit.now.lap > 0 ? { left: 'under', right: 'lap' } : STAND.arms, sit ? Math.max(sit.now.lap, sit.now.behind) : hung, trip?.now.gait.run > 0.5); vrm.scene.rotation.y = spin;
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, sit && sit.now.lap > 0 ? (sit.now.squat ? { left: 'knee', right: 'knee' } : { left: 'under', right: 'lap' }) : STAND.arms, sit ? Math.max(sit.now.lap, sit.now.behind) : hung, trip?.now.gait.run > 0.5); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
@@ -391,7 +391,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     eyeX = e.x; eyeY = e.y; eyeGoalX = e.goalX; eyeGoalY = e.goalY;
     if (e.blink) { doBlink(); nextBlink = Math.max(nextBlink, rand(1.4, 3.6)); }
     const la = vrm.lookAt; if (!la) return;
-    if (space) lookFrom(space.eyes(), eyeX, eyeY); else {
+    if (space) { lookFrom(space.eyes(), eyeX, eyeY); if (sit?.now.squat) look.lerp(aside.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(SQUAT.look), sit.now.look); } else {
       const d = camera.position.z;
       look.set(Math.tan(eyeX * DEG) * d, camera.position.y + Math.tan(eyeY * DEG) * d, d); }
     la.lookAt(look);
@@ -585,12 +585,23 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       .map((j) => ({ j, ends: [...vrm.springBoneManager.joints].filter((x) => x.bone.parent === j.bone), rest: j._initialLocalRotation.clone(), leg: j.bone.parent, legRest: j.bone.parent.quaternion.clone().invert(), at: j.bone.position.clone(), way: /Front/.test(j.bone.name) ? 1 : /Back/.test(j.bone.name) ? -1 : 0 }));
     for (const j of vrm.springBoneManager?.joints || []) if (/_Skirt/.test(j.bone.name)) { j.settings.stiffness = 2; j.settings.dragForce = 0.35; } // so it keeps up with a step and doesn't kick up after it
   }
-  const LAPS = { along: 0.09, down: -0.025, tip: 0.57 }, smooth01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const DRAPE = (way) => (way > 0 ? 1 : way ? 0.3 : 0.55), LAPS = { along: 0.09, down: -0.025, tip: 0.57 }, smooth01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  // down low, her shirt's hem goes more with her hips than with her thighs, or it shows below them
+  let hem = null; const TUCK = 0.28;
+  function tuckHem(on) {
+    if (hem === null) { hem = false; vrm.scene.traverse((o) => { if (o.isSkinnedMesh && /^N00_007_02_Tops/.test([o.material].flat()[0].name)) hem = o; });
+      if (hem) { const { skinIndex: bones, skinWeight: at } = hem.geometry.attributes, to = at.clone(), names = hem.skeleton.bones.map((b) => b.name);
+        for (let i = 0; i < to.count; i++) { let mine = -1, moved = 0; for (let k = 0; k < 4; k++) if (/_C_Hips$/.test(names[bones.getComponent(i, k)]) && at.getComponent(i, k) > 0) mine = k;
+          if (mine >= 0) { for (let k = 0; k < 4; k++) if (/_UpperLeg$/.test(names[bones.getComponent(i, k)])) { const w = at.getComponent(i, k) * TUCK; to.setComponent(i, k, at.getComponent(i, k) - w); moved += w; } to.setComponent(i, mine, at.getComponent(i, mine) + moved); } }
+        hem = { own: at, high: to, geometry: hem.geometry }; } }
+    if (hem) hem.geometry.setAttribute('skinWeight', on ? hem.high : hem.own);
+  }
   function drapeSkirt() {
+    if (sit?.now.squat ? hem?.on !== true : hem?.on) { tuckHem(!!sit?.now.squat); if (hem) hem.on = !!sit?.now.squat; }
     for (const { j, ends, at, rest, leg, legRest, way } of skirt) {
       undo.copy(legRest).multiply(leg.quaternion); down.set(0, -1, 0).applyQuaternion(undo);
-      const push = Math.max(0, Math.min(1, 0.5 + down.z * way * 4)), hang = way ? 0.15 + 0.85 * push : 0.35 + 0.4 * Math.min(1, Math.abs(down.z) * 3), k = hang + (1 - hang) * (sit?.now.low || 0); // on a seat she sits on the back of it
-      const on = sit?.now.low || 0; j.bone.position.set(at.x, at.y - on * (way < 0 ? 0 : LAPS.along), at.z - (way > 0 ? on * LAPS.down : 0)); // and it reaches further along her legs, lying on them
+      const push = Math.max(0, Math.min(1, 0.5 + down.z * way * 4)), hang = way ? 0.15 + 0.85 * push : 0.35 + 0.4 * Math.min(1, Math.abs(down.z) * 3), k = hang + (1 - hang) * (sit?.now.squat ? DRAPE(way) * sit.now.low : sit?.now.low || 0); // on a seat she sits on the back of it
+      const on = (sit?.now.low || 0) * (sit?.now.squat ? DRAPE(way) : 1); j.bone.position.set(at.x, at.y - on * (way < 0 ? 0 : LAPS.along), at.z - (way > 0 ? on * LAPS.down : 0)); // and it reaches further along her legs, lying on them
       const firm = sit ? smooth01(sit.now.low * 4) : 0; for (const x of [j, ...ends]) { x.settings.stiffness = 2 + 40 * firm; x.settings.dragForce = 0.35 + 0.6 * firm; } // or the front would swing through her legs as she goes down
       part.identity().slerp(undo, k); j._initialLocalRotation.copy(undo.invert()).multiply(part); if (on && way > 0) j._initialLocalRotation.multiply(part.setFromAxisAngle(aside.set(1, 0, 0), LAPS.tip * on)); j._initialLocalRotation.multiply(rest);
     }
@@ -609,12 +620,13 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     you.copy(space.eyes()); const flat = Math.hypot(you.x, you.z), off = Math.atan2(Math.sin(Math.atan2(you.x, you.z) - yaw), Math.cos(Math.atan2(you.x, you.z) - yaw)), seen = Math.abs(off) < (trip?.steer ? 2.1 : legsGo > 0.3 ? 1.35 : 2.2) && flat > 0.15 && (!trip?.steer || glance(dt));
     // her head follows you as far as a neck goes; when you walk around her, she steps round to face you
     const up = Math.atan2(you.y - frameY - 0.06 + (sit ? sit.now.low * (STANDS - sit.now.height) : 0), Math.max(0.3, flat));
-    aimYaw = ease(aimYaw, seen ? Math.max(-1.15, Math.min(1.15, off)) : 0, 0.28, dt);
-    camTilt = ease(camTilt, seen ? Math.max(-TILT, Math.min(TILT, up)) : 0, 0.3, dt); aimPitch = ease(aimPitch, seen ? Math.max(-0.5, Math.min(0.6, up)) * 0.75 : 0, 0.3, dt);
+    const free = seen && !(sit?.now.look > 0.2);
+    aimYaw = ease(aimYaw, free ? Math.max(-1.15, Math.min(1.15, off)) : 0, 0.28, dt);
+    camTilt = ease(camTilt, free ? Math.max(-TILT, Math.min(TILT, up)) : 0, 0.3, dt); aimPitch = ease(aimPitch, free ? Math.max(-0.5, Math.min(0.6, up)) * 0.75 : 0, 0.3, dt);
     turnWait = !trip && !sit && Math.abs(off) > 0.75 && flat > 0.35 ? turnWait + dt : 0;
     if (turnWait > 0.7) walkTo(spotNow.x, spotNow.z);
     hung = Math.min(seat ? hung : 1, 1 - (trip?.now.arms || 0)); // on her way to a seat her hands stay by her sides
-    if (seat && !trip && !after && !sit) { sit = makeSit(seat.height, hung); seat = null; }
+    if (seat && !trip && !after && !sit) { sit = seat.squat ? makeSquat(hung) : makeSit(seat.height, hung); seat = null; }
     if (sit) { sit.step(dt); if (sit.over) sit = null; }
   }
   // Going along with you, she watches the way ahead. While you look at her she turns to you, and now and then back to the way.
@@ -640,6 +652,13 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function sitOn(x, z, h, height = 0.45, jog = false) {
     if (!walker) return false;
     walkTo(x + Math.sin(h) * SEAT.back, z + Math.cos(h) * SEAT.back, jog, h); seat = { height }; return true;
+  }
+  // half-squats where she stands to look at something on the floor, until squat(false); from a walk, once she's there
+  function squat(on = true) {
+    if (!on) { if (seat?.squat) seat = null; if (sit?.now.squat) sit.stand(); return true; }
+    if (!walker || sit && !sit.now.squat) return false;
+    if (!sit) seat = { squat: true }; else if (sit.leaving) return false;
+    return true;
   }
   function putAt(x, z, h) { trip = null; after = null; sit = seat = null; legsGo = 0; Object.assign(spotNow, { x, z, h }); }
   // one picture of her in the room; draws nothing but her and her shadow
@@ -679,6 +698,6 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  const inRoom = space && { frame, stroll, rescale, get strolling() { return !!trip?.steer; }, walkTo, sitOn, standUp: () => sit?.stand(), get sitting() { return !!sit; }, putAt, spot: spotNow, rig, camera, renderer, scene, headAt: () => frameY, get walking() { return !!trip; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
+  const inRoom = space && { frame, stroll, rescale, get strolling() { return !!trip?.steer; }, walkTo, sitOn, standUp: () => sit?.stand(), get sitting() { return !!sit && !sit.now.squat; }, squat, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, headAt: () => frameY, get walking() { return !!trip; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on };
   return space ? Object.defineProperties(all, Object.getOwnPropertyDescriptors(inRoom)) : all; // not a spread: that would read each getter once and keep it
 }
