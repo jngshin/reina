@@ -8,10 +8,10 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227090429';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227090429';
-import { findSeat, slide } from './seat.js?v=20261227090429';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely } from './steady.js?v=20261227090429';
+import { makeWalk } from './walk.js?v=20261227092049';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227092049';
+import { findSeat, slide } from './seat.js?v=20261227092049';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely } from './steady.js?v=20261227092049';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -29,7 +29,7 @@ export function makeSpace({ width, height, note }) {
   // A camera alone can't tell a small room from a big one. What sets the size is how high above the floor the phone was when it
   // started: the tracking takes that as EYE, and this turns it into the real height, so she comes out at her own. Kept for next time.
   // The first guess is standing or sitting. As soon as the phone has moved a bit, the ruler knows, and corrects it (measured()).
-  const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }, set = {}; try { const was = JSON.parse(localStorage[HOLD] || '{}'); for (const k in held) if (was[k] > 0.5 && was[k] < 2.6 && (was.set?.[k] || likely(k, was[k]))) { held[k] = was[k]; if (was.set?.[k]) set[k] = 1; } } catch (_) {} // set: by hand, with the slider
+  const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }, set = {}; try { const was = JSON.parse(localStorage[HOLD] || '{}'); for (const k in held) if (was[k] > 0.5 && was[k] < 2.6 && (was.set?.[k] || was.v === 2 && likely(k, was[k]))) { held[k] = was[k]; if (was.set?.[k]) set[k] = 1; } } catch (_) {} // set: by hand, with the slider. v: before 2 the ruler believed too much, so what it left behind is dropped
   function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
   const steady = makeSteady(width, height), ruler = makeRuler(), ground = makeGround(), trust = makeTrust(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null, jogs = false, pace = null;
   const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (pace && Number.isFinite(a?.x)) bearing.shook(now() / 1000, [a.x, a.y, a.z]); if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
@@ -47,7 +47,7 @@ export function makeSpace({ width, height, note }) {
     const k = placed ? 1 - Math.exp(-dt / 0.5) : 1; resize(size * (toSize / size) ** k); if (Math.abs(toSize / size - 1) < 0.004) { toSize = 0; keep(); }
   }
   function resize(s) { const was = size; size = Math.min(2.8, Math.max(0.6, s)); if (placed && size !== was) { her.rescale(was / size); pace?.scale(was / size); } }
-  function keep() { held[posture] = (base || EYE) / size; if (byHand) set[posture] = 1; else delete set[posture]; try { localStorage[HOLD] = JSON.stringify({ ...held, set }); } catch (_) {} }
+  function keep() { held[posture] = (base || EYE) / size; if (byHand) set[posture] = 1; else delete set[posture]; try { localStorage[HOLD] = JSON.stringify({ ...held, set, v: 2 }); } catch (_) {} }
   // the tremble of the hand, taken out of the room and her together; what holds still is whatever is as far off as she is
   function hush(dt) {
     const m = her.camera.projectionMatrix.elements, s = her.spot, c = her.camera.position, far = placed ? Math.max(0.8, Math.min(6, Math.hypot(s.x - c.x, s.z - c.z))) * size : FIRST;
