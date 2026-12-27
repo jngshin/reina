@@ -8,9 +8,10 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227020311';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227020311';
-import { makeSteady, makeRuler, makeGround } from './steady.js?v=20261227020311';
+import { makeWalk } from './walk.js?v=20261227021811';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227021811';
+import { findSeat, slide } from './seat.js?v=20261227021811';
+import { makeSteady, makeRuler, makeGround } from './steady.js?v=20261227021811';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -78,7 +79,7 @@ export function makeSpace({ width, height, note }) {
     const v = vec.V.set(a.x, a.y, a.z).applyQuaternion(seat.q).applyAxisAngle(vec.O.set(0, 1, 0), seat.round || 0), k = 1 - Math.exp(-dt / 0.4), calmly = (x) => Math.sign(x) * Math.max(0, Math.min(5, Math.abs(x)) - 0.15);
     push.side += (calmly(v.x) - push.side) * k; push.ahead += (calmly(v.z) - push.ahead) * k;
   }
-  function beside(on) { if (!!on === !!pace || on && seat) return; pace = on ? makePace() : null; if (!on) her?.stroll(null); }
+  function beside(on) { if (!!on === !!pace || on && seat) return; pace = on ? makePace() : null; if (on) her?.standUp(); if (!on) her?.stroll(null); }
   function aim() { const c = her.camera; c.position.set(eye.x / size, (eye.y - floor) / size, eye.z / size); if (eye.q) c.quaternion.copy(eye.q); c.updateMatrixWorld(true); }
   function forward() { vec.D.set(0, 0, -1).applyQuaternion(her.camera.quaternion); const l = Math.hypot(vec.D.x, vec.D.z) || 1; return [vec.D.x / l, vec.D.z / l]; }
   function put(d = FIRST) { // straight ahead of you, facing you
@@ -88,11 +89,28 @@ export function makeSpace({ width, height, note }) {
   function floorAt(o, d) { if (d.y > -0.03) return null; const k = -o.y / d.y, x = o.x + d.x * k, z = o.z + d.z * k; return Math.hypot(x - o.x, z - o.z) < 9 ? { x, z } : null; }
   // a touch at (u, v), each 0 to 1 across and down the picture: {on: 'her'} , {on: 'floor', x, z} or null
   function touch(u, v) {
-    if (!placed) return null; if (seat) return { on: 'her' }; if (calm) { const x = (u - 0.5) * width / calm.zoom, y = (v - 0.5) * height / calm.zoom, s = Math.sin(calm.roll), k = Math.cos(calm.roll); u = 0.5 + ((x - calm.x) * k + (y - calm.y) * s) / width; v = 0.5 + ((y - calm.y) * k - (x - calm.x) * s) / height; }
-    const c = her.camera, o = vec.O.copy(c.position), d = vec.D.set(u * 2 - 1, 1 - v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(c.quaternion).normalize();
-    return hit(o, d);
+    if (!placed) return null; if (seat) return { on: 'her' }; const o = vec.O.copy(her.camera.position); return hit(o, ray(u, v));
+  }
+  function ray(u, v, d = vec.D) { // the line from the camera through a place in the picture
+    if (calm) { const x = (u - 0.5) * width / calm.zoom, y = (v - 0.5) * height / calm.zoom, s = Math.sin(calm.roll), k = Math.cos(calm.roll); u = 0.5 + ((x - calm.x) * k + (y - calm.y) * s) / width; v = 0.5 + ((y - calm.y) * k - (x - calm.x) * s) / height; }
+    const c = her.camera; return d.set(u * 2 - 1, 1 - v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(c.quaternion).normalize();
+  }
+  /* ---------- sitting down on something of yours ---------- */
+  const spots = () => (map || []).map(({ position: p, confidence }) => ({ x: p.x / size, y: (p.y - floor) / size, z: p.z / size, w: 0.3 + (confidence || 0) }));
+  function sitAt(u, v) { // on the seat at (u, v) in the picture. 'going', or null
+    if (!placed || seat || session) return null; const s = findSeat(vec.O.copy(her.camera.position), ray(u, v), spots()); if (!s) return null;
+    beside(false); return her.sitOn(s.x, s.z, s.h, s.height, jogs) ? 'going' : null;
+  }
+  function sitDown(where = '') { // asked by voice. 'there': whatever the phone points at. 'on': the one she had, or else that. '': the one she had, or she asks which
+    if (!placed || seat || session) return ''; if (her.sitting) return 'there'; if (her.seating) return 'going';
+    const c = her.chair; if (where === 'there' || where && !c) return sitAt(0.5, 0.5) || 'which'; if (!c) return 'which'; beside(false); her.sitOn(c.x, c.z, c.h, c.height, jogs); return 'going';
+  }
+  function nudge(p) { // turn, height: as they are to be. from, to: a finger's way over the picture
+    if (!her?.sitting) return; const c = her.chair, s = { ...c, ...(p.h !== undefined && { h: p.h }), ...(p.height && { height: p.height }) };
+    if (p.from) { const m = slide(vec.O.copy(her.camera.position), ray(...p.from, vec.V), ray(...p.to), c.height); if (m) { s.x += m.x; s.z += m.z; } } her.settle(s);
   }
   function hit(o, d) {
+    if (her.sitting) { const s = her.chair, l = d.x * d.x + d.z * d.z, k = l ? ((s.x - o.x) * d.x + (s.z - o.z) * d.z) / l : 0, y = o.y + d.y * k; if (k > 0 && Math.hypot(o.x + d.x * k - s.x, o.z + d.z * k - s.z) < 0.27 && y > s.height - 0.1 && y < s.height + 0.95) return { on: 'her' }; }
     const s = her.spot, l = d.x * d.x + d.z * d.z, k = l ? ((s.x - o.x) * d.x + (s.z - o.z) * d.z) / l : 0; // how near the line passes her
     if (k > 0 && Math.hypot(o.x + d.x * k - s.x, o.z + d.z * k - s.z) < 0.27) { const y = o.y + d.y * k; if (y > 0.12 && y < her.headAt() + 0.3) return { on: 'her' }; }
     const f = floorAt(o, d); return f && { on: 'floor', ...f };
@@ -240,13 +258,14 @@ export function makeSpace({ width, height, note }) {
     view, wear, begin, load, touch, go, near, light, hasHeadset,
     get jogs() { return jogs; }, set jogs(on) { jogs = !!on; }, // while it's on she jogs wherever she's sent
     get beside() { return !!pace; }, set beside(on) { beside(on); }, get besideNow() { return pace && { side: pace.side }; },
+    sitAt, sitDown, nudge, get chair() { return her?.chair || null; }, get sitting() { return !!her?.sitting; }, get seating() { return !!her?.seating; }, getUp() { her?.standUp(); },
     ride, seatAt, get seat() { return seat; }, get canRide() { return !!her?.ride; },
     get canSquat() { return !!her?.squat; }, get squatting() { return !!her?.squatting; }, squat(on) { if (on) beside(false); return !!her?.squat?.(on); }, // half down, to look closely at the floor in front of her
     get feed() { return feed; }, get kind() { return kind; }, get placed() { return placed; }, get steady() { return tracking === 'NORMAL'; }, get size() { return size; },
     fit(s) { // her size in the picture; her feet stay where they are
       byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, frames, behind, byHand, fine: +fine.toFixed(2) }; },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting }, frames, behind, byHand, fine: +fine.toFixed(2) }; },
     restart,
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something

@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227020311';
-import { makeSpace } from './space.js?v=20261227020311';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227020311';
+import { makeFire, flame } from './fire.js?v=20261227021811';
+import { makeSpace } from './space.js?v=20261227021811';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227021811';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -299,7 +299,7 @@ export function startHud(app) {
   const bCam = button('Camera', () => app.camera(null)), bVid = button('Use a video', () => pick.click());
   const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', toggle), bWorn = button('Through glasses', () => { worn = !worn; try { localStorage.setItem(WORN, worn ? '1' : '0'); } catch (_) {} }), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', list); bTakes.hidden = true;
   const count = () => store.list().then((l) => { bTakes.textContent = `Takes (${l.length})`; bTakes.dataset.n = l.length; }).catch((e) => app.note('takes', e)); count();
-  bRec.classList.add('filmRec'); let jog = null, squat = null, beside = null, seatB = null;
+  bRec.classList.add('filmRec'); let jog = null, squat = null, beside = null, seatB = null, sitB = null, chairB = null;
   /* ---------- the "Move her" panel: drag her on the picture, pinch or slide for size, and how much of her shows ---------- */
   const panel = document.createElement('div'); panel.className = 'filmPlace'; panel.hidden = true; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Move Reina');
   const zones = document.createElement('div'); zones.className = 'filmZones'; zones.hidden = true; zones.innerHTML = '<i></i><b></b><span>apps cover this</span>';
@@ -347,7 +347,9 @@ export function startHud(app) {
     // her moves, also while recording (the video is the picture alone, so no button is ever in it): Jog stays on until it's tapped again, Squat until she's told to get up or sent somewhere
     jog = button('Jog', () => { space.jogs = !space.jogs; if (space.jogs) api.tell('Tap the floor and she jogs there.'); }); squat = button('Squat', () => space.squat(!space.squatting));
     beside = button('With me', () => { space.beside = !space.beside; if (space.beside) api.tell('Start walking. She stays beside you, and jogs when you do. Tap the floor on your other side to move her there.'); });
-    for (const b of [jog, squat, beside]) { b.classList.add('filmMove'); b.hidden = true; } bRec.after(jog, beside, squat);
+    let picking = false; const pickSeat = (on) => { picking = on; api.tell(on ? 'Tap the middle of a chair or couch, right where she should sit.' : ''); };
+    sitB = button('Sit', () => { if (space.sitting || space.seating) space.getUp(); else pickSeat(!picking); }); Object.defineProperty(sitB, 'on', { get: () => picking || space.sitting || space.seating });
+    for (const b of [jog, squat, beside, sitB]) { b.classList.add('filmMove'); b.hidden = true; } bRec.after(jog, beside, squat, sitB);
     const card = document.createElement('div'); card.className = 'spaceStart'; card.innerHTML = '<h1>Reina, in your room</h1><p></p><div><button type="button" class="ib"></button><button type="button" class="ib" hidden></button><button type="button" class="ib ride" hidden>Passenger seat</button></div><small>Room tracking by 8th Wall, © 2026 Niantic Spatial, Inc., provided as is under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License</a>.</small>';
     const say = card.querySelector('p'), [start, seated, riding] = card.querySelectorAll('button'), both = (a, b = '') => { start.textContent = a; seated.textContent = b; seated.hidden = riding.hidden = !b; start.disabled = seated.disabled = false; }; document.body.append(card); bar.hidden = true;
     const phone = matchMedia('(pointer:coarse)').matches, why = 'Point your phone at an open bit of floor, about two big steps away. She’ll stand there. Are you standing or sitting? That sets her height. In a parked car, put the phone in a mount that faces the passenger seat.';
@@ -362,6 +364,12 @@ export function startHud(app) {
     const sides = () => { faces.value = space.seat?.turn ?? 0; other.textContent = space.seat?.side === 'left' ? 'Seat on the right' : 'Seat on the left'; }; other.onclick = () => { space.ride(space.seat?.side === 'left' ? 'right' : 'left'); sides(); };
     const board = () => { clearInterval(look); space.ride(); bar.hidden = true; api.tell('Hold on, she’s getting in…'); look = setInterval(() => { if (!space.placed || !app.ready()) return; clearInterval(look); api.tell(''); sides(); belt.hidden = false; over.hidden = false; }, 300); };
     buckled.onclick = () => { belt.hidden = true; bar.hidden = false; if (!app.live()) app.talk(); api.tell('She’s buckled in and listening. Just talk. Leave the phone alone while you drive.'); };
+    // the seat she's on: nobody told her how high it is or where it faces, so it can be put right by hand
+    const cosy = document.createElement('div'); cosy.className = 'filmPlace'; cosy.hidden = true; cosy.setAttribute('role', 'group'); cosy.setAttribute('aria-label', 'Where she sits');
+    cosy.innerHTML = '<p>Drag her to where she should sit.</p><label><span>Turn</span><input type="range" min="-180" max="180" step="1" aria-label="Which way she faces"><small>left to right</small></label><label><span>Seat</span><input type="range" min="0.2" max="0.8" step="0.005" aria-label="How high the seat is"><small>low to high</small></label><div class="row"><button type="button" class="ib done">Done</button></div>'; document.body.append(cosy);
+    const [turnS, highS] = cosy.querySelectorAll('input'); let faced = 0; turnS.oninput = () => space.nudge({ h: faced + turnS.value * Math.PI / 180 }); highS.oninput = () => space.nudge({ height: +highS.value });
+    const cosyOff = () => { cosy.hidden = true; bar.hidden = false; }; cosy.querySelector('button').onclick = cosyOff;
+    chairB = button('Move her', () => { if (!space.sitting) return; faced = space.chair.h; turnS.value = 0; highS.value = space.chair.height; api.tell(''); cosy.hidden = false; bar.hidden = true; }); chairB.hidden = true; chairB.classList.add('filmMove'); squat.after(chairB);
     seatB = button('Move her', () => { sides(); belt.hidden = false; bar.hidden = true; }); seatB.hidden = true;
     start.onclick = () => go('stand'); seated.onclick = () => go('sit'); riding.onclick = () => go('ride');
     const go = (how) => {
@@ -372,7 +380,7 @@ export function startHud(app) {
         .finally(() => { if (!card.hidden) both('I’m standing', 'I’m sitting'); });
     };
     space.on({ frame: draw, state() { if (!space.kind) { card.hidden = false; bar.hidden = true; both('Step into the room'); } }, tap: (h) => { if (h?.on === 'her') { if (busy()) app.interrupt(); else app.talk(); } else if (h) space.go(h.x, h.z); } });
-    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
+    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.sit = (where) => { const s = space.sitDown(where); if (s === 'going') api.tell('If she’s not quite on it once she sits, tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
     api.room = () => space.log; Object.defineProperty(api, 'riding', { get: () => !!space.seat });
     // her height: one slider, and her feet stay put. It is remembered, for standing and for sitting
     const sizer = document.createElement('div'); sizer.className = 'filmPlace'; sizer.hidden = true; sizer.setAttribute('role', 'group'); sizer.setAttribute('aria-label', 'Her height');
@@ -383,8 +391,9 @@ export function startHud(app) {
     const down = new Map(); let two = null, moved = 0, from = null;
     const pair = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
     out.addEventListener('pointerdown', (e) => { e.preventDefault(); down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size === 1) { moved = 0; from = [e.clientX, e.clientY]; } else if (down.size === 2) { moved = 99; two = { d: pair(), size: space.size, far: space.seat?.d }; } });
-    out.addEventListener('pointermove', (e) => { if (!down.has(e.pointerId)) return; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (space.seat) { if (belt.hidden) return; if (down.size === 2 && two) space.seatAt({ d: two.far * two.d / pair() }); else if (held) { const r = out.getBoundingClientRect(); space.seatAt({ u: space.seat.u + (e.clientX - held[0]) / Math.max(r.width, r.height * W / H), v: space.seat.v + (e.clientY - held[1]) / Math.max(r.height, r.width * H / W) }); } held = down.size === 1 ? [e.clientX, e.clientY] : null; moved = 99; return; } if (down.size === 2 && two) { space.fit(two.size * pair() / two.d); range.value = Math.log2(space.size); } else if (from) moved = Math.max(moved, Math.hypot(e.clientX - from[0], e.clientY - from[1])); });
-    const end = (e) => { held = null; if (!down.delete(e.pointerId)) return; if (down.size) { two = null; return; } if (e.type === 'pointerup' && moved < 14) { const r = out.getBoundingClientRect(), k = Math.max(r.width / W, r.height / H), h = space.touch(((e.clientX - r.left - r.width / 2) / k + W / 2) / W, ((e.clientY - r.top - r.height / 2) / k + H / 2) / H); if (h?.on === 'her') { if (busy()) app.interrupt(); else if (!app.live()) app.talk(); } else if (h) { space.go(h.x, h.z); ring(e.clientX, e.clientY); } } };
+    out.addEventListener('pointermove', (e) => { if (!down.has(e.pointerId)) return; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (space.seat) { if (belt.hidden) return; if (down.size === 2 && two) space.seatAt({ d: two.far * two.d / pair() }); else if (held) { const r = out.getBoundingClientRect(); space.seatAt({ u: space.seat.u + (e.clientX - held[0]) / Math.max(r.width, r.height * W / H), v: space.seat.v + (e.clientY - held[1]) / Math.max(r.height, r.width * H / W) }); } held = down.size === 1 ? [e.clientX, e.clientY] : null; moved = 99; return; } if (!cosy.hidden) { if (down.size === 1 && held) space.nudge({ from: onPic(...held), to: onPic(e.clientX, e.clientY) }); held = down.size === 1 ? [e.clientX, e.clientY] : null; moved = 99; return; } if (down.size === 2 && two) { space.fit(two.size * pair() / two.d); range.value = Math.log2(space.size); } else if (from) moved = Math.max(moved, Math.hypot(e.clientX - from[0], e.clientY - from[1])); });
+    const onPic = (x, y) => { const r = out.getBoundingClientRect(), k = Math.max(r.width / W, r.height / H); return [((x - r.left - r.width / 2) / k + W / 2) / W, ((y - r.top - r.height / 2) / k + H / 2) / H]; }; // a place on the screen, as part of the picture
+    const end = (e) => { held = null; if (!down.delete(e.pointerId)) return; if (down.size) { two = null; return; } if (e.type === 'pointerup' && moved < 14) { const p = onPic(e.clientX, e.clientY); if (!cosy.hidden) return; if (picking) { if (space.sitAt(...p)) { pickSeat(false); ring(e.clientX, e.clientY); api.tell('If she’s not quite on it once she sits, tap Move her.'); } else api.tell('That’s too far off. Tap the seat itself, from a few steps away.'); return; } const h = space.touch(...p); if (h?.on === 'her') { if (busy()) app.interrupt(); else if (!app.live()) app.talk(); } else if (h) { space.go(h.x, h.z); ring(e.clientX, e.clientY); } } };
     out.addEventListener('pointerup', end); out.addEventListener('pointercancel', end);
     const ring = (x, y) => { const r = document.createElement('i'); r.className = 'spaceTap'; r.style.left = x + 'px'; r.style.top = y + 'px'; document.body.append(r); setTimeout(() => r.remove(), 700); };
   }
@@ -458,8 +467,8 @@ export function startHud(app) {
     bRec.textContent = rec ? `Stop ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : wanted ? 'Starting…' : 'Record'; bRec.classList.toggle('on', !!rec);
     const p = app.phase(); bTalk.textContent = busy() ? 'Cut in' : app.live() ? (p === 'listening' ? 'Listening' : 'Talking') : 'Talk'; bTalk.setAttribute('aria-pressed', app.live());
     bWorn.setAttribute('aria-pressed', worn); bWorn.hidden = !!rec;
-    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (SPACE) { const car = !!space.seat; seatB.hidden = !car || !!rec; jog.hidden = !space.placed || car; beside.hidden = !space.placed || car || space.kind !== 'phone'; beside.setAttribute('aria-pressed', space.beside); squat.hidden = !space.placed || car || !space.canSquat; jog.setAttribute('aria-pressed', space.jogs); squat.setAttribute('aria-pressed', space.squatting); squat.textContent = space.squatting ? 'Get up' : 'Squat'; }
-    if (SPACE) for (const b of bar.children) if (b !== bRec && b !== bTalk && b !== jog && b !== squat && b !== beside && b !== seatB) { if (rec) b.hidden = true; else if (b.dataset.room) b.hidden = !space.placed || !!space.seat && b.textContent !== 'Start over'; } if (bRoom) bRoom.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
+    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (SPACE) { const car = !!space.seat; seatB.hidden = !car || !!rec; jog.hidden = !space.placed || car; beside.hidden = !space.placed || car || space.kind !== 'phone'; beside.setAttribute('aria-pressed', space.beside); squat.hidden = !space.placed || car || !space.canSquat || space.sitting; sitB.hidden = !space.placed || car || space.kind === 'headset' || space.squatting; sitB.textContent = space.sitting ? 'Get up' : 'Sit'; sitB.setAttribute('aria-pressed', sitB.on); chairB.hidden = !space.sitting; jog.setAttribute('aria-pressed', space.jogs); squat.setAttribute('aria-pressed', space.squatting); squat.textContent = space.squatting ? 'Get up' : 'Squat'; }
+    if (SPACE) for (const b of bar.children) if (b !== bRec && b !== bTalk && b !== jog && b !== squat && b !== beside && b !== seatB && b !== sitB && b !== chairB) { if (rec) b.hidden = true; else if (b.dataset.room) b.hidden = !space.placed || !!space.seat && b.textContent !== 'Start over'; } if (bRoom) bRoom.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
   }, 200);
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) rec.stop(); }); // keep what was filmed
   document.addEventListener('keydown', (e) => {
