@@ -42,6 +42,15 @@ export const POSES = {
   wide: { at: [-0.150, -0.005, 0.135], elbow: [-0.55, -1, -0.2], fingers: [-0.05, 0.85, 0.4], palm: [0.95, 0.1, 0.3], shape: { curl: [0.06, 0.15, 0.21, 0.12], fan: 0.35, thumb: [0, 0, 0], thumbAt: OUT } },
 };
 
+// How her arms rest while she stands, under everything above. Places are from her hips and turn with her.
+const SOFT = { curl: [0.14, 0.2, 0.26, 0.28], fan: 0.05, thumb: [0.45, 0.35, 0.3] };
+export const RESTS = {
+  behind: { from: 'hips', back: true, at: [-0.075, 0.02, -0.16], elbow: [-1, 0, -0.4], fingers: [0.8, -0.55, -0.1], palm: [0, 0.1, -1], shape: SOFT },
+  lap: { from: 'hips', at: [-0.045, 0.09, 0.165], elbow: [-0.8, -0.4, -0.6], fingers: [0.72, -0.12, 0.6], palm: [0, -1, 0.1], shape: SOFT }, // one hand over the other
+  knee: { from: 'UpperLeg', at: [-0.008, -0.285, 0.1], elbow: [-0.6, -0.25, -0.6], fingers: [0.2, -0.3, 0.92], palm: [0, -0.96, -0.28], shape: SOFT }, // on her own knee
+  under: { from: 'hips', at: [-0.045, 0.066, 0.18], elbow: [-0.8, -0.4, -0.6], fingers: [0.78, -0.1, 0.5], palm: [0, -1, 0.1], shape: SOFT },
+};
+
 /* ---------- bones ---------- */
 const BEND = 0.75;
 const FINGERS = ['Index', 'Middle', 'Ring', 'Little'], FAN = [0.16, 0.03, -0.1, -0.24];
@@ -59,7 +68,8 @@ export function makeHands(THREE, bone) {
     return [...out, ...(h.thumbAt || [front * 0.5, -over * 0.5, front * 0.5, -(over * 0.45 + bend * 0.5), -bend * 1.1]), ...(h.lean || [0, 0, 0, 0])];
   };
   const bends = (c) => [c * 1.35, c * 1.75, c * Math.min(1.05, 0.45 + c)]; // the ends stay long until the finger really curls
-  const loose = flat(LOOSE);
+  const closed = flat({ curl: [0.8, 0.86, 0.9, 0.9], fan: 0, thumb: [0.5, 0.45, 0.4], thumbAt: [0.4, -0.35, 0.3, -0.4, -0.35] });
+  const loose = flat(LOOSE), carried = flat({ ...SOFT, curl: [0.2, 0.31, 0.38, 0.42], thumbAt: [0.3, -0.35, 0.15, -0.25, -0.25] }); // carried: while she walks, the thumb along her hand
   const phase = Array.from({ length: 16 }, () => Math.random() * 6.283);
   const now = { left: loose.slice(), right: loose.slice() }, vel = { left: loose.map(() => 0), right: loose.map(() => 0) };
   let t = 0;
@@ -67,7 +77,7 @@ export function makeHands(THREE, bone) {
 
   // Fingers: each eases toward the shape on its own, the index first and the little finger last, and they trail a little
   // behind the hand as it moves (drag), so a gesture runs out through the fingertips. When nothing is asked of them they hang loose, drift a little, and now and then one of them moves.
-  function fingers(side, shape, w, dt, drag = 0) {
+  function fingers(side, loose, shape, w, dt, drag = 0) {
     const s = side === 'right' ? -1 : 1, i0 = side === 'right' ? 8 : 0, a = now[side], v = vel[side], g = shape ? flat(shape) : loose, st = stir[side];
     st.at -= dt; st.x += dt;
     if (st.at <= 0) { st.at = 4 + Math.random() * 9; st.x = 0; st.f = Math.floor(Math.random() * 4); st.size = 0.07 + Math.random() * 0.1; }
@@ -99,19 +109,20 @@ export function makeHands(THREE, bone) {
 
   // call with the body facing forward (no spin) and its pose for this frame already set
   // p: {at, elbow, fingers, palm} as vectors in space, w: how far into the gesture
-  function reach(root, side, p, w, free, swing = 0.05) {
+  function reach(root, side, p, w, free, swing = 0.05, back = false, round = 0) { // back: the shoulder goes back instead of forward. round: coming from behind her, how far out it passes her side
     const right = side === 'right', s = right ? -1 : 1, up = bone(side + 'UpperArm'), lo = bone(side + 'LowerArm'), hd = bone(side + 'Hand');
     if (!up || !lo || !hd) return;
-    const sh = bone(side + 'Shoulder'); if (sh) sh.rotation.y = -s * 0.3 * w; // the shoulder comes forward too, or the sleeve pinches at the armpit
+    const sh = bone(side + 'Shoulder'); if (sh) sh.rotation.y = back ? s * 0.25 * w : sh.rotation.y * (1 - w) - s * 0.3 * w; // the shoulder comes forward too, or the sleeve pinches at the armpit
     root.updateMatrixWorld(true);
     const A = up.getWorldPosition(V()), a = lo.position.length(), b = hd.position.length();
     // The hand travels from her side in a shallow arc in front of her; mixing the joints' angles instead would swing the arm out sideways.
-    const from = hd.getWorldPosition(V()), was = hd.getWorldQuaternion(Q());
-    const way = from.lerp(p.at, w); way.z += Math.sin(Math.min(1, w) * Math.PI) * swing; // further out for hands that end up close to her, so that the arm clears her jacket on the way
+    const elbow = lo.getWorldPosition(V()).sub(A), from = hd.getWorldPosition(V()), was = hd.getWorldQuaternion(Q());
+    const past = round && V(A.x + s * round, (from.y + p.at.y) / 2, A.z + 0.06); // beside her, so the hand goes around her and not through her jacket
+    const way = from.lerp(p.at, w); if (past) way.addScaledVector(past.sub(hd.getWorldPosition(V()).lerp(p.at, 0.5)), 2 * w * (1 - w)); way.z += Math.sin(Math.min(1, w) * Math.PI) * swing; // further out for hands that end up close to her, so that the arm clears her jacket on the way
     way.x += s * Math.sin(Math.min(1, w * 2.2) * Math.PI) * 0.025; // and a little out to the side as it passes her hip
     const d = way.sub(A), len = Math.min(d.length(), (a + b) * 0.995); d.normalize();
     const x = (a * a - b * b + len * len) / (2 * len), y = Math.sqrt(Math.max(0, a * a - x * x));
-    const pole = V(-0.25 * -s, -0.2, -1).lerp(p.elbow, w); pole.addScaledVector(d, -pole.dot(d)).normalize();
+    const pole = (round ? elbow.normalize() : V(-0.25 * -s, -0.2, -1)).lerp(p.elbow, w); pole.addScaledVector(d, -pole.dot(d)).normalize();
     const E = A.clone().addScaledVector(d, x).addScaledVector(pole, y), H = A.clone().addScaledVector(d, len);
     const upX = E.clone().sub(A).multiplyScalar(s), loX = H.clone().sub(E).multiplyScalar(s), fwd = V(0, 0, 1);
     // a wrist only bends so far, and past that you could see up her sleeve
@@ -123,7 +134,14 @@ export function makeHands(THREE, bone) {
     const plain = basis(loX, V().crossVectors(fwd, loX)), twisted = basis(loX, V(0, 1, 0).applyQuaternion(mid));
     const ql = plain.slerp(twisted, 0.5);
     // the wrist turns a little after the arm has set off
-    const ease = smooth(w / 0.22);
+    const ease = smooth(w / 0.22), twist = smooth(w / 0.5);
+    if (round) { // coming from behind her the hand keeps exactly to its way, and only the sleeves turn in later
+      for (const [node, x, q] of [[up, upX, qu], [lo, loX, ql]]) {
+        const is = node.getWorldQuaternion(Q()), dir = V(1, 0, 0).applyQuaternion(is);
+        turn(node, Q().setFromUnitVectors(dir, x.clone().normalize()).multiply(is).slerp(q, twist), 1); node.updateMatrixWorld(true);
+      }
+      return turn(hd, mid, 1);
+    }
     turn(up, qu, ease); up.updateMatrixWorld(true); turn(lo, ql, ease); lo.updateMatrixWorld(true); turn(hd, mid, ease);
   }
 
@@ -138,9 +156,12 @@ export function makeHands(THREE, bone) {
 
   // Where a gesture's wrist goes, in space. Going from one gesture straight to the next slides between them.
   const KEYS = ['at', 'elbow', 'fingers', 'palm'], held = { left: null, right: null };
+  function placed(side, pose) {
+    const s = side === 'right' ? -1 : 1, from = bone(pose.from || 'upperChest') || bone(side + pose.from) || bone('chest'), mir = (a) => V(a[0] * -s, a[1], a[2]);
+    return { at: from.localToWorld(mir(pose.at)), elbow: mir(pose.elbow).normalize(), fingers: mir(pose.fingers).normalize(), palm: mir(pose.palm).normalize() };
+  }
   function aim(side, pose, dt, slide) {
-    const s = side === 'right' ? -1 : 1, from = bone(pose.from || 'upperChest') || bone('chest'), mir = (a) => V(a[0] * -s, a[1], a[2]);
-    const goal = { at: from.localToWorld(mir(pose.at)), elbow: mir(pose.elbow).normalize(), fingers: mir(pose.fingers).normalize(), palm: mir(pose.palm).normalize() };
+    const goal = placed(side, pose);
     const h = held[side];
     if (!h || !slide) { held[side] = { ...goal, v: { at: V(), elbow: V(), fingers: V(), palm: V() } }; return held[side]; }
     const r = 10, steps = Math.max(1, Math.ceil(dt * 60)), k = dt / steps;
@@ -150,12 +171,20 @@ export function makeHands(THREE, bone) {
 
   /* arms: {left|right: {name, w, dx, dy, bend, twist}}. dx, dy move the wrist (metres), bend tips the hand forward and
      twist swings it sideways (radians); those carry the small beats on her words. */
-  function update(root, dt, arms) {
+  // base: where her arms rest; how much of that (0 while they swing as she walks)
+  function update(root, dt, arms, base, much = 1, run = false) { // run: she jogs, hands half closed
     t += dt;
     let ready = false;
     for (const side of ['left', 'right']) {
       const a = arms[side], pose = a && POSES[a.name];
       rest(side, pose?.free ? 1 - a.w : 1);
+      const under = base && RESTS[base[side]];
+      const keep = (pose?.free ? 1 - a.w : 1) * much; // where this arm rests; a gesture sets off from there
+      if (under?.at && keep > 0.001) {
+        const p = placed(side, under), hips = (bone(under.from) || bone('hips')).getWorldQuaternion(Q()); hips.normalize();
+        for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips);
+        reach(root, side, p, much < 1 && under.back ? keep * keep * (3 - 2 * keep) : keep, true, 0, under.back, under.back && much < 1 ? 0.16 : 0); ready = false;
+      }
       if (pose && !pose.free && a.w > 0.001) {
         if (!ready) { root.updateMatrixWorld(true); ready = true; }
         const s = side === 'right' ? -1 : 1, p = aim(side, pose, dt, a.w > 0.05), q = {};
@@ -165,10 +194,11 @@ export function makeHands(THREE, bone) {
         if (a.bend) { q.fingers.applyAxisAngle(over, a.bend); q.palm.applyAxisAngle(over, a.bend); }
         if (a.twist) q.fingers.applyAxisAngle(q.palm.clone().normalize(), a.twist * s);
         q.fingers.addScaledVector(flow[side].v, -0.6).normalize();
-        reach(root, side, q, a.w, !!pose.from, pose.swing);
+        const w = Math.min(1, a.w), far = under?.back; // from behind her back the way is longer, so the hand sets off more gently
+        reach(root, side, q, far ? w * w * (3 - 2 * w) : w, !!pose.from, pose.swing, false, far ? 0.16 : 0);
         bone(side + 'Hand')?.updateMatrixWorld(true); if (dt) follow(side, dt);
       } else { held[side] = null; flow[side].p = null; flow[side].v.set(0, 0, 0); flow[side].a.set(0, 0, 0); }
-      fingers(side, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
+      fingers(side, under?.shape && much > 0.5 ? flat(under.shape) : much < 1 ? (run ? closed : carried) : loose, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
     }
   }
   return { update };
@@ -252,7 +282,7 @@ export function makeTalk(rnd = Math.random) {
     }
     const out = { ...STILL, arms: {} };
     for (const side of ['left', 'right']) {
-      const a = arm[side], on = !!act && act.sides.includes(side), r = on ? 8.5 : c.on ? 6 : 7.5; // calm on the way down, a little quicker when you cut in
+      const a = arm[side], on = !!act && act.sides.includes(side), r = on ? 6.6 : c.on ? 5.2 : 5.5; // calm on the way down, a little quicker when you cut in
       const n = Math.max(1, Math.ceil(dt * 60)), h = dt / n;
       for (let i = 0; i < n; i++) { a.v += (r * r * ((on ? 1 : 0) - a.w) - 2 * r * a.v) * h; a.w += a.v * h; }
       if (!on && a.w < 0.002) { a.w = a.v = 0; continue; }

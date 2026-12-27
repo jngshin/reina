@@ -1,0 +1,135 @@
+// Four small tools for the room page (space.js). No 3D library in here, so tests/steady.mjs can run them on their own.
+//   makeSteady  takes the shake of a hand out of the picture. A phone's own camera app does this, a web page's camera doesn't.
+//               The room and Reina are moved as one, so she never slides on the floor.
+//   makeRuler   finds out how big the room really is. The tracking knows the phone's path only up to a scale; the motion sensor
+//               feels the same path in metres. Their ratio is the scale, so nobody has to say how high the phone is held.
+//   makeGround  finds the floor in the points the tracking has mapped. It starts out as a guess, and after a fast turn the
+//               tracking can be a metre off; without this she sinks in, looks too tall, or floats.
+//   makeTrust   notices when the tracking has lost its way. Turn fast, or fill the picture with a plain wall, and it stops
+//               following: the room it reports stands still while you turn, and she's gone from where you left her.
+const turn = (q, v) => { // v turned by the quaternion q
+  const { x, y, z, w } = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
+};
+const just = (q) => ({ x: q.x, y: q.y, z: q.z, w: q.w }); // three.js keeps these behind getters, which {...q} would miss
+const back = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+const toward = (a, b, k) => { // from a a part k of the way to b
+  const s = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1, q = { x: a.x + (s * b.x - a.x) * k, y: a.y + (s * b.y - a.y) * k, z: a.z + (s * b.z - a.z) * k, w: a.w + (s * b.w - a.w) * k }, l = Math.hypot(q.x, q.y, q.z, q.w);
+  return { x: q.x / l, y: q.y / l, z: q.z / l, w: q.w / l };
+};
+
+const ZOOM = 1.1, CALM = 0.4, TILT = 0.8 * Math.PI / 180; // how far the picture is blown up to leave room at the edges, seconds it takes to follow, most it is turned
+
+export function makeSteady(W, H) {
+  let q = null, p = null; const still = { x: 0, y: 0, roll: 0, zoom: ZOOM }, edgeX = W * (ZOOM - 1) / 2 - H / 2 * Math.sin(TILT) - 1, edgeY = H * (ZOOM - 1) / 2 - W / 2 * Math.sin(TILT) - 1;
+  // where the picture has to go so that it looks as if a calmer hand held the phone
+  function at(pos, rot, fx, fy, far) {
+    const d = turn(rot, [0, 0, -far]), c = turn(back(q), [pos[0] - p[0] + d[0], pos[1] - p[1] + d[1], pos[2] - p[2] + d[2]]), u = turn(back(q), turn(rot, [0, 1, 0])), z = Math.max(0.1, -c[2]);
+    return { x: fx * c[0] / z, y: -fy * c[1] / z, roll: Math.atan2(u[0], u[1]), zoom: ZOOM };
+  }
+  return {
+    // pos, rot: where the camera is. fx, fy: its focal length in pixels. far: how far off the thing is that should hold still
+    step(dt, pos, rot, fx, fy, far) {
+      if (!q) { q = just(rot); p = [...pos]; return still; }
+      let o = at(pos, rot, fx, fy, far); const push = Math.max(Math.abs(o.x) / edgeX, Math.abs(o.y) / edgeY);
+      if (push > 6) { q = just(rot); p = [...pos]; return still; } // the tracking found its place anew
+      // a real pan is followed at once, a tremble hardly at all
+      const k = 1 - Math.exp(-dt / CALM * (1 + 5 * push * push)); q = toward(q, rot, k); p = p.map((v, i) => v + (pos[i] - v) * k); o = at(pos, rot, fx, fy, far);
+      for (let i = 0; i < 12 && (Math.abs(o.x) > edgeX || Math.abs(o.y) > edgeY); i++) { q = toward(q, rot, 0.3); p = p.map((v, j) => v + (pos[j] - v) * 0.3); o = at(pos, rot, fx, fy, far); } // never past the edge of the picture
+      const cut = (v, m) => Math.max(-m, Math.min(m, v)); return { x: cut(o.x, edgeX), y: cut(o.y, edgeY), roll: cut(o.roll, TILT), zoom: ZOOM };
+    },
+    reset() { q = p = null; },
+  };
+}
+
+const SPAN = 6, SOFT = 0.08, STEP = 0.05; // seconds looked at, seconds both paths are smoothed over, seconds between the moments compared
+
+export function makeRuler() {
+  let felt = [], path = [], next = 0, found = [], last = null;
+  const near = (list, t) => { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m].t < t) a = m + 1; else b = m; } return a; };
+  // both paths as accelerations, smoothed alike
+  function seen(t) {
+    let i = near(path, t - 4 * SOFT); const to = Math.min(path.length - 1, near(path, t + 4 * SOFT)), s = [0, 0, 0], m = [0, 0, 0]; let w0 = 0, w2 = 0; const part = [];
+    for (i = Math.max(1, i); i < to; i++) { const u = (path[i].t - t) / SOFT, w = Math.exp(-u * u / 2) * (path[i + 1].t - path[i - 1].t) / 2; part.push([path[i].p, w, w * (u * u - 1)]); w0 += w; w2 += w * (u * u - 1); }
+    if (part.length < 8) return null;
+    for (const [p, w] of part) for (let c = 0; c < 3; c++) m[c] += p[c] * w / w0;
+    for (const [p, w, d] of part) for (let c = 0; c < 3; c++) s[c] += (p[c] - m[c]) * (d - w * w2 / w0) / w0 / SOFT / SOFT;
+    return s;
+  }
+  function sensed(t) { let w0 = 0; const s = [0, 0, 0]; for (let i = near(felt, t - 3 * SOFT); i < felt.length && felt[i].t < t + 3 * SOFT; i++) { const u = (felt[i].t - t) / SOFT, w = Math.exp(-u * u / 2); w0 += w; for (let c = 0; c < 3; c++) s[c] += felt[i].a[c] * w; } return w0 > 2 ? s.map((v) => v / w0) : null; }
+  const plain = (rows) => { const m = [0, 0, 0]; for (const r of rows) for (let c = 0; c < 3; c++) m[c] += r[c] / rows.length; return rows.map((r) => r.map((v, c) => v - m[c])); };
+  const dot = (a, b) => a.reduce((s, r, i) => s + r[0] * b[i][0] + r[1] * b[i][1] + r[2] * b[i][2], 0);
+  function measure() {
+    const end = Math.min(path.at(-1).t, felt.at(-1).t) - 0.45, from = Math.max(path[0].t, felt[0].t) + 0.45; if (end - from < 3) return null;
+    const P = [], T = []; for (let t = from; t < end; t += STEP) { const s = seen(t); if (s) { P.push(s); T.push(t); } } if (P.length < 50) return null;
+    const flat = plain(P), tall = flat.map((r) => [0, r[1], 0]); let best = null;
+    for (let lag = -0.04; lag <= 0.201; lag += 0.02) { // the camera's picture comes a little later than the sensor's news
+      const S = T.map((t) => sensed(t - lag)); if (S.some((s) => !s)) continue;
+      const all = plain(S); // up and down alone as well: that's what a step does, and what the tracking is surest of
+      for (const [a, b] of [[flat, all], [tall, all.map((r) => [0, r[1], 0])]]) {
+        const aa = dot(a, a), bb = dot(b, b), match = Math.abs(dot(a, b)) / Math.sqrt(aa * bb || 1), force = Math.sqrt(bb / b.length); // iPhones count the other way round, hence no sign
+        if (!best || match > best.match) best = { match, scale: Math.sqrt(bb / aa), force, lag };
+      }
+    }
+    return best;
+  }
+  return {
+    feel(t, a, rot) { if (!rot || a.some((v) => typeof v !== 'number' || !isFinite(v))) return; if (felt.length && t <= felt.at(-1).t) return; felt.push({ t, a: turn(rot, a) }); while (felt[0].t < t - SPAN) felt.shift(); }, // a: the phone's own acceleration without gravity
+    see(t, p) { if (path.length && (t - path.at(-1).t > 0.4 || Math.hypot(...p.map((v, i) => v - path.at(-1).p[i])) > 0.5)) { path = []; found = []; } /* it lost its place, and what it finds next may be to another scale */ path.push({ t, p }); while (path[0].t < t - SPAN) path.shift(); },
+    // metres in one step of the tracking, once several looks in a row agree; null until then
+    read(t) {
+      if (t < next || path.length < 40 || felt.length < 60) return null; next = t + 0.7;
+      const m = last = measure(); if (!m || m.match < 0.85 || m.force < 0.25) return null; // too little movement to tell
+      found.push(m.scale); if (found.length > 7) found.shift(); if (found.length < 3) return null;
+      const s = [...found].sort((a, b) => a - b), mid = s[s.length >> 1], three = found.slice(-3); return three.every((v) => Math.abs(v / mid - 1) < 0.1) ? { scale: mid, match: m.match, lag: m.lag } : null;
+    },
+    get last() { return last; },
+    reset() { felt = []; path = []; found = []; },
+  };
+}
+
+export function makeGround() {
+  let next = 0, seen = [];
+  // points: [{ position: {x, y, z}, confidence }], cam: [x, y, z], unit: tracking steps in a metre. The floor's height, or null
+  function find(points, cam, unit) {
+    const low = []; for (const { position: p, confidence } of points) { const d = Math.hypot(p.x - cam[0], p.z - cam[2]) / unit, h = (cam[1] - p.y) / unit; if (d < 6 && h > 0.45 && h < 2.6) low.push([h, (0.3 + (confidence || 0)) / (1 + d * d / 6)]); }
+    if (low.length < 12) return null;
+    const bins = new Float64Array(56); for (const [h, w] of low) bins[Math.floor(h / 0.05)] += w; // five centimetres each
+    const sum = (i) => (bins[i - 1] || 0) + bins[i] + (bins[i + 1] || 0); let top = 0; for (let i = 0; i < 56; i++) top = Math.max(top, sum(i));
+    for (let i = 55; i >= 0; i--) { // the lowest thing with many points at one height: a table has them too, but it stands on something
+      if (sum(i) < top * 0.5 || sum(i) < sum(i - 1)) continue;
+      const near = low.filter(([h]) => Math.abs(h - (i + 0.5) * 0.05) < 0.08).sort((a, b) => a[0] - b[0]); if (near.length < 8) return null;
+      const all = near.reduce((s, [, w]) => s + w, 0); let part = 0; for (const [h, w] of near) if ((part += w) >= all / 2) return cam[1] - h * unit;
+    }
+    return null;
+  }
+  return {
+    find,
+    read(t, points, cam, unit) { // the same, once three looks in a row agree
+      if (t < next || !points?.length) return null; next = t + 0.25; const y = find(points, cam, unit); if (y === null) { seen = []; return null; }
+      seen.push(y); if (seen.length > 3) seen.shift(); const s = [...seen].sort((a, b) => a - b); return s.length === 3 && s[2] - s[0] < 0.1 * unit ? s[1] : null;
+    },
+    reset() { seen = []; },
+  };
+}
+
+const FAST = 110 * Math.PI / 180, OFF = 20 * Math.PI / 180, CALMED = 60 * Math.PI / 180, around = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // turning this fast can throw it; this far from the gyroscope is wrong; this slow again before it's believed
+export function makeTrust() {
+  let g = null, rate = 0, fastAt = -9, apart = null, lost = false, since = 0, okAt = null, was = 0;
+  return {
+    feel(t, yaw) { if (g && t > g.t) { const r = Math.abs(around(yaw - g.yaw)) / Math.max(0.008, t - g.t); rate += (r - rate) * (1 - Math.exp(-(t - g.t) / 0.08)); if (rate > FAST) fastAt = t; } g = { t, yaw }; }, // the gyroscope's heading, from any start
+    // normal: the tracking says it's fine. yaw: the heading it gives. Returns 'good', 'lost', or 'back' once, the moment it can be believed again
+    step(t, normal, yaw) {
+      if (!g) return 'good';
+      if (!lost) {
+        const d = around(yaw - g.yaw), slip = apart === null ? 0 : Math.abs(around(d - apart));
+        if (apart !== null && (!normal || slip > OFF && t - fastAt < 1)) { lost = true; since = t; okAt = null; return 'lost'; }
+        if (normal) apart = apart === null ? d : apart + around(d - apart) * (t - was > 0 ? 1 - Math.exp(-(t - was) / 0.6) : 0); was = t; return 'good';
+      }
+      if (!normal || rate > CALMED) okAt = null; else okAt ??= t;
+      if (okAt === null || t - okAt < 0.35) return 'lost'; lost = false; was = t; apart = around(yaw - g.yaw); return 'back';
+    },
+    get yaw() { return g ? around(g.yaw + (apart ?? 0)) : null; }, // where the phone points, by the gyroscope alone
+    get lost() { return lost; }, calm: (t) => !lost && t - fastAt > 1, // calm: no fast turn just now, so what the tracking says about height counts too get since() { return since; }, reset() { g = null; apart = okAt = null; lost = false; rate = 0; fastAt = -9; },
+  };
+}
