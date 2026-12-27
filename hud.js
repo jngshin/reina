@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227093431';
-import { makeSpace } from './space.js?v=20261227093431';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227093431';
+import { makeFire, flame } from './fire.js?v=20261227094825';
+import { makeSpace } from './space.js?v=20261227094825';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227094825';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -156,7 +156,8 @@ const store = (() => {
     put: (take) => on('takes', 'readwrite', (o) => wait(o.put(take))),
     part: (take, blob) => on('parts', 'readwrite', (o) => wait(o.add({ take, blob }))),
     list: async () => (await on('takes', 'readonly', (o) => wait(o.getAll()))).sort((a, b) => (a.id < b.id ? 1 : -1)),
-    video: async (take) => new Blob((await on('parts', 'readonly', (o) => wait(o.index('take').getAll(take.id)))).map((p) => p.blob), { type: take.type }),
+    pieces: async (take) => (await on('parts', 'readonly', (o) => wait(o.index('take').getAll(take.id)))).map((p) => p.blob),
+    async video(take) { return new Blob(await this.pieces(take), { type: take.type }); },
     async drop(id) { await on('takes', 'readwrite', (o) => wait(o.delete(id))); const keys = await on('parts', 'readonly', (o) => wait(o.index('take').getAllKeys(id))); await on('parts', 'readwrite', (o) => Promise.all(keys.map((k) => wait(o.delete(k))))); },
   };
 })();
@@ -423,10 +424,10 @@ export function startHud(app) {
     const take = { id: new Date().toISOString(), type: kind.split(';')[0], saved: false };
     try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128e3 }); }
     catch (e) { rec = null; app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
-    rec.ondataavailable = (e) => { if (!e.data.size) return; parts.push(e.data); kept = kept.then(() => store.part(take.id, e.data)).catch((x) => { app.note('takes', x); take.lost = true; }); };
+    rec.ondataavailable = (e) => { if (!e.data.size) return; const i = parts.push(e.data) - 1; kept = kept.then(() => store.part(take.id, e.data)).then(() => { parts[i] = null; }).catch((x) => { app.note('takes', x); take.lost = true; }); }; // once it's stored, let go of it: a ten minute take is 400 MB, and holding all of that made the iPhone close the page
     rec.onerror = (e) => app.note('film', e.error || e);
     rec.onstop = () => { app.step?.('recorded'); const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
-      kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).finally(() => done(take, new Blob(parts, { type: take.type }))); };
+      kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).then(() => (parts.includes(null) ? store.pieces(take) : [])).catch((x) => { app.note('takes', x); return []; }).then((had) => { let n = 0; done(take, new Blob(parts.map((p) => p || had[n++]).filter(Boolean), { type: take.type })); }); };
     app.take?.(); // she forgets what was said before this take
     store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000); app.step?.('recording');
   }
