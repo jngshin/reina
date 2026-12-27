@@ -43,6 +43,10 @@ export function mayNeedLook(t){
 }
 export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your actual answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong about it, the trade-off, the cause, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed before asking. A joke or a mood may dress it but never replaces it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets the fact plus the one thing that makes it interesting. Four or five short sentences, about 55 words, in your own voice. Only what you are sure of: no invented studies, numbers or names, no part, engine or figure unless you are certain it belongs to exactly that thing, and if you don't know, say which part you don't know. Stay with a verdict you already gave in this chat unless they give you a good reason. If they are making a point, answer that very point, and say so when it holds. Never use a reason, example or figure you already gave in this chat: bring a new one, or say less. If it is only banter, small talk or about your day, forget all this and stay short; if they are hurting, be on their side first.`;
 
+// "nah", "mm", "man": a sound, not a mood
+export const GRUNT=/^\W*(?:(?:nah|no|nope|mm+|uh+|um+|hm+|man|yeah|yep|yes|oh|ugh|ok|okay|tell me)\W*){1,3}$/i;
+// angry at her, because she missed what they asked
+export const CROSS=/\byou(?:'?re| are)? (?:a |an |such a )?(?:(?:fucking|so|really|literally) )?(?:stupid|dumb|useless|idiot|terrible)\b|\b(?:shitty|terrible) (?:programming|answer|ai|app)\b/i;
 export const trailedOff=t=>TRAIL.test((t||'').trim());
 export const doubted=t=>DOUBT.test(t||'');
 
@@ -119,12 +123,15 @@ const LOOKSUP=/^\W*(?:(?:okay|ok|hold on|one (?:moment|second|sec)|wait|hm+|give
 // "I just checked, and", "my notes say", "the same sources say that": the fact stays, where it came from goes
 const FROM=/\b(?:(?:and |but )?i (?:just |already )?(?:checked|looked (?:it|that|this) up|googled it|searched(?: for it)?)(?: just now)?(?:,? and|[,:])|(?:but |and )?(?:the|my|those|these) (?:same )?(?:notes|search results|results|facts you'?re looking at) (?:all )?sa(?:y|id)(?: that)?) +(\S)/gi;
 
+// they may swear as they like
+const SCOLD=/\b(watch|mind) (the|your) (language|mouth|tongue)\b|^\W*language[.!]|\bno need (to|for) (swear|curs)/i;
+
 // drops the sentences that break one of these; if nothing is left, a plain line takes their place
 export function tidy(t,{askedProof=false,live=false,drop=null,noLook=false}={}){
  // "roommate" is what they are to each other, not a name for them
  t=t.replace(/,\s*(?:roommate|room ?mate|roomie|roomy)(?=\s*(?:[.,!?…—"”]|$))/gi,'').replace(/(^|[.!?…]\s+)(?:roommate|roomie),\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase());
  t=t.replace(FROM,(m,a,i,all)=>/(^|[.!?…]["”’)]*\s+)$/.test(all.slice(0,i))?a.toUpperCase():a);
- const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||LOOKSUP.test(x)||!!drop&&drop(x);
+ const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||LOOKSUP.test(x)||SCOLD.test(x)||!!drop&&drop(x);
  const all=sents(t);if(!all.some(bad))return t;
  const kept=all.filter(x=>!bad(x)).join('').trim();
  if(kept)return kept;

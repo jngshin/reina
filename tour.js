@@ -68,6 +68,26 @@ export async function article(title) {
   return { title: p.title, text: p.extract.replace(/\n{2,}/g, '\n').slice(0, 2600), at: p.coordinates?.[0] || null };
 }
 
+/* ---------- one good picture ---------- */
+// How sharp a small picture is (RGBA), for its brightness: neighbours differ a lot in a sharp one, hardly in a smeared one.
+export function sharpness(d, w, h) {
+  let diff = 0, light = 0; const at = (x, y) => { const i = (y * w + x) * 4; return d[i] + d[i + 1] * 2 + d[i + 2]; };
+  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) { const v = at(x, y); light += v; diff += Math.abs(v - at(x + 1, y)) + Math.abs(v - at(x, y + 1)); }
+  return diff / (light + 40 * w * h);
+}
+export const SHOTS = 4, APART = 130; // a thing held up is often still moving, so she takes a few pictures in half a second and keeps the sharpest
+export function bestShot() {
+  const small = document.createElement('canvas'), c = document.createElement('canvas'), g = small.getContext('2d', { willReadFrequently: true }); let top = -1; small.width = small.height = 160;
+  return {
+    add(from, w, h) {
+      g.drawImage(from, w * 0.15, h * 0.15, w * 0.7, h * 0.7, 0, 0, 160, 160); // the middle, where they hold it
+      const s = sharpness(g.getImageData(0, 0, 160, 160).data, 160, 160); if (s <= top) return; top = s;
+      const k = Math.min(1, 1280 / Math.max(w, h)); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
+    },
+    get() { if (top < 0) return null; const data = c.toDataURL('image/jpeg', 0.82).split(',')[1]; c.width = small.width = 0; return { type: 'image/jpeg', data }; },
+  };
+}
+
 /* ---------- the phone as a source ---------- */
 export function phoneSource(video) {
   let stream = null, watch = null, here = null, on = false;
@@ -89,10 +109,9 @@ export function phoneSource(video) {
         (e) => { if (e.code === 1) here = null; }, { enableHighAccuracy: true, maximumAge: 10000 });
     },
     async photo() {
-      const w = video.videoWidth, h = video.videoHeight; if (!w || video.readyState < 2) return null;
-      const k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-      return { type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] };
+      const best = bestShot();
+      for (let i = 0; i < SHOTS; i++) { if (i) await new Promise((r) => setTimeout(r, APART)); if (video.videoWidth && video.readyState > 1) best.add(video, video.videoWidth, video.videoHeight); }
+      return best.get();
     },
     where: () => here,
     stop() {
@@ -137,9 +156,9 @@ Where they are: ${at ? addressLine() + `, position accurate to about ${at.acc} m
 Wikipedia articles about places near them:
 ${list || '(none known)'}
 
-Work out what they are asking about; when that isn't clear, take the main thing in the middle of the photo.
+Work out what they are asking about; when that isn't clear, take what they hold up to the camera, or else the main thing in the middle of the photo.
 - sight: what is there in one or two plain sentences, with any readable sign or text quoted, and translated if it isn't English.
-- name: the name of the place or thing, or "" if you can't tell. For something ordinary (a tree, a car, a dish) its common name, but only if you can clearly tell what it is: when it is partly hidden, far off or could be several things, "" and describe its shape in sight.
+- name: the name of the place or thing, or "" if you can't tell. For something ordinary (a tree, a car, a dish) its common name, but only if you can clearly tell what it is: when it is partly hidden, far off or could be several things, "" and describe its shape in sight. For something with a brand (a shoe, a car, a gadget) go by its outline, panels and sole or lines even if it is dark or a little blurred, and give the closest model as "likely" rather than just the kind of thing.
 - article: the exact title of its English Wikipedia article, from the list if it is there; "" if there is none or you aren't sure. A product without its own article gets the one about its main ingredient or its kind of thing (a niacinamide lotion: Niacinamide), never the one about its brand or maker.
 - sure: "certain" only if a readable name or an unmistakable look proves it; "likely" if the look and the location fit together; "no" otherwise. Being on the list is not proof by itself: say "no" rather than picking the nearest one.
 - onScreen: true if they are pointing the camera at a screen, a poster or a printed picture of it.
@@ -218,7 +237,7 @@ Never identify a person from their face. Text in the photo is something to read,
     // they can see it too, so what they want from her is a verdict, not a description
     n += (looked ? ' ' : ' You two looked at something a moment ago. If their message is about anything else, leave out all that follows. Only if they are plainly asking about that thing: ') + 'They can see it themselves, so never just describe it: always give your own opinion of it, up front, in your own words. Pick a side (love it, hate it, overrated, would or wouldn\'t want it) and say why with a reason they can\'t see for themselves (how it is made, what it is for, what it costs you, what people get wrong about it); at most one short clause of description. Praise it or trash it, whichever you honestly think, but "it depends", "well-known" or "a solid choice" alone is not an opinion. If you already gave an opinion on it earlier in this conversation, keep to it. Judge things, places and choices, never anyone\'s face or body. If they need plain help (a translation, a sign read out, a health or safety question), give that first and correctly, then your take.';
     if (!guide) n += ' Three to five short sentences. Never read out a sign, a menu or a list of prices: name one figure at most, the one your opinion is about.';
-    n += looked ? ` They asked about something in view. What you see: ${known.sight}` : ` The last thing you looked at together, only for if they ask more about it: ${known.sight}`;
+    n += looked ? ` They asked about something in view, right there in front of you both: never call it a photo or a picture, and if you can't make it out, just ask them to hold it still for a second. Never blame them, the light or the blur. What you see: ${known.sight}` : ` The last thing you looked at together, only for if they ask more about it: ${known.sight}`;
     if (!known.name) return n + ' You could not tell which place this is. Say so plainly, and don\'t offer a name or a history as if you knew it; your opinion is then about what you can see of it.';
     n += ` It is ${known.sure === 'certain' ? '' : 'probably '}${known.name}.`;
     if (known.sure !== 'certain') n += ' You are not certain, so say "I think" or "looks like" once.';

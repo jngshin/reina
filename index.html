@@ -368,24 +368,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227101021';
-import {lips,timedReader} from './lipsync.js?v=20261227101021';
-import {fetchBook} from './phones.js?v=20261227101021';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227101021';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227101021';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227101021';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227101021';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227101021';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227101021';
-const APP_VERSION='20261227101021';
-import {createFollowups,HEAVY} from './followups.js?v=20261227101021';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227101021';
-import {jokeNote} from './jokes.js?v=20261227101021';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227101021';
-import {RANKS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227101021';
-import {unswear} from './swear.js?v=20261227101021';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227101021';
-import {createPlaces,placeNote,within} from './places.js?v=20261227101021';
+import Anthropic from './anthropic-sdk.js?v=20261227145556';
+import {lips,timedReader} from './lipsync.js?v=20261227145556';
+import {fetchBook} from './phones.js?v=20261227145556';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227145556';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227145556';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227145556';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227145556';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227145556';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227145556';
+const APP_VERSION='20261227145556';
+import {createFollowups,HEAVY} from './followups.js?v=20261227145556';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227145556';
+import {jokeNote} from './jokes.js?v=20261227145556';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227145556';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227145556';
+import {unswear} from './swear.js?v=20261227145556';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227145556';
+import {createPlaces,placeNote,within} from './places.js?v=20261227145556';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -928,6 +928,8 @@ function plainNote(){
  if(/\bkeep talking\b|\bsay (something|anything|more)\b|\b\w+ sentences\b/i.test(t))o+=' They want to hear you talk, maybe to check the sound. Just talk, easily and in full sentences, about something you like or the thing you were on. Don\'t apologize, don\'t say you lost the thread, and don\'t say anything is wrong with you.';
  if(/\b(before or after|(which|who|what) (one )?(came|was|is|happened) (first|older|earlier|later))\b/i.test(t))o+=' They ask which came first: say the two dates first, then the answer that follows from them.';
  if(HELLO_ONLY.test(t)&&S.msgs.length>0&&!follow.cued)o+=' They only said hello: greet them back in a few words and leave it there. Bring up nothing about their work, their car, their partner or anything else you remember.';
+ if(GRUNT.test(t)&&!danger()&&!HEAVY.test(lately(8)))o+=' That was a sound or a plain no, not a mood: two or three easy words back, or take it as a no to what you just said. Never ask what is wrong, whether they are okay or what is really going on.';
+ if(CROSS.test(t)&&!danger())o+=' They are annoyed because you missed what they wanted. Don\'t defend yourself, comment on their mood or repeat your last answer: own it in three or four words and give them exactly what they asked for.';
  if(RECALL_ASK.test(t))o+=' They are asking you to remind them of something: look back through this chat and give all of it, exactly as they said it. If something was only a question or a maybe, keep it a maybe. If it is there, just say it: never claim you don\'t have it or didn\'t write it down. A code, a number or an address they gave you is theirs, so say it back, whatever you joked about it before. If it is nowhere in this chat or your memory, say plainly that they never told you: never pretend to half remember it, and never tell them to scroll up or look it up. Keep straight who said what: don\'t say they said something that was your idea.';
  if(lastDigest&&!newsTurn&&!researchTurn&&!contTurn&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3)o+=` Facts you know from a few minutes ago, still good if they ask more about it: <<<${lastDigest.slice(0,1200)}>>>`;
  if(/\bdo you (even |actually )?have (a |an |any )?(health |car |dental )*(insurance|job|car|boss|salary|degree|thesis|doctor|dentist)\b/i.test(t))o+=' You have no such thing: don\'t claim one. Dodge it with a joke in one line, as a roommate: no wires, code, servers or programs in the joke, and don\'t explain what you are.';
@@ -1103,7 +1105,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261227101021'; import {readSwitch} from './modes.js?v=20261227101021';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261227145556'; import {readSwitch} from './modes.js?v=20261227145556';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -2285,6 +2287,8 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
     const t0=Date.now(),now=await tour.turn(q,force,modeOn()!=='tour');if(my!==turn)return;tourNow=now;if(now&&(now.around||now.known?.named)&&turnHint!=='long')turnHint='medium';
     if(now?.looked||now?.failed){if(now.looked)turnHint=insightCue||modeOn()==='tour'?'long':'medium';const x=curSess();(x.looks=x.looks||[]).push({at:new Date().toISOString(),name:now.known?.name||'',sure:now.known?.sure||'',article:now.known?.title||'',ms:Date.now()-t0,failed:now.failed});saveSess()}}}
+  // she has just looked at another thing: what she knows about the one before is not about this one
+  if(tourNow?.looked&&!tourNow.known?.again&&!(tourNow.known?.visit||tourNow.known?.product))places.forget();
   // a place in view or asked about: what to order, what it's known for. The first answer waits a little; if it isn't back, the next one has it
   if(!gameCue){const k=tourNow?.looked&&tourNow.known,seen=k&&k.name&&(k.visit||k.product)?k.name:'',name=seen||(k&&places.item?'':placeAsk);
    if(name){const p=await within(places.learn(name,tour.on?tour.area:'',seen?!!k.product:placeItem||undefined),seen?(k.product?9000:7000):placeItem?9000:12000);if(my!==turn)return;const item=places.item;placeCue=placeNote(p,name,!seen&&!!placeAsk&&placeFollow,{item,verdict:places.verdict});if(p)turnHint='long'}}
@@ -2910,11 +2914,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227101021').then(({startHud})=>{
+ import('./hud.js?v=20261227145556').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227101021').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227145556').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2997,6 +3001,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
  else if(!window.crypto?.subtle)vMsg('This browser can’t show Reina’s model.');
  // models and wardrobe pictures are all locked with the same key
  async function unlock(url,onPct){
+  if(LENS)return null;
   const r=await fetch(url);if(!r.ok)throw new Error('model '+r.status);
   const total=+r.headers.get('content-length')||12500000,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.length;onPct?.(Math.min(99,Math.round(got/total*100)))}
@@ -3006,6 +3011,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   parts.length=0;return crypto.subtle.decrypt({name:'AES-GCM',iv:all.subarray(0,12)},key,all.subarray(12));
  }
  async function loadModel(){
+  if(LENS)return null; // the glasses page brings its own model
   const pct=n=>{vl.hidden=false;vl.textContent='Loading Reina… '+n+'%'};
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
@@ -3013,7 +3019,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   roomStep('model');
   // the room page holds the tracking, the camera and the recorder too, so there her pictures are lighter (tools/room/lighten.py)
   if(IN_ROOM)try{return await unlock('./models/reina-room.vrm.enc?v='+APP_VERSION,pct)}catch(e){console.warn('light model failed',e)}
-  return unlock('./models/reina.vrm.enc?v=20261227101021',pct);
+  return unlock('./models/reina.vrm.enc?v=20261227145556',pct);
  }
  /* ---------- wardrobe ---------- */
  if(!LENS){
@@ -3030,7 +3036,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227101021')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227145556')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -3048,8 +3054,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227101021'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227101021'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227101021'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227145556'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227145556'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227145556'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -3058,7 +3064,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227101021').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227145556').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
@@ -3090,7 +3096,7 @@ function endTakes(){if(!S.takeBackup)return;try{const b=JSON.parse(S.takeBackup)
 function freshChat(){if(draft)dropDraft();hush();places.forget();tour.forget();lastDigest=null;S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode){modeOff(true);modeUI()}save();render();setMood('neutral')}
 $('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
-$('forget').addEventListener('click',()=>{
+if(!LENS)$('forget').addEventListener('click',()=>{
  const r=$('forget');
  if(r.dataset.arm){freshChat();S.notes='';S.level=1;S.chats=1;S.profile={};S.birthday='';S.bdays=[];S.pbday='';S.pbdayWho='';S.lastTaste=null;S.places={};S.met=false;S.talkMs=0;save();const f=document.getElementById('aboutInfo');if(f)try{f.textContent=aboutTxt()}catch(e){}r.textContent='Erased';delete r.dataset.arm;setTimeout(()=>{r.textContent='Erase her memory'},1500);return}
  r.dataset.arm=1;r.textContent='Tap again: she forgets you';
@@ -3113,9 +3119,8 @@ if(!LENS)$('logSave').addEventListener('click',async()=>{const k=$('logKey').val
  try{const r=await fetch('https://api.github.com/repos/'+LOGREPO,{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'}});
   if(!r.ok){n.textContent='That key can’t see '+LOGREPO+' ('+r.status+'). Make sure the repo exists and the key has access to it.';return}
   try{localStorage.setItem(LOGKEY,k)}catch(e){}$('logKey').value='';n.textContent='Saved. Sessions will be sent automatically.';try{verTagUI()}catch(e){}if(sess)pushLogSafe(sess,false)}catch(e){n.textContent='Couldn’t reach GitHub: '+e.message}});
-try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
-const v4=$('v4');v4.checked=S.v4!==false;
-v4.addEventListener('change',()=>{S.v4=v4.checked;v4Off=false;save()});
+if(!LENS)try{if(localStorage.getItem(LOGKEY))$('logNote').textContent='Log key saved on this phone.'}catch(e){}
+if(!LENS){const v4=$('v4');v4.checked=S.v4!==false;v4.addEventListener('change',()=>{S.v4=v4.checked;v4Off=false;save()})}
 const mwt=$('mwt');mwt.checked=S.micWhileTalking;
 mwt.addEventListener('change',()=>{S.micWhileTalking=mwt.checked;save()});
 $('gear').addEventListener('click',()=>{const p=$('prefs');p.hidden=!p.hidden});$('prefsDone').addEventListener('click',()=>{$('prefs').hidden=true});
