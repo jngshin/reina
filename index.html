@@ -382,24 +382,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227230639';
-import {lips,timedReader} from './lipsync.js?v=20261227230639';
-import {fetchBook} from './phones.js?v=20261227230639';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227230639';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227230639';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227230639';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227230639';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227230639';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227230639';
-const APP_VERSION='20261227230639';
-import {createFollowups,HEAVY} from './followups.js?v=20261227230639';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227230639';
-import {jokeNote} from './jokes.js?v=20261227230639';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227230639';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227230639';
-import {unswear} from './swear.js?v=20261227230639';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227230639';
-import {createPlaces,placeNote,within} from './places.js?v=20261227230639';
+import Anthropic from './anthropic-sdk.js?v=20261227231419';
+import {lips,timedReader} from './lipsync.js?v=20261227231419';
+import {fetchBook} from './phones.js?v=20261227231419';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227231419';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227231419';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227231419';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227231419';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227231419';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227231419';
+const APP_VERSION='20261227231419';
+import {createFollowups,HEAVY} from './followups.js?v=20261227231419';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227231419';
+import {jokeNote} from './jokes.js?v=20261227231419';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227231419';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227231419';
+import {unswear} from './swear.js?v=20261227231419';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227231419';
+import {createPlaces,placeNote,within} from './places.js?v=20261227231419';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -776,7 +776,7 @@ async function lookFirst(q){
  const camera=tour.on&&modeOn()!=='tour'&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content));
  if(!mayNeedCheck(q,last)&&!(camera&&mayNeedLook(q))){trailing=trailedOff(q)&&q.split(/\s+/).length>2;return}
  const had=lastDigest&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3?lastDigest:'';
- let j;try{j=await Promise.race([needsCheck({text:q,talk:S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500),had,today:new Date().toDateString(),ask:quickJSON,camera}),new Promise(r=>setTimeout(()=>r(null),3500))])}catch(e){noteErr('check',e)}
+ let j;try{j=await Promise.race([needsCheck({text:q,talk:(spots()?`(They are at or near ${spots()}.)\n`:'')+S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500),had,today:new Date().toDateString(),ask:quickJSON,camera}),new Promise(r=>setTimeout(()=>r(null),3500))])}catch(e){noteErr('check',e)}
  try{const x=curSess();(x.checks=x.checks||[]).push({at:new Date().toISOString(),q:q.slice(0,120),need:j?j.need:'none (no answer)',query:j?.query||''});if(x.checks.length>60)x.checks.shift();saveSess()}catch(e){}
  if(!j){tourForce=camera&&asksToLook(q);return} // no answer in time: go by their words alone
  if(j.need==='place'&&!named(j.query))j.need=camera?'look':'none';
@@ -1973,7 +1973,9 @@ if(IN_ROOM){
 const eyes=IN_ROOM?{start:async()=>{},photo:()=>hud?.photo?.()||null,where:()=>null,stop(){}}:{start:async()=>{if(!filmed)return phoneEyes.start();const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
  photo:()=>phoneEyes.photo(),where:()=>filmed?null:phoneEyes.where(),
  stop(){phoneEyes.stop();const v=$('tourView');if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}filmed=null}};
-const tour=createTour({source:eyes,company:()=>modeOn()!=='tour',onError:(w,e)=>noteErr('tour '+w,e),
+// where they were in the last two hours: the room page gets no position, and "that ramen place" means the one there
+const spots=but=>(S.spots||[]).filter(x=>x.name!==but&&Date.now()-x.at<72e5).map(x=>x.name).join(', ');
+const tour=createTour({source:eyes,talk:()=>{const w=spots(),t=S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text.slice(0,200)).join('\n');return(w?`Where they were a while ago: ${w}.\n`:'')+(t?`Said just before:\n${t}\n`:'')},company:()=>modeOn()!=='tour',onError:(w,e)=>noteErr('tour '+w,e),
  onPlace:t=>{const p=$('tourPlace');p.textContent=t;if(t){const c=document.createElement('small');c.textContent='© OpenStreetMap';p.append(c)}},
  ask:async({prompt,photo,shape})=>{
   const r=await client.messages.create({model:TOUR_MODEL,max_tokens:3000,output_config:{effort:'low',format:{type:'json_schema',schema:shape}},
@@ -2208,8 +2210,9 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   // she has just looked at another thing: what she knows about the one before is not about this one
   if(tourNow?.looked&&!tourNow.known?.again&&!(tourNow.known?.visit||tourNow.known?.product))places.forget();
   // a place in view or asked about: what to order, what it's known for. The first answer waits a little; if it isn't back, the next one has it
-  if(!gameCue){const k=tourNow?.looked&&tourNow.known,seen=k&&k.name&&(k.visit||k.product)?k.name:'',name=seen||(k&&places.item?'':placeAsk);
-   if(name){const p=await within(places.learn(name,tour.on?tour.area:'',seen?!!k.product:placeItem||undefined),/\bwhere\b.{0,20}\b(we|i|you)\b/i.test(q0now())?200/* where they are is the whole answer: the rest is there for the next question */:seen?(k.product?9000:4500):placeItem?9000:12000);if(my!==turn)return;const item=places.item;placeCue=placeNote(p,name,!seen&&!!placeAsk&&placeFollow,{item,verdict:places.verdict});if(p)turnHint='long'}}
+  if(!gameCue){const k=tourNow?.looked&&tourNow.known;if(k&&k.visit&&k.name&&!k.onScreen&&!k.away)S.spots=[...(S.spots||[]).filter(x=>x.name!==k.name),{name:k.name,at:Date.now()}].slice(-2);
+   const seen=k&&k.name&&(k.visit||k.product)?k.name:'',name=seen||(k&&places.item?'':placeAsk);
+   if(name){const p=await within(places.learn(name,tour.on&&tour.area||spots(name),seen?!!k.product:placeItem||undefined),/\bwhere\b.{0,20}\b(we|i|you)\b/i.test(q0now())?200/* where they are is the whole answer: the rest is there for the next question */:seen?(k.product?9000:4500):placeItem?9000:12000);if(my!==turn)return;const item=places.item;placeCue=placeNote(p,name,!seen&&!!placeAsk&&placeFollow,{item,verdict:places.verdict});if(p)turnHint='long'}}
   noLook=!tourNow?.looked;
   if(!gameCue&&turnHint==='short'&&danger()==='life')turnHint='medium';
   parseFix=!!gameCue;if(gameCue)turnHint=gameLen||(turnHint==='long'?'long':'medium');
@@ -2445,7 +2448,7 @@ const NOISE=/^\s*(\[[^\]]*\]|\([^)]*\)|thanks for watching[.!]?|\.+)\s*$/i;
 const HUH=['Hm? Say that again?','Sorry, what was that?','Wait, say that one more time?'];let huhAt=0;
 // she heard you but no words came through: she says so instead of sitting there
 function huh(){
- if(!live||!S.voice||!elReady()||phase!=='listening'||isSpeaking()||inSpeech||Date.now()-(S.last||0)>90e3||Date.now()-huhAt<12e3)return;
+ if(!live||!S.voice||!elReady()||phase!=='listening'||isSpeaking()||inSpeech||Date.now()-(S.last||0)>90e3||Date.now()-huhAt<12e3||S.msgs[S.msgs.length-1]?.role==='user'&&Date.now()-(S.last||0)<40e3/* she is still working on an answer */)return;
  huhAt=Date.now();const l=pickOne(HUH);bubble('r',l);note('r',l);if(playCue(l))setPhase('speaking');else say(l);
 }
 function onTranscript(t,u,unclear){
@@ -2680,11 +2683,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227230639').then(({startHud})=>{
+ import('./hud.js?v=20261227231419').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227230639').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227231419').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2806,7 +2809,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227230639')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227231419')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2824,8 +2827,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227230639'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227230639'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227230639'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227231419'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227231419'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227231419'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2834,7 +2837,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227230639').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227231419').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
