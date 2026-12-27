@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227021811';
-import { makeSpace } from './space.js?v=20261227021811';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227021811';
+import { makeFire, flame } from './fire.js?v=20261227041338';
+import { makeSpace } from './space.js?v=20261227041338';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227041338';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -380,7 +380,8 @@ export function startHud(app) {
         .finally(() => { if (!card.hidden) both('I’m standing', 'I’m sitting'); });
     };
     space.on({ frame: draw, state() { if (!space.kind) { card.hidden = false; bar.hidden = true; both('Step into the room'); } }, tap: (h) => { if (h?.on === 'her') { if (busy()) app.interrupt(); else app.talk(); } else if (h) space.go(h.x, h.z); } });
-    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.sit = (where) => { const s = space.sitDown(where); if (s === 'going') api.tell('If she’s not quite on it once she sits, tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
+    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.sit = (where) => { const s = space.sitDown(where); if (s === 'going') api.tell('If she’s not quite on it once she sits, tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); Object.defineProperty(api, 'wasLost', { get: () => space.wasLost });
+    let told0 = false; setInterval(() => { const l = space.placed && !space.seat && space.lost; if (l && !told0) api.tell('Lost track of the room. Slow down and point at something with detail on it.'); else if (!l && told0) api.tell(''); told0 = l; }, 300); api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
     api.room = () => space.log; Object.defineProperty(api, 'riding', { get: () => !!space.seat });
     // her height: one slider, and her feet stay put. It is remembered, for standing and for sitting
     const sizer = document.createElement('div'); sizer.className = 'filmPlace'; sizer.hidden = true; sizer.setAttribute('role', 'group'); sizer.setAttribute('aria-label', 'Her height');

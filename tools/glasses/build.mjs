@@ -32,7 +32,7 @@ export async function bundle(entry, { minify = true, write } = {}) { const r = a
    lens/mind.bin  the phone app without its screens: thinking, memory, games, ears and voice (index.html, brain mode)
    lens/mystery.bin, lens/minigames.bin  games, fetched when they are first played
    All are packed much tighter than a web server would; lens/index.html opens them. */
-const tight = (text) => { const f = path.join(os.tmpdir(), `reina-pack-${process.pid}`); fs.writeFileSync(f, text); const out = execFileSync('xz', ['--format=lzma', '--lzma1=preset=9e,lc=4,lp=0,pb=0,nice=273', '-c', f], { maxBuffer: 1e9 }); fs.rmSync(f); return out; };
+const tight = (text) => { const f = path.join(os.tmpdir(), `reina-pack-${process.pid}`); fs.writeFileSync(f, text); const out = execFileSync('xz', ['--format=lzma', '--lzma1=preset=9e,lc=3,lp=0,pb=0,nice=273', '-c', f], { maxBuffer: 1e9 }); fs.rmSync(f); return out; };
 async function mind() {
   const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), swap = (s, a, b) => { if (!s.includes(a)) throw new Error('index.html changed, update build.mjs: ' + a); return s.replace(a, b); };
   let code = /<script type="module">([\s\S]*?)<\/script>/.exec(page)[1]; const persona = /<script type="text\/plain" id="persona">[\s\S]*?<\/script>/.exec(page)[0];
