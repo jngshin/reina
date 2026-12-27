@@ -46,6 +46,8 @@ export const POSES = {
 const SOFT = { curl: [0.14, 0.2, 0.26, 0.28], fan: 0.05, thumb: [0.45, 0.35, 0.3] };
 export const RESTS = {
   behind: { from: 'hips', back: true, at: [-0.075, 0.02, -0.16], elbow: [-1, 0, -0.4], fingers: [0.8, -0.55, -0.1], palm: [0, 0.1, -1], shape: SOFT },
+  lap: { from: 'hips', at: [-0.045, 0.09, 0.165], elbow: [-0.8, -0.4, -0.6], fingers: [0.72, -0.12, 0.6], palm: [0, -1, 0.1], shape: SOFT }, // one hand over the other
+  under: { from: 'hips', at: [-0.045, 0.066, 0.18], elbow: [-0.8, -0.4, -0.6], fingers: [0.78, -0.1, 0.5], palm: [0, -1, 0.1], shape: SOFT },
 };
 
 /* ---------- bones ---------- */
@@ -65,7 +67,8 @@ export function makeHands(THREE, bone) {
     return [...out, ...(h.thumbAt || [front * 0.5, -over * 0.5, front * 0.5, -(over * 0.45 + bend * 0.5), -bend * 1.1]), ...(h.lean || [0, 0, 0, 0])];
   };
   const bends = (c) => [c * 1.35, c * 1.75, c * Math.min(1.05, 0.45 + c)]; // the ends stay long until the finger really curls
-  const loose = flat(LOOSE);
+  const closed = flat({ curl: [0.8, 0.86, 0.9, 0.9], fan: 0, thumb: [0.5, 0.45, 0.4], thumbAt: [0.4, -0.35, 0.3, -0.4, -0.35] });
+  const loose = flat(LOOSE), carried = flat({ ...SOFT, curl: [0.2, 0.31, 0.38, 0.42], thumbAt: [0.3, -0.35, 0.15, -0.25, -0.25] }); // carried: while she walks, the thumb along her hand
   const phase = Array.from({ length: 16 }, () => Math.random() * 6.283);
   const now = { left: loose.slice(), right: loose.slice() }, vel = { left: loose.map(() => 0), right: loose.map(() => 0) };
   let t = 0;
@@ -168,7 +171,7 @@ export function makeHands(THREE, bone) {
   /* arms: {left|right: {name, w, dx, dy, bend, twist}}. dx, dy move the wrist (metres), bend tips the hand forward and
      twist swings it sideways (radians); those carry the small beats on her words. */
   // base: where her arms rest; how much of that (0 while they swing as she walks)
-  function update(root, dt, arms, base, much = 1) {
+  function update(root, dt, arms, base, much = 1, run = false) { // run: she jogs, hands half closed
     t += dt;
     let ready = false;
     for (const side of ['left', 'right']) {
@@ -179,7 +182,7 @@ export function makeHands(THREE, bone) {
       if (under?.at && keep > 0.001) {
         const p = placed(side, under), hips = bone(under.from).getWorldQuaternion(Q()); hips.normalize();
         for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips);
-        reach(root, side, p, keep, true, 0, under.back); ready = false;
+        reach(root, side, p, much < 1 && under.back ? keep * keep * (3 - 2 * keep) : keep, true, 0, under.back, under.back && much < 1 ? 0.16 : 0); ready = false;
       }
       if (pose && !pose.free && a.w > 0.001) {
         if (!ready) { root.updateMatrixWorld(true); ready = true; }
@@ -194,7 +197,7 @@ export function makeHands(THREE, bone) {
         reach(root, side, q, far ? w * w * (3 - 2 * w) : w, !!pose.from, pose.swing, false, far ? 0.16 : 0);
         bone(side + 'Hand')?.updateMatrixWorld(true); if (dt) follow(side, dt);
       } else { held[side] = null; flow[side].p = null; flow[side].v.set(0, 0, 0); flow[side].a.set(0, 0, 0); }
-      fingers(side, under?.shape && much > 0.5 ? flat(under.shape) : loose, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
+      fingers(side, under?.shape && much > 0.5 ? flat(under.shape) : much < 1 ? (run ? closed : carried) : loose, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
     }
   }
   return { update };
