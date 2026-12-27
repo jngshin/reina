@@ -8,6 +8,10 @@ const stem = (w) => w.replace(/s$/, '');
 const FOLLOW = /\b(this place|the place|here|they|their|menu|order|ordering|eat|drink|taste|try|get|buy|sell|serve|popular|famous|known for|special|specialty|recommend|suggest|worth|price|prices|expensive|cheap|flavou?rs?|kinds?|types?|best|what else|anything (else|about)|something about|itself|themselves|food|inside|tell me (more|about it)|about it)\b/i;
 // the same for a product: whether it works, what's in it, "no, you tell me"
 const FOLLOW_ITEM = /\b(tell me|you tell|works?|working|legit|bull ?shit|bs|scam|hype|overrated|overpriced|worth|waste|ingredients?|reviews?|price|prices|expensive|cheap(er)?|alternatives?|instead|better|(should i|do i) (use|buy|keep|get|need)|(is|does|do) (it|this|that) (any |actually |really |even )?(good|bad|safe|okay|do|help|last|for)|(about|think of|like) (it|this|that)|this (stuff|thing|one|brand)|side effects?|made of|what'?s in)\b/i;
+// "this ramen spot", said about a mall: one they are looking at now, not the place they talked about before
+const THIS_SPOT = /\bthis (?:[a-z]+ ){1,3}(?:spot|place|restaurant|shop|store|cafe|bar|bakery|stand|stall|building|mall)\b/i;
+// two words in capitals: a name. If it isn't the place they were on, it is another one
+const NAME = /\p{Lu}[\p{L}'’]+(?: \p{Lu}[\p{L}'’]+)+/gu;
 const ITEM_TALK_MS = 5 * 60e3;
 const ASKING = /\?|\b(tell|what|which|how|why|should|recommend|suggest|give me|know)\b/i;
 
@@ -16,6 +20,7 @@ export const placePrompt = (name, where) => `Search the web for ${name}${where ?
 - if it is a mall, park, landmark or neighborhood: what people actually go there for, the best spots or shops in it by name, what to skip
 - one practical thing (cash only, long lines, sells out early, open late)
 - one good story or fact that isn't obvious from looking at it
+The name was heard by speech recognition. If no such place exists, take the one there that sounds most like it, and start with its right name.
 Leave out what you didn't find. If results disagree or are about another branch, say so. No introduction, no addresses.`;
 
 export const productPrompt = (name) => `Search the web for ${name}: independent reviews, its ingredients or specs, and what experts or studies say about whether that kind of product does what it promises. Then write notes of up to 170 words, only what the search results say:
@@ -51,6 +56,7 @@ export function createPlaces({ store, search, onDone }) {
       if (!now || Date.now() - now.at > (now.item ? ITEM_TALK_MS : TALK_MS) || !ASKING.test(text)) return '';
       const own = now.key.split(' ').filter((w) => w.length > 3).map(stem), said = norm(text).split(' ').map(stem);
       if (!(now.item ? FOLLOW_ITEM : FOLLOW).test(text) && !own.some((w) => said.includes(w))) return '';
+      if (!now.item && !own.some((w) => said.includes(w)) && (THIS_SPOT.test(text) || (text.match(NAME) || []).some((n) => !norm(n).split(' ').some((w) => now.key.includes(w))))) return '';
       now.at = Date.now(); return now.name;
     },
     get item() { return !!now?.item; },

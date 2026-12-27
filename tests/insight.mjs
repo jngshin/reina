@@ -82,4 +82,12 @@ for (const t of ['Give me a second.', 'What time is it?', 'Make me a sandwich.']
 { const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), from = page.indexOf('const ALONG='), fn = page.indexOf('function roomMove(t){'), src = page.slice(from, page.indexOf('\nfunction ', fn));
   let by = []; const move = new Function('IN_ROOM', 'BACK', 'COME', 'hud', src + ';return roomMove')(true, /^$/, /^$/, { near: () => '', grow: (x) => { by.push(x); return true; } });
   for (const [t, x] of [['I want you to shrink.', 0.9], ['Get a little smaller.', 0.9], ["You're too tall.", 0.9], ['Get taller.', 1.1], ['You look too small.', 1.1], ['That couch is too big.'], ["Don't get smaller."], ['Did you get taller?']]) { by = []; move(t); ok(by[0] === x && by.length === (x ? 1 : 0), 'size: ' + t); } }
+// out at a mall: "this noodle spot" is another place than the mall, a name that sounds like the one they are on is that one, and great news is not the news
+{ const { createPlaces } = await import('../places.js'), st = {}, p = createPlaces({ store: () => st, search: async () => 'Notes.' }); await p.learn('Harborview Plaza', 'Oakdale');
+  ok(p.follow('What should I eat here?') === 'Harborview Plaza' && !p.follow('What do you think about this noodle spot?') && !p.follow('What do you know about Noodle Barn?'), 'another place is not the mall');
+  await p.learn('Noodle Barn', 'Oakdale'); ok(p.follow('Do you know Noodle Barm?') === 'Noodle Barn', 'nearly the same name is the same place');
+  const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), news = new Function('return ' + page.match(/const NEWS_ASK=(\/.*\/i);/)[1])(), named = new Function('return ' + page.match(/const named=(.*);/)[1])();
+  ok(!news.test('The best news of all time.') && !news.test('That is great news!') && news.test('What is the news today?') && news.test('News?'), 'asked for the news, or not');
+  ok(!named('noodle spot') && named('Noodle Barn'), 'a kind of place is not a name');
+  ok(tidy("No name yet, and my notes don't show one, so I'd be guessing.") === "No name yet, so I'd be guessing.", 'no notes'); }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);

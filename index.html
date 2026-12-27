@@ -367,24 +367,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227204949';
-import {lips,timedReader} from './lipsync.js?v=20261227204949';
-import {fetchBook} from './phones.js?v=20261227204949';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227204949';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227204949';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227204949';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227204949';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227204949';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227204949';
-const APP_VERSION='20261227204949';
-import {createFollowups,HEAVY} from './followups.js?v=20261227204949';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227204949';
-import {jokeNote} from './jokes.js?v=20261227204949';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227204949';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227204949';
-import {unswear} from './swear.js?v=20261227204949';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227204949';
-import {createPlaces,placeNote,within} from './places.js?v=20261227204949';
+import Anthropic from './anthropic-sdk.js?v=20261227205346';
+import {lips,timedReader} from './lipsync.js?v=20261227205346';
+import {fetchBook} from './phones.js?v=20261227205346';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227205346';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227205346';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227205346';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227205346';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227205346';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227205346';
+const APP_VERSION='20261227205346';
+import {createFollowups,HEAVY} from './followups.js?v=20261227205346';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227205346';
+import {jokeNote} from './jokes.js?v=20261227205346';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227205346';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227205346';
+import {unswear} from './swear.js?v=20261227205346';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227205346';
+import {createPlaces,placeNote,within} from './places.js?v=20261227205346';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -713,7 +713,7 @@ function bigNews(){ // a historic-level story she hasn't brought up yet
  const used=S.newsUsed||[];return (S.news?.stories||[]).find(x=>(x.i>=9||(x.p&&x.i>=5))&&!used.includes(x.h));
 }
 let turnHint=null; // set per turn from your message: what length the app thinks fits
-const NEWS_ASK=/\b(news|headlines?|current events|what'?s (going on|happening)( in| with)? (the world|today|out there)|stocks?|stock market|the markets?|s&p|nasdaq|dow jones|the dow|bonds?|interest rates?|the fed|inflation|bitcoin|crypto|earnings|who won(?= ?\?| (?:the|last|yesterday|today|tonight|that)\b)|scores?|election results?)\b/i;
+const NEWS_ASK=/\b((?<!\b(?:best|worst|great|good|bad|fake|old|amazing|terrible) )news(?! to me)|headlines?|current events|what'?s (going on|happening)( in| with)? (the world|today|out there)|stocks?|stock market|the markets?|s&p|nasdaq|dow jones|the dow|bonds?|interest rates?|the fed|inflation|bitcoin|crypto|earnings|who won(?= ?\?| (?:the|last|yesterday|today|tonight|that)\b)|scores?|election results?)\b/i;
 const LONG_ASK=/\b(keep (talking|going)|talk (long|longer|more)|don'?t stop|go long|in (detail|depth)|go deep|deep dive|full rundown|tell me everything|everything you know|long answer|ramble)\b/i;
 const RESEARCH_ASK=/\b(research|look(?:ing)? (it|that|this|them|those|something|stuff)? ?up|(?:are|were|aren'?t) you (?:even |just |still |actually )?(?:checking|searching|googling)|look into|search (for|up|online|the web|it)|google|(?:can|could|will|would|please|let'?s|go|try to|you) (?:you )?(?:please )?find out|what do (the )?(studies|surveys|stats|statistics|numbers|experts|scientists) say|studies (show|say)|any (studies|data|stats|surveys)|fact.?check|check online|dig into)\b/i;
 // "I'll look it up", "should I just search it?", "she said she'd look into it": somebody else is doing the looking
@@ -752,6 +752,8 @@ const places=createPlaces({store:()=>S.places=S.places||{},search:q=>webSearchCa
 let placeAsk='',placeCue='',placeFollow=false,placeItem=false,insightCue=''; // the place or product this message is about, what she knows of it, and whether they really asked something
 // out touring, any "what's that?" gets a look. Otherwise only a plain "look at this" does by itself; lookFirst decides the rest, by what they are talking about
 const looksNow=q=>(modeOn()==='tour'?asksToLook:toldToLook)(q);
+// "ramen spot", "this mall": no name in it
+const named=n=>/\p{Lu}|\d/u.test(n);
 async function lookFirst(q){
  garbled=trailing=checkHave=false;checkFor='';const as=S.msgs.filter(m=>m.role==='assistant'),last=parse(as[as.length-1]?.content||'').text;
  const camera=tour.on&&modeOn()!=='tour'&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content));
@@ -760,6 +762,7 @@ async function lookFirst(q){
  let j;try{j=await Promise.race([needsCheck({text:q,talk:S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500),had,today:new Date().toDateString(),ask:quickJSON,camera}),new Promise(r=>setTimeout(()=>r(null),3500))])}catch(e){noteErr('check',e)}
  try{const x=curSess();(x.checks=x.checks||[]).push({at:new Date().toISOString(),q:q.slice(0,120),need:j?j.need:'none (no answer)',query:j?.query||''});if(x.checks.length>60)x.checks.shift();saveSess()}catch(e){}
  if(!j){tourForce=camera&&asksToLook(q);return} // no answer in time: go by their words alone
+ if(j.need==='place'&&!named(j.query))j.need=camera?'look':'none';
  if(j.need==='look')tourForce=true;
  else if(j.need==='ask'){garbled=true;checkFor=j.query}
  else if(j.need==='place'||j.need==='product'){placeAsk=j.query;placeItem=j.need==='product'}
@@ -1042,7 +1045,7 @@ const COME=/\b(come|walk|get|step|move|stand)\b[^.?!]{0,14}\b(here|closer|over h
 const ALONG=/\b((walk|jog|run|stroll|come along|come|go) (along )?with me|(walk|jog|run|stay|keep) (right )?(next to|beside|alongside|by) me|keep up with me|follow me|by my side)\b/i,SITS=/(?:^|[.!?])\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to|no|yeah|yes|oh|um|uh|here|fine|well|right|sure|actually|come on)\W+)*(sit(\W*$| (down|there|here|on|over|next|beside|with|in|please|for)\b)|(have|take|grab) a seat\b)/i,RISE=/(?:^|[.!?])\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to|no|yeah|yes|oh|um|uh|here|fine|well|right|sure|actually|come on)\W+)*((get|stand) up\b(?! (early|at|to|on|for|with|and|from bed|comedy|comic|act|show))|get off (the|that|my) (couch|sofa|chair|bed|seat)\b)/i,STAY=/\b(stop following|stop walking|stay (here|there|right there|put)|wait (here|there|right there))\b/i;
 function roomMove(t){if(!IN_ROOM||!hud?.near)return '';if(RISE.test(t)&&hud.getUp?.())return ' They asked you to get up, and you are getting up right now. A few words at most, in your own way.';const big=/\b(don.t|didn.t|did you|when|why)\b/i.test(t)?null:/\b(shrink|(?<=you.{0,14})too (?:big|tall|small|short)|(?:get|be|go|make (?:yourself|her)|become|grow) (?:(?:a|tiny|little|bit|lot|much|way|slightly) )*(?:smaller|shorter|bigger|taller))\b/i.exec(t);if(big&&hud.grow){const up=/big|tall|grow/i.test(big[1])!==/^too /i.test(big[1]);return hud.grow(up?1.1:0.9)?` They want you ${up?'taller':'smaller'}, and you just became a bit ${up?'taller':'smaller'}. A few words at most, in your own way: no argument about your height.`:' They want your size changed, but you can\'t right now. Say so in a few words.'}const sat=SITS.test(t)&&hud.sit?.(/\b(there|here|over)\b/i.test(t)?'there':/\bon (the|that|this|my|your)\b/i.test(t)?'on':'');if(sat)return sat==='which'?' They asked you to sit down, but you can\'t tell yet which seat they mean. Ask them, in a few words, to tap the spot on their screen.':sat==='there'?' They asked you to sit down, but you are already sitting. Say so in a few words.':' They asked you to sit down, and you are going over to sit right now. A few words at most, in your own way.';if(STAY.test(t)&&hud.beside(false))return ' They asked you to stay where you are, and you are stopping right there. A few words at most, in your own way.';if(!/\b(don.t|stop|quit)\b/i.test(t)&&ALONG.test(t)&&hud.beside(true))return ' They asked you to go along with them. You are doing it right now, at their side and at their speed. A few words at most, in your own way.';const d=BACK.test(t)?2.6:COME.test(t)?1.1:0;if(!d)return '';
  return hud.near(d)?` They asked you to ${d>2?'back up':'come closer'}, and you are walking there right now. A few words at most, in your own way.`:` They asked you to ${d>2?'back up':'come closer'}, but you are already there. Say so in a few words.`}
-const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} in their actual room, life-size, as they see it through their phone. You can walk around in it, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do. They see you there and you can't see yourself: if they say you look too big or too small, float, flicker or stand in the wrong spot, they are right. Say so with a shrug, and never blame them, their phone, the angle or the connection. When they send you somewhere, a word or two will do; never say what you are standing next to.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}`:'';
+const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} right there with them, life-size, as they see it through their phone. That can be a room, a street, a shop, anywhere: never say or guess where it is unless they told you or you saw it, and then you are there too, not back in their room. You can walk around, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do. They see you there and you can't see yourself: if they say you look too big or too small, float, flicker or stand in the wrong spot, they are right. Say so with a shrug, and never blame them, their phone, the angle or the connection. When they send you somewhere, a word or two will do; never say what you are standing next to.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}`:'';
 function bodyNote(){const m=(avatar?.moves||[]).filter(x=>Date.now()-x.at<5*60e3).slice(-3);return m.length?` Your recent body moves on their screen (yours, so own them if asked): ${m.map(x=>(MOVES[x.name]||[])[x.take]||x.name).join('; ')}.`:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
@@ -2178,7 +2181,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
   sums='';tasteSrc=tasteNow=null;let taste='';if(!gameCue&&!danger()&&!(placeAsk&&!/\byour?\b/i.test(q0now()))){taste=await tasteTurn(((S.msgs[S.msgs.length-1]||{}).content)||'',()=>{if(my!==turn||preLine)return;preLine=pickOne(TASTE_WAIT);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}if(!playCue(preLine))say(preLine);logCue({kind:'taste',text:preLine})});if(my!==turn)return}
-  if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=await dateNote(u,new Date())+await spellNote(u)+jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
+  if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=await dateNote(u,new Date())+await spellNote(u)+await jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
   sums+=taste;
   // on a tour she takes a look first; a news or research question, a game and driving go the usual way
   {const q=text||(S.msgs[S.msgs.length-1]||{}).content||'',force=tourForce;tourForce=false;tourNow=null;
@@ -2189,7 +2192,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(tourNow?.looked&&!tourNow.known?.again&&!(tourNow.known?.visit||tourNow.known?.product))places.forget();
   // a place in view or asked about: what to order, what it's known for. The first answer waits a little; if it isn't back, the next one has it
   if(!gameCue){const k=tourNow?.looked&&tourNow.known,seen=k&&k.name&&(k.visit||k.product)?k.name:'',name=seen||(k&&places.item?'':placeAsk);
-   if(name){const p=await within(places.learn(name,tour.on?tour.area:'',seen?!!k.product:placeItem||undefined),seen?(k.product?9000:7000):placeItem?9000:12000);if(my!==turn)return;const item=places.item;placeCue=placeNote(p,name,!seen&&!!placeAsk&&placeFollow,{item,verdict:places.verdict});if(p)turnHint='long'}}
+   if(name){const p=await within(places.learn(name,tour.on?tour.area:'',seen?!!k.product:placeItem||undefined),/\bwhere\b.{0,20}\b(we|i|you)\b/i.test(q0now())?200/* where they are is the whole answer: the rest is there for the next question */:seen?(k.product?9000:7000):placeItem?9000:12000);if(my!==turn)return;const item=places.item;placeCue=placeNote(p,name,!seen&&!!placeAsk&&placeFollow,{item,verdict:places.verdict});if(p)turnHint='long'}}
   noLook=!tourNow?.looked;
   if(!gameCue&&turnHint==='short'&&danger()==='life')turnHint='medium';
   parseFix=!!gameCue;if(gameCue)turnHint=gameLen||(turnHint==='long'?'long':'medium');
@@ -2660,11 +2663,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227204949').then(({startHud})=>{
+ import('./hud.js?v=20261227205346').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227204949').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227205346').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2765,7 +2768,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   roomStep('model');
   // the room page holds the tracking, the camera and the recorder too, so there her pictures are lighter (tools/room/lighten.py)
   if(IN_ROOM)try{return await unlock('./models/reina-room.vrm.enc?v='+APP_VERSION,pct)}catch(e){console.warn('light model failed',e)}
-  return unlock('./models/reina.vrm.enc?v=20261227204949',pct);
+  return unlock('./models/reina.vrm.enc?v=20261227205346',pct);
  }
  /* ---------- wardrobe ---------- */
  if(!LENS){
@@ -2782,7 +2785,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227204949')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227205346')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2800,8 +2803,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227204949'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227204949'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227204949'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227205346'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227205346'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227205346'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2810,7 +2813,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227204949').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227205346').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
