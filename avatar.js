@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261227050935';
-import { makeHabits } from './habits.js?v=20261227050935';
-import { makeHands, makeTalk } from './hands.js?v=20261227050935';
-import { makeCreases } from './creases.js?v=20261227050935';
-import { makeMouth, EXTRA } from './mouth.js?v=20261227050935';
-import { makeLayers } from './layers.js?v=20261227050935';
-import { makeRoomLight } from './roomlight.js?v=20261227050935';
-import { makeHair } from './hair.js?v=20261227050935';
-import { makeTie } from './tie.js?v=20261227050935';
-import { makeStance, STAND } from './stance.js?v=20261227050935';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227050935';
-import { makeGait, JOG } from './gait.js?v=20261227050935';
-import { makeEyes } from './eyes.js?v=20261227050935';
-import { makeReactions } from './reactions.js?v=20261227050935';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261227050935';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227050935';
+import { SHAPES } from './lipsync.js?v=20261227083530';
+import { makeHabits } from './habits.js?v=20261227083530';
+import { makeHands, makeTalk } from './hands.js?v=20261227083530';
+import { makeCreases } from './creases.js?v=20261227083530';
+import { makeMouth, EXTRA } from './mouth.js?v=20261227083530';
+import { makeLayers } from './layers.js?v=20261227083530';
+import { makeRoomLight } from './roomlight.js?v=20261227083530';
+import { makeHair } from './hair.js?v=20261227083530';
+import { makeTie } from './tie.js?v=20261227083530';
+import { makeStance, STAND } from './stance.js?v=20261227083530';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227083530';
+import { makeGait, JOG } from './gait.js?v=20261227083530';
+import { makeEyes } from './eyes.js?v=20261227083530';
+import { makeReactions } from './reactions.js?v=20261227083530';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261227083530';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227083530';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -565,7 +565,15 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
      around her instead: rig holds the camera, shifted by where she stands. Only her turning is real turning. */
   const spotNow = { x: 0, z: 0, h: 0 }, rig = new THREE.Object3D(), you = new THREE.Vector3(), aside = new THREE.Vector3();
   let sun = null, floor = null, feetDark = [], onSeat = null, underLegs = null;
+  // Once the graphics chip has her pictures, the unpacked copies beside them are only weight.
+  function freePictures() {
+    const all = new Set(), add = (t) => { if (t?.isTexture && t.image instanceof HTMLImageElement) all.add(t); };
+    vrm.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { Object.values(m).forEach(add); for (const u of Object.values(m.uniforms || {})) add(u?.value); } });
+    for (const t of all) renderer.initTexture(t);
+    for (const t of all) t.source.data = null;
+  }
   function enterSpace() {
+    freePictures();
     scene.add(rig); rig.add(camera); walker = space.makeWalk(stance.rest()); jogger = space.makeWalk(stance.rest(), JOG); findSkirt();
     // her shadow on the real floor: a soft one from a ceiling light, and a dark touch under each shoe
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
