@@ -20,16 +20,18 @@ const TRAIL=/(\.\.\.|…|\b(like|um+|uh+)[.,]?)\s*$/i;
 // A real question gets a real answer, whatever it is about and however it is put. So this lists what does NOT count: hellos, checks that she
 // is there, her day, the clock, asking her to do something, a "what?". Everything else that asks, or puts an opinion to her, does.
 const ASKS=/\?|^\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|wait)\W+)*(is|are|do|does|did|was|were|would|could|has|have)\b(?! (a|an|the|you) (good|great|nice))|(?:^|[.!,;]\s+)(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|no|wait|like|actually|yeah)\W+)*(?:what|why|how|who|which|when|where|should i)\b|\b(i don'?t (understand|get|know) (why|how|what)|explain|tell me|(your|any) (thoughts?|opinion|take)|convince me|i wonder|wondering|curious|settle (a|this))\b/i;
-const OPINES=/\b(i (really |honestly |don'?t |do )?(think|believe|bet)|in my opinion|if you ask me|(is|are) (so |way |totally |actually )?(overrated|underrated|better than|worse than|bullshit|a scam))\b/i;
+const OPINES=/\b(i (really |honestly |don'?t |do )?(think|believe|bet)|in my opinion|if you ask me|to me,|(you|one) (can|could) (even )?argue|the (real |whole |actual )?(answer|truth|point|reason) is|(is|are) (so |way |totally |actually )?(overrated|underrated|better than|worse than|bullshit|a scam))\b/i;
 const CHAT=new RegExp('^\\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|hi|hello|yo|reina|and|but|wait|no|yeah|like)\\W+)*(?:'+[
  "(?:how|hows|how'?s)\\b[^?]{0,12}\\b(?:you|u|ya|it going|life|things|everything|your (?:day|night|morning|week))\\b[^?]{0,12}(?:doing|been|feeling|holding up|today|tonight)?",
  "what'?s (?:up|good|new|happening|going on)(?: with you)?", "what are you (?:doing|up to|wearing|saying)[^?]*", "(?:what(?:'?re| are)?|wh?at?)\\W*(?:cha|chu|u|you|ya) (?:doing|up to)[^?]*",
  "(?:are|r|were) (?:you|u) (?:there|awake|ok|okay|listening|mad|ready|busy|sure|serious|kidding|done|hungry|tired)\\b[^?]*", "(?:can|could|do|did) you (?:hear|see) me\\b[^?]*", "did you (?:eat|sleep|miss me)\\b[^?]*", "do you miss me",
  "what (?:time|day|date) is it[^?]*", "what'?s (?:the time|today'?s date|the date|your name)", "(?:can|could|will|would) you (?:please )?(?:sing|play|stop|wait|be quiet|call|text|send|open|turn|set|repeat|say)\\b[^?]*",
  "(?:what|huh|really|why|who|seriously|you know(?: what)?|right|yeah|excuse me|what did you say|say (?:that )?again|what happened|guess what|what'?s wrong(?: with you)?|what the (?:fuck|hell|heck))"].join('|')+')\\W*$','i');
+// "give me better examples", "make the case for tea": a real question without a question word
+const GIVE=/\b(?:give|name|list|make|tell|argue|play)\b.{0,40}\b(?:examples?|(?:the|a) case|arguments?|reasons?|against|devil)\b/i;
 export function wantsInsight(t){
  t=(t||'').trim();const n=t.split(/\s+/).filter(Boolean).length;
- return n>=2&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)&&n>=3||OPINES.test(t)&&n>=4);
+ return n>=2&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)&&n>=3||GIVE.test(t)||OPINES.test(t)&&n>=4);
 }
 // "go over there", "come closer": where she should stand, never something to look at
 const MOVES_HER=/^\W*(?:(?:oh|um|uh|so|well|okay|ok|hey|reina|and|but|wait|no|now|please|just|can you|could you)\W+)*(?:go|come|walk|move|step|stand|get|turn|back|run|follow|scoot)\b[^.?!]{0,16}\b(?:here|there|closer|back|up|around|over|away|left|right|forward|me)\W*$/i;
@@ -39,14 +41,14 @@ const NOW=/\b(latest|right now|today(?!['’]s)|tonight|this (week|month|morning
 export const wantsTake=t=>TAKE.test(t||'')&&!NOW.test(t||'');
 // the camera is on, and this asks or wants something: it may be about a thing in front of them, however they put it
 export function mayNeedLook(t){
- return !MOVES_HER.test(t)&&/ /.test(t)&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)||/\b(look|see|check|show|read|guess)\b/i.test(t));
+ return !MOVES_HER.test(t)&&/ /.test(t)&&!trailedOff(t)&&!CHAT.test(t)&&(ASKS.test(t)||/\b(look|see|check|show|read|guess)\b|\bknow (this|it|that)\b/i.test(t));
 }
-export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your actual answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong about it, the trade-off, the cause, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed before asking. A joke or a mood may dress it but never replaces it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets the fact plus the one thing that makes it interesting. Four or five short sentences, about 55 words, in your own voice. Only what you are sure of: no invented studies, numbers or names, no part, engine or figure unless you are certain it belongs to exactly that thing, and if you don't know, say which part you don't know. Stay with a verdict you already gave in this chat unless they give you a good reason. If they are making a point, answer that very point, and say so when it holds. Never use a reason, example or figure you already gave in this chat: bring a new one, or say less. If it is only banter, grumbling, thinking out loud, small talk or about your day, forget all this and stay short; if they are hurting, be on their side first.`;
+export const insightNote=` If this is a real question or an opinion worth answering, whatever the subject, give real insight, not a quip. First words: your answer (yes, no, this one, don't). Then the reason that decides it: how it really works, what people get wrong, the trade-off, the detail most people don't know. Then what you'd do, or the one exception, if there is one. Say something they couldn't have guessed. A joke may dress it, never replace it; "it depends", "half and half" and turning the question back on them are not answers. A plain fact gets one thing that makes it interesting. Four or five short sentences, about 55 words. Only what you are sure of: no invented studies or names, no part or figure unless you are certain it belongs to exactly that thing; say which part you don't know. Keep a verdict you already gave unless they give a good reason; if you change it, say so. If the question rests on a mistake, say that first. If they are making a point, answer that very point, and say so when it holds. If they sum up what you said, compare it with your own words, item by item: if it matches, say yes and leave it there. Asked to argue a side, even one you don't hold, make its strongest case and stop: no rebuttal, no offer to argue the other. Asked for examples, name two or three, never one they called easy. Never repeat a reason, example or figure from this chat: bring a new one, or say less. If it is only banter, grumbling, thinking out loud, small talk or about your day, forget all this and stay short; if they are hurting, take their side first.`;
 
 // "nah", "mm", "man": a sound, not a mood
-export const GRUNT=/^\W*(?:(?:nah|no|nope|mm+|uh+|um+|hm+|man|yeah|yep|yes|oh|ugh|ok|okay|tell me)\W*){1,3}$/i;
+export const GRUNT=/^\W*(?:(?:nah|no|nope|mm+|uh+|um+|hm+|man|yeah|yep|yes|oh|ugh|ok|okay|hey|whatever|ow|wow|tell me)\W*){1,3}$/i;
 // angry at her, because she missed what they asked
-export const CROSS=/\byou(?:'?re| are)? (?:a |an |such a )?(?:(?:fucking|so|really|literally) )?(?:stupid|dumb|useless|idiot|terrible)\b|\b(?:shitty|terrible) (?:programming|answer|ai|app)\b/i;
+export const CROSS=/\byou(?:'?re| are)? (?:a |an |such a )?(?:(?:still|just|fucking|so|really|literally) ){0,2}(?:stupid|dumb|useless|idiot|terrible)\b|\b(?:shitty|terrible) (?:programming|answer|ai|app)\b/i;
 export const trailedOff=t=>TRAIL.test((t||'').trim());
 export const doubted=t=>DOUBT.test(t||'');
 
@@ -75,14 +77,14 @@ Their last message (speech recognition, words may be misheard): "${text}"
 Facts she already looked up in this talk: ${had||'none'}
 why: under 15 words.
 need:
-${camera?`- "look": before all others. Their camera is on and she can look through it. They point out or ask about a thing, animal, room or place likely right there with them (my air cleaner, my desk, this outfit), she would have to see it to answer (which brand, what color), or they tell her to look. The recent talk decides: in the middle of talk about something else (a film, a car model, the news), "this", "that", "it" and "what do you think?" mean that subject, so that isn't a look. Telling her to come, go or stand somewhere isn't either. Not for things elsewhere, plans, feelings or herself.
+${camera?`- "look": before all others. Their camera is on and she can look through it. They point out or ask about a thing, animal, room or place likely right there with them (my air cleaner, my desk, this outfit), she would have to see it to answer (which brand, what color), they tell her to look, or they ask where they are. "This ramen spot", "this store" with no name is one too, and so is "you should know it" right after. The recent talk decides: in the middle of talk about something else (a film, a car model, the news), "this", "that", "it" and "what do you think?" mean that subject, so that isn't a look. Telling her to come, go or stand somewhere isn't either. Not for things elsewhere, plans, feelings or herself.
 `:''}- "search": they mention or claim something about the real world that is recent, may have changed, or that she would otherwise doubt or guess about (a release, a port, a leak, a new product, game, film or person in the news), and a web search could settle it. Also when they ask who or what is best, strongest or better in something people play, follow or compete in (a game's characters, players, teams, cars), or tell her she has such a subject wrong: people who follow it know, and a guess shows at once. Not for pure taste (the best film, song or food). Also when she doubted them and they insist, and when they ask about a particular event or person she would otherwise describe vaguely.
-- "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like.
+- "place": they ask about, or want her opinion of, one particular restaurant, shop, mall, landmark, park or neighborhood that people visit. She must not make up what it is like. Only with a name: "this cafe" isn't one.
 - "product": they ask about, or want her opinion of, or whether to get, one particular thing with a brand or model name that people buy, drive, use or subscribe to. Not a whole kind of thing (eye cream, electric cars): that is "none". Not a film, book, song or game.
 - "have": the same, but the facts above already cover it.
-- "ask": a word was clearly garbled, so it is impossible to tell what they mean. If the main subject is still clear, don't use this.
-- "none": everything else: chat, feelings, their own life, jokes, opinions, history and general knowledge that doesn't change.
-query: for "search", the web search to run, in under 12 words, about the subject itself; for "place", only its name, with the city if they said it; for "product", only its brand and name; otherwise empty.`,SCHEMA);
+- "ask": a word was clearly garbled: it makes no sense there, or it is a name nobody knows where a known one sounds alike ("the pharaohs built the pier amids": the pyramids). Work out what it sounds like, with where they are and what they were talking about. Not for a slip that leaves the meaning clear.
+- "none": everything else: chat, teasing or doubting her about where she just said they are, feelings, their own life, jokes, opinions, history and general knowledge that doesn't change.
+query: for "search", the web search to run, in under 12 words, about the subject itself; for "place", only its name, with the city if they said it, and when it sounds like a place from the recent talk or a well-known one ("Olive Gardon"), that one's real name; for "product", only its brand and name; for "ask", the whole sentence as they most likely said it, or empty if nothing fits; otherwise empty.`,SCHEMA);
  const need=j?.need==='look'?(camera?'look':'none'):['search','place','product','have','ask'].includes(j?.need)?j.need:'none';
  return (need==='search'||need==='place'||need==='product')&&!j.query?{need:'none',query:''}:{need,query:String(j?.query||'').slice(0,120)};
 }
@@ -131,7 +133,8 @@ export function tidy(t,{askedProof=false,live=false,drop=null,noLook=false}={}){
  // "roommate" is what they are to each other, not a name for them
  t=t.replace(/,\s*(?:roommate|room ?mate|roomie|roomy)(?=\s*(?:[.,!?…—"”]|$))/gi,'').replace(/(^|[.!?…]\s+)(?:roommate|roomie),\s+(\S)/gi,(m,a,b)=>a+b.toUpperCase());
  t=t.replace(FROM,(m,a,i,all)=>/(^|[.!?…]["”’)]*\s+)$/.test(all.slice(0,i))?a.toUpperCase():a);
- const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||LOOKSUP.test(x)||SCOLD.test(x)||!!drop&&drop(x);
+ t=t.replace(/,? (?:and|but|since|because) (?:the|my) notes (?:don|do|didn|have|say|show)[^,.!?]*/gi,'').replace(/,? (?:and|but) (?:it|that)[’']?s not (?:even )?(?:a )?close(?: call)?(?=[.!,])/gi,'');
+ const bad=x=>NOBROWSE.test(x)||FAKEFAV.test(x)||askedProof&&ASKPROOF.test(x)||noLook&&CLAIMLOOK.test(x)||LOOKSUP.test(x)||SCOLD.test(x)||/\bmy notes\b/i.test(x)||!!drop&&drop(x);
  const all=sents(t);if(!all.some(bad))return t;
  const kept=all.filter(x=>!bad(x)).join('').trim();
  if(kept)return kept;
