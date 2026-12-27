@@ -38,7 +38,7 @@ const AGAIN = /\b(look|check) (again|closer|closely|harder|carefully)\b(?! (tomo
 const WHICH = /\b(identify|recogni[sz]e|figure out|guess|tell(?: me)?|know|see)\b[^.?!]{0,20}\b(what|which)\b[^.?!]{0,25}\b((i'?m|i am|am i|we'?re|we are) (in|on|driving|holding|eating|drinking|sitting)\b(?! (a|the)? ?(mood|trouble|charge|love|pain))|my \w+ is\b)/i;
 const NOT_SEEN = /\b(song|tune|music|lyrics?|voice|sound|name|birthday|sign is|mood|holding (out|on|up)|problem|plan|point|job|favou?rite|type|deal)\b/i;
 // plainly told to look, whatever the talk was about before. Anything else ("what do you think of this car?") may be about the subject they are on
-const TOLD = /\b((?<!\b(?:i|we|they|people) )look at (this|that|these|those|the|my)|(take|have) a look at|check (this|that|these|those) out|what (do|can) you see|what am i (looking at|holding|pointing at|seeing)|can you (read|identify|make out) (this|that|these|those|the|my))\b|\b(what|who)(['’]?s| is| are) (this|these)\W*$|\b(know|recogni[sz]e|heard of|think (about|of)|like|been (to|here)) this ([a-z]+ ){0,3}(place|spot|restaurant|cafe|bar|shop|store|building)\b|\bwhere (do you think )?(are we|we are|am i|i am)\b(?! (going|at with|headed))/i;
+const TOLD = /\b((?<!\b(?:i|we|they|people) )look at (this|that|these|those|the|my)|(take|have) a look at|check (this|that|these|those) out|what (do|can) you see|what am i (looking at|holding|pointing at|seeing)|can you (read|identify|make out) (this|that|these|those|the|my))\b|\b(what|who)(['’]?s| is| are) (this|these)\W*$|\b(know|recogni[sz]e|heard of|think (about|of)|like|been (to|here)|what(['’]?s| is)) this ([a-z]+ ){0,3}(place|spot|restaurant|cafe|bar|shop|store|building|mall)\b|\b(what|which) (place|spot|restaurant|cafe|bar|shop|store|building|mall) is this\b|\bwhere (do you think )?(are we|we are|am i|i am)\b(?! (going|at with|headed))/i;
 export const toldToLook = (t) => TOLD.test(t) || AGAIN.test(t) || (WHICH.test(t) && !NOT_SEEN.test(t));
 export const asksToLook = (t) => LOOK.test(t) || AGAIN.test(t) || (WHICH.test(t) && !NOT_SEEN.test(t)) || (ASKS.test(t) && (HERE.test(t) || THAT.test(t) || IS_THIS.test(t) || SIGHT.test(t)));
 
@@ -132,7 +132,8 @@ const flat = (t) => ' ' + (t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' 
 function same(a, b) { const x = wordsOf(a), y = wordsOf(b), n = [...x].filter((w) => y.has(w)).length; return n > 0 && n >= Math.min(x.size, y.size) * 0.7; }
 
 // company(): true when the camera is on without tour guide mode (the glasses and filming pages). There she is the roommate along for the day, never a guide.
-export function createTour({ source, ask, onPlace, onError, company = () => false }) {
+// talk(): what was said lately and where they were, for a place whose name isn't in the picture.
+export function createTour({ source, ask, onPlace, onError, company = () => false, talk = () => '' }) {
   let on = false, starting = false, around = null, last = null, lastAsked = '', timer = 0, busy = null, heard = 0, lookAt = 0, looking = null;
 
   // what is nearby, asked again only after walking a bit
@@ -154,13 +155,14 @@ export function createTour({ source, ask, onPlace, onError, company = () => fals
   async function look(question, photo) {
     const at = source.where(), list = around && at ? around.places.map((p) => `- ${p.title}${p.what ? ' (' + p.what + ')' : ''}, ${metres(around.at, at) > MOVED ? 'nearby' : 'about ' + p.m + ' m away'}`).join('\n') : '';
     const r = await ask({ shape: SHAPE, photo, prompt: `This photo is what someone ${company() ? 'at home or out and about' : 'on a walk'} sees right now. They asked: "${question}" (speech recognition, so a word may be wrong).
-Where they are: ${at ? addressLine() + `, position accurate to about ${at.acc} m` : 'not known'}.
+${talk()}Where they are: ${at ? addressLine() + `, position accurate to about ${at.acc} m` : 'not known'}.
 Wikipedia articles about places near them:
 ${list || '(none known)'}
 
 Work out what they are asking about; when that isn't clear, take what they hold up to the camera, or else the main thing in the middle of the photo.
 - sight: what is there in one or two plain sentences, with any readable sign or text quoted, and translated if it isn't English.
 - name: the name of the place or thing, or "" if you can't tell. For something ordinary (a tree, a car, a dish) its common name, but only if you can clearly tell what it is: when it is partly hidden, far off or could be several things, "" and describe its shape in sight. For something with a brand (a shoe, a car, a gadget) go by its outline, panels and sole or lines even if it is dark or a little blurred, and give the closest model as "likely" rather than just the kind of thing.
+  A place without a readable name: if its kind, what they said about it and where they are fit one place you know there, that one, as "likely". A place they name that sounds like one there is that one.
 - article: the exact title of its English Wikipedia article, from the list if it is there; "" if there is none or you aren't sure. A product without its own article gets the one about its main ingredient or its kind of thing (a niacinamide lotion: Niacinamide), never the one about its brand or maker.
 - sure: "certain" only if a readable name or an unmistakable look proves it; "likely" if the look and the location fit together; "no" otherwise. Being on the list is not proof by itself: say "no" rather than picking the nearest one.
 - onScreen: true if they are pointing the camera at a screen, a poster or a printed picture of it.
