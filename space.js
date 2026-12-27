@@ -8,11 +8,11 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227150039';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227150039';
-import { findSeat, slide } from './seat.js?v=20261227150039';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261227150039';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, takeSize } from './steady.js?v=20261227150039';
+import { makeWalk } from './walk.js?v=20261227194146';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227194146';
+import { findSeat, slide } from './seat.js?v=20261227194146';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261227194146';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, takeSize } from './steady.js?v=20261227194146';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -184,12 +184,12 @@ export function makeSpace({ width, height, note }) {
       onException: (e) => { note('room', e); fail(e); },
     }]);
     XR8.run({ canvas: box, allowedDevices: XR8.XrConfig.device()[view.any ? 'ANY' : 'MOBILE'], cameraConfig: { direction: XR8.XrConfig.camera().BACK } });
-    const away = () => { if (document.hidden) XR8.pause(); else XR8.resume(); ruler.reset(); steady.reset(); }; window.addEventListener('devicemotion', feel); window.addEventListener('deviceorientation', turned); document.addEventListener('visibilitychange', away);
+    const away = () => { if (document.hidden || resting) XR8.pause(); else XR8.resume(); ruler.reset(); steady.reset(); }; nap = away; window.addEventListener('devicemotion', feel); window.addEventListener('deviceorientation', turned); document.addEventListener('visibilitychange', away);
     again = () => { XR8.XrController.recenter(); };
     stop = () => { document.removeEventListener('visibilitychange', away); window.removeEventListener('devicemotion', feel); window.removeEventListener('deviceorientation', turned); try { XR8.stop(); XR8.clearCameraPipelineModules(); } catch (_) {} box.remove(); feed = null; };
     await late(begun, 60000, 'the camera didn’t start');
   }
-  let again = () => {}, stop = () => {};
+  let again = () => {}, stop = () => {}, nap = () => {}, resting = false;
   const bearing = makeBearing(), raw = { x: 0, y: EYE, z: 0, q: null }, heading = (r) => Math.atan2(-2 * (r.x * r.z + r.w * r.y), 2 * (r.x * r.x + r.y * r.y) - 1); // raw: what the tracking itself says
   let felt = null, high = EYE, lostFor = 0, lostAt = -1e9; // felt: the phone's angles by its gyroscope. high: how far above the floor it was. lostFor: seconds without tracking, the last time
   const turned = (e) => { const p = angles(e); if (!p) return; felt = p; const t = now() / 1000, y = heading(p); bearing.feel(t, y); trust.feel(t, y); };
@@ -290,7 +290,7 @@ export function makeSpace({ width, height, note }) {
     fit(s) { // her size in the picture; her feet stay where they are
       if (locked) return; byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
-    takeSize, get frames() { return frames; },
+    takeSize, get frames() { return frames; }, rest(on) { if (kind !== 'phone' || resting === on) return; resting = on; nap(); }, // on: the camera and the tracking stop, as if you had switched apps
     grow(k) { if (!placed || seat || kind === 'headset') return false; const was = locked; locked = false; byHand = true; resize(size * k); keep(); if (was) lock(true); return true; }, // told to be bigger or smaller: a step, and it stays locked if it was
     get lost() { return trust.lost && now() / 1000 - trust.since > 1.2; }, get wasLost() { return now() / 1000 - lostAt < 60 ? Math.round(lostFor) : 0; }, // lost: right now. wasLost: for how many seconds, within the last minute
     get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, posture, locked, slips, fixes, ref: standard?.ref && +standard.ref.toFixed(2), now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting }, frames, behind, byHand, fine: easy.fine, all: Math.round(whole * 1000), fps: took ? Math.round(1 / took) : 0, ms: Math.round(spent * 1000) }; },

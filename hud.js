@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227150039';
-import { makeSpace } from './space.js?v=20261227150039';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227150039';
+import { makeFire, flame } from './fire.js?v=20261227194146';
+import { makeSpace } from './space.js?v=20261227194146';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227194146';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -398,6 +398,11 @@ export function startHud(app) {
     const sizing = () => { space.lock(false, !space.locked); sizer.hidden = false; bar.hidden = true; range.value = Math.log2(space.size); };
     sizer.querySelector('button').onclick = () => { space.lock(true); sizer.hidden = true; bar.hidden = false; api.tell('Locked. Tap the floor and she walks there. To change her size, tap Height.'); };
     setInterval(() => { if (!sizer.hidden && !space.byHand) range.value = Math.log2(space.size); }, 300); // until you touch it, it follows what the page works out
+    // left open and forgotten: ten minutes without a touch or a word and the camera stops, so the phone can cool down and lock its screen
+    const nap = document.createElement('div'); nap.className = 'spaceStart'; nap.hidden = true; nap.innerHTML = '<h1>Reina’s taking a break</h1><p>Nobody touched the page or talked for ten minutes, so the camera is off and she stopped listening.</p><div><button type="button" class="ib">Wake her</button></div>'; document.body.append(nap);
+    let used = Date.now(); const REST = 10 * 60000; document.addEventListener('pointerdown', () => { used = Date.now(); }, true);
+    nap.querySelector('button').onclick = () => { nap.hidden = true; space.rest(false); app.step?.('in the room'); };
+    setInterval(() => { if (!space.placed || space.seat || rec || wanted || busy() || document.querySelector('.filmDone')) used = Date.now(); else if (nap.hidden && Date.now() - used > REST) { if (app.live()) app.talk(); nap.hidden = false; space.rest(true); app.step?.('resting'); } }, 1000);
     let held = null; // where a finger on her seat was last
     // one finger: tap the floor and she walks there, tap her to talk or cut in. Two fingers: pinch for her height, while it isn't locked
     const down = new Map(); let two = null, moved = 0, from = null;
