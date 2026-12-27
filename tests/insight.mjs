@@ -1,7 +1,7 @@
 // node tests/insight.mjs : every real question gets insight, chat stays short, a product gets looked up, and she keeps to what she said.
-import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck, wantsTake, RANKS, tidy, saidLoads, saidBefore, unrepeat, figuresSaid } from '../lookups.js';
+import { wantsInsight, mayNeedCheck, mayNeedLook, needsCheck, wantsTake, RANKS, GRUNT, CROSS, tidy, saidLoads, saidBefore, unrepeat, figuresSaid } from '../lookups.js';
 import { createPlaces, placeNote, productPrompt } from '../places.js';
-import { asksToLook, toldToLook, createTour } from '../tour.js';
+import { asksToLook, toldToLook, createTour, sharpness } from '../tour.js';
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
 for (const t of ['Bring a question for you. Do you think eye cream is bullshit?', 'should I buy a Tesla?', 'why do people like this?', 'Like, what do you think about this?', "No, you're supposed to tell me.", 'is college worth it anymore', 'how do planes stay up?', 'what should I say to my boss tomorrow?', 'Do aliens exist?', 'which is better, iPhone or Android?', 'your thoughts on tattoos', 'why is rent so high', 'I think AI is going to take all the jobs', 'is it bad to sleep with a fan on?', 'who was the best Roman emperor?', 'can you explain inflation to me?', 'what makes a good first date?', 'How does your day affect your sleep?', 'pineapple on pizza is so underrated honestly', 'should I text her back?', 'What is Kahana Feld?', 'so why did Rome fall', 'What do you think about this place?', 'could you beat me at poker?', 'what are you afraid of?', "what's going on with housing prices?"]) ok(wantsInsight(t), 'real question: ' + t);
 for (const t of ['Hey, Reina.', 'how are you?', "how's it going", 'hey how was your day?', 'what are you up to?', "what's up", 'watchu up to?', 'whatcha doing', 'are you there?', 'Reina, can you hear me?', 'did you eat?', 'what time is it?', 'What?', 'huh?', 'what the fuck?', 'can you sing something?', 'could you turn it up?', 'I am so tired today', 'good night', 'thanks', 'just got home', 'really?', 'what are you wearing?', 'you know what?', 'so I was like...', 'did you miss me?', 'how are you feeling today?', 'are you mad at me?']) ok(!wantsInsight(t), 'chat stays short: ' + t);
@@ -62,4 +62,12 @@ ok(!/look(ed)? .{0,40}up\b|what you found/i.test(note + placeNote(null, 'X', fal
 // who or what is best at something people follow: checked, not guessed
 for (const t of ['Which piece is the best one in chess?', 'who is better, Kasparov or Carlsen?', "You don't know anything about chess."]) ok(mayNeedCheck(t, ''), 'checked: ' + t);
 ok(RANKS.test('who is better, Kasparov or Carlsen?') && !RANKS.test('is it any better now?'), 'a ranking');
+// a picture taken while the thing moved loses to a still one, also when the still one is darker
+{ const N = 40, pic = (f) => { const d = new Uint8ClampedArray(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) d.fill(f(x, y), (y * N + x) * 4, (y * N + x) * 4 + 3); return d; };
+  const edge = (x, k) => (Math.floor(x / 5) % 2 ? 200 : 60) * k, still = sharpness(pic((x) => edge(x, 1)), N, N), dark = sharpness(pic((x) => edge(x, 0.4)), N, N), moved = sharpness(pic((x) => { let v = 0; for (let i = -4; i < 5; i++) v += edge(x + 5 + i, 1); return v / 9; }), N, N);
+  ok(still > moved * 2 && dark > moved, 'the sharp picture wins'); }
+// what they own is not a purchase, and what they say about it is true
+ok(/not a purchase/.test(placeNote({ name: 'X', tips: 'T' }, 'X', false, { item: true, verdict: 'Skip it.' })) && /own one .* is true/.test(placeNote({ name: 'X', tips: 'T' }, 'X', false, { item: true, verdict: 'Skip it.' })), 'their own one');
+for (const t of ['Nah.', 'Mm.', 'uh, no', 'Yeah.']) ok(GRUNT.test(t), 'a sound: ' + t); for (const t of ['No idea why she left.', 'Yes, tell me about Rome.']) ok(!GRUNT.test(t), 'words: ' + t);
+ok(CROSS.test("you're so stupid") && !CROSS.test('is that stupid?'), 'angry at her'); ok(tidy('Hey, watch the language. It is a lamp.') === 'It is a lamp.', 'no scolding');
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);

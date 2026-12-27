@@ -8,10 +8,11 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227101021';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227101021';
-import { findSeat, slide } from './seat.js?v=20261227101021';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase } from './steady.js?v=20261227101021';
+import { makeWalk } from './walk.js?v=20261227101844';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227101844';
+import { findSeat, slide } from './seat.js?v=20261227101844';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261227101844';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase } from './steady.js?v=20261227101844';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -199,13 +200,12 @@ export function makeSpace({ width, height, note }) {
     // of step, and that was much of her shaking. The same place to the last digit means the same picture as before.
     const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < (seat ? 0.028 : 0.1) && here === drawn) return; last = t; drawn = here; frames++; if (dt > 0.045) behind++;
     if (her && seat) { calm = null; ease(dt); if (seated()) her.frame(Math.min(dt, 0.1)); } else if (her) { if (kind === 'phone' && tracking === 'NORMAL' && trust.calm(t / 1000)) measured(Math.min(dt, 0.1)); aim(dt); along(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
-    if (wanted) { const ok = wanted; wanted = null; ok(still()); }
+    if (wanted && t >= wanted.next) { const w = wanted; w.next = t + APART; w.best.add(feed, feed.videoWidth || feed.width, feed.videoHeight || feed.height); if (!--w.left) { wanted = null; w.ok(w.best.get()); } }
     onFrame(); spent += ((now() - t) / 1000 - spent) * 0.02;
   }
   let wanted = null, drawn = '', frames = 0, behind = 0;
   const easy = makeEase(); let spent = 0, took = 0; // spent: seconds of our own work for each picture. took: seconds from one picture to the next. Both lately, for the log
   function ease(dt) { if (dt < 0.25) took += (dt - took) * 0.02; if (placed && easy.step(dt)) her.renderer.setSize(width * easy.fine, height * easy.fine, false); }
-  function still() { if (!feed) return null; const w = feed.videoWidth || feed.width, h = feed.videoHeight || feed.height, k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(feed, 0, 0, c.width, c.height); return { type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] }; }
 
   /* ---------- turning only: the camera's picture and the motion sensor ---------- */
   const half = Math.PI / 360;
@@ -279,6 +279,6 @@ export function makeSpace({ width, height, note }) {
     restart,
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
-    photo: () => (!feed || session ? Promise.resolve(null) : Promise.race([new Promise((ok) => { wanted = ok; }), new Promise((ok) => setTimeout(() => ok(null), 1500))])),
+    photo: () => (!feed || session ? Promise.resolve(null) : new Promise((ok) => { const w = wanted = { ok, best: bestShot(), left: SHOTS, next: 0 }; setTimeout(() => { if (wanted === w) wanted = null; if (w.left) ok(w.best.get()); }, 1500); })),
   };
 }
