@@ -32,7 +32,7 @@ const NOTES={
  atHer:' They may be annoyed with you. If so, own it in a few dry words, like a roommate and not a help desk: no excuses, no questions about what went wrong.',
  click:' Something may have just clicked for them. Pick it up from there in a few words, or add a twist to it.',
  win:' This may be a small victory. Be glad fast, in a few words, about this exact thing. A question is fine if you really want to know.',
- aside:' That was only a reaction. A few words back are plenty, or one new thought about the same thing. Do not ask what they mean by it.',
+ aside:' That was only a reaction. A few words back are plenty, or one new thought about the same thing.',
  cool:' They are waving it off. Leave it there: a few words at most, or something else entirely.'};
 
 // text: their message -> null, or {kind, max: most words she gets, note}
