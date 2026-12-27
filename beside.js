@@ -3,8 +3,8 @@
 //   makeBearing() keeps your heading true while you walk and film sideways.
 //   makeStroll() walks her there without an end: each step is planned about a second ahead, and she speeds up, breaks into
 //                a jog, slows and stops with you. Her steps get longer and quicker with her speed, so her feet never slide.
-import { WALK, JOG, hipsAt } from './gait.js?v=20261227012105';
-import { wrap } from './walk.js?v=20261227012105';
+import { WALK, JOG, hipsAt } from './gait.js?v=20261227014644';
+import { wrap } from './walk.js?v=20261227014644';
 const DEG = Math.PI / 180, RATE = 60, mix = (a, b, k) => a + (b - a) * k, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const ss = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); };
 
@@ -93,7 +93,7 @@ export function makeStroll({ foot, resting, passing, turned, seen, cycleOf, size
     if (settle) { stops++; const ahead = stops === 1 ? Math.min(long * 0.45, step * 0.5) : 0; p.x += Math.sin(p.h) * ahead; p.z += Math.cos(p.h) * ahead; spot = resting(side, p); long = ahead; }
     else {
       stops = 0; const bend = wrap(way - p.h); p.h = wrap(p.h + ((bend > 0) === (side === 'left') ? clamp(bend, -65 * DEG, 65 * DEG) : clamp(bend, -22 * DEG, 22 * DEG)));
-      const to = Math.atan2(sx, sz), off = Math.abs(wrap(to - p.h)); go = Math.min(go, off < 0.5 ? step * 1.1 : off < 1.2 ? 0.3 : 0.12, long + mix(0.42, 0.5, k)); long = go;
+      const to = Math.atan2(sx, sz), off = Math.abs(wrap(to - p.h)); go = Math.min(go, off < 0.5 ? step * mix(1.1, 1.15, k) : off < 1.2 ? 0.3 : 0.12, long + mix(0.42, 0.5, k)); long = go;
       p.x += Math.sin(to) * go; p.z += Math.cos(to) * go; spot = passing(side, p, g);
     }
     const old = plants[side].at(-1), m = Math.min(1, Math.hypot(spot.x - old.x, spot.z - old.z) / g.stride) ** 0.8; quick = 0.78 + 0.22 * Math.min(1, m * 1.3);

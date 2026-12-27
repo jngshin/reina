@@ -1,8 +1,8 @@
 // How Reina stands: her weight on one leg, the way people really wait, instead of square on both.
 // She changes legs slowly and rarely. In between nothing sways, so the pose reads well even in a very small picture.
 
-import { makeGait } from './gait.js?v=20261227012105';
-import { SEAT } from './sit.js?v=20261227012105';
+import { makeGait } from './gait.js?v=20261227014644';
+import { SEAT } from './sit.js?v=20261227014644';
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; // soft start and stop
 const DEG = Math.PI / 180;
 // degrees and metres at full weight on one leg
@@ -36,6 +36,7 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
   }
   // k: where her weight is, from -1 (her right leg) to 1 (her left leg). stride: how she is walking (walk.js), if she is
   const onFloor = (l, f) => V().set(f.x, l.floor.y + f.y, f.z), footOf = (l, w) => (l.s > 0 ? w.left : w.right), toes = [bone('leftToes'), bone('rightToes')];
+  const locked = (at) => { const p = at - Math.floor(at); return smooth(Math.min(1, Math.max(0, (p - 0.2) / 0.24))) * (1 - smooth(Math.min(1, Math.max(0, (p - 0.47) / 0.17)))); }; // the back leg locks straight as it pushes her on
   function place(turned, stride, sit) {
     if (legs.length < 2) return; // sit: how far she has sat down, if she is
     const qh = Q().setFromEuler(new THREE.Euler(0, (k * STAND.turn + turned + STAND.face) * DEG, k * STAND.hip * DEG)), at = home.clone(); at.x += k * STAND.out * Math.cos(STAND.face * DEG); at.z -= k * STAND.out * Math.sin(STAND.face * DEG);
@@ -54,7 +55,7 @@ export function makeStance(THREE, bone, rnd = Math.random, start = 0) { // start
     for (const [i, l] of legs.entries()) {
       const f = now && footOf(l, now), aim = f ? Q().setFromEuler(new THREE.Euler(f.pitch, f.yaw, 0, 'YXZ')) : l.aim; if (toes[l.s > 0 ? 0 : 1]) toes[l.s > 0 ? 0 : 1].rotation.x = f ? f.toe : 0;
       const d = feet[i].clone().sub(at).applyQuaternion(back).sub(l.up.position), len = Math.min(d.length(), l.a + l.b - 1e-4); d.normalize();
-      const along = (l.a * l.a - l.b * l.b + len * len) / (2 * len), off = Math.sqrt(Math.max(0, l.a * l.a - along * along));
+      const along = (l.a * l.a - l.b * l.b + len * len) / (2 * len), off = Math.sqrt(Math.max(0, l.a * l.a - along * along)) - (now?.gait.push ? now.gait.push * DEG * now.big * locked(now.cycle + (l.s > 0 ? 0 : 0.5)) * l.a * l.b / (l.a + l.b) : 0);
       const pole = V().set(l.s * (0.04 - (sit ? 0.16 * smooth(sit.low) : 0)), 0, 1); // knees together on a seat
       pole.addScaledVector(d, -pole.dot(d)).normalize();
       const knee = d.clone().multiplyScalar(along).addScaledVector(pole, off), shin = d.clone().multiplyScalar(len).sub(knee).normalize();
