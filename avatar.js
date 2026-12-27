@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261227150148';
-import { makeHabits } from './habits.js?v=20261227150148';
-import { makeHands, makeTalk } from './hands.js?v=20261227150148';
-import { makeCreases } from './creases.js?v=20261227150148';
-import { makeMouth, EXTRA } from './mouth.js?v=20261227150148';
-import { makeLayers } from './layers.js?v=20261227150148';
-import { makeRoomLight } from './roomlight.js?v=20261227150148';
-import { makeHair } from './hair.js?v=20261227150148';
-import { makeTie } from './tie.js?v=20261227150148';
-import { makeStance, STAND } from './stance.js?v=20261227150148';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227150148';
-import { makeGait, JOG } from './gait.js?v=20261227150148';
-import { makeEyes } from './eyes.js?v=20261227150148';
-import { makeReactions } from './reactions.js?v=20261227150148';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261227150148';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227150148';
+import { SHAPES } from './lipsync.js?v=20261227150200';
+import { makeHabits } from './habits.js?v=20261227150200';
+import { makeHands, makeTalk } from './hands.js?v=20261227150200';
+import { makeCreases } from './creases.js?v=20261227150200';
+import { makeMouth, EXTRA } from './mouth.js?v=20261227150200';
+import { makeLayers } from './layers.js?v=20261227150200';
+import { makeRoomLight } from './roomlight.js?v=20261227150200';
+import { makeHair } from './hair.js?v=20261227150200';
+import { makeTie } from './tie.js?v=20261227150200';
+import { makeStance, STAND } from './stance.js?v=20261227150200';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261227150200';
+import { makeGait, JOG } from './gait.js?v=20261227150200';
+import { makeEyes } from './eyes.js?v=20261227150200';
+import { makeReactions } from './reactions.js?v=20261227150200';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261227150200';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227150200';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -313,7 +313,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       if (g.trail) h.quaternion.multiply(turned.setFromEuler(carry.set(0, s * w * trip.now.big * g.trail * DEG * lag, -s * w * 6 * Math.min(1, g.trail / 11) * DEG)));
     }
     if (go && trip?.now.gait.run) for (const n of ['left', 'right']) { // a jog: elbows bent, thumbs up
-      const s = n === 'left' ? 1 : -1, w = trip.now.arms * trip.now.gait.run, u = bone(n + 'UpperArm'), l = bone(n + 'LowerArm'), h = bone(n + 'Hand'), body = bone('upperChest') || chest; if (!u || !l || !h || !body) continue;
+      const s = n === 'left' ? 1 : -1, w = trip.now.arms * trip.now.gait.run, u = bone(n + 'UpperArm'), l = bone(n + 'LowerArm'), h = bone(n + 'Hand'), body = bone('upperChest') || bone('chest'); if (!u || !l || !h || !body) continue;
       l.quaternion.multiply(turned.setFromEuler(carry.set(-0.5 * w, 0, 0))); h.quaternion.multiply(turned.setFromEuler(carry.set(-0.7 * w, 0, 0)));
       // and each hand passes beside her jacket, not through it: the wall is an oval around her waist
       body.updateWorldMatrix(true, true); const at = body.worldToLocal(h.getWorldPosition(wrist)), z = at.z / BY.deep, wall = Math.abs(z) < 1 ? BY.wide * Math.sqrt(1 - z * z) : 0, short = 0.02 * Math.log(1 + Math.exp((wall - s * at.x) / 0.02));

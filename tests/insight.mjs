@@ -70,4 +70,16 @@ ok(RANKS.test('who is better, Kasparov or Carlsen?') && !RANKS.test('is it any b
 ok(/not a purchase/.test(placeNote({ name: 'X', tips: 'T' }, 'X', false, { item: true, verdict: 'Skip it.' })) && /own one .* is true/.test(placeNote({ name: 'X', tips: 'T' }, 'X', false, { item: true, verdict: 'Skip it.' })), 'their own one');
 for (const t of ['Nah.', 'Mm.', 'uh, no', 'Yeah.']) ok(GRUNT.test(t), 'a sound: ' + t); for (const t of ['No idea why she left.', 'Yes, tell me about Rome.']) ok(!GRUNT.test(t), 'words: ' + t);
 ok(CROSS.test("you're so stupid") && !CROSS.test('is that stupid?'), 'angry at her'); ok(tidy('Hey, watch the language. It is a lamp.') === 'It is a lamp.', 'no scolding');
+ok(CROSS.test("You're still so stupid") && GRUNT.test('Whatever.') && GRUNT.test('Hmm.'), 'more ways to be annoyed or say nothing');
+ok(tidy('Walking, and it’s not close. It lasts.') === 'Walking. It lasts.' && tidy("Tea wins, and that's not a close call.") === 'Tea wins.', 'no "not close"');
+// index.html: her voice hardly leaks back in, and this was as loud as they always are, so it is them, even in her own words
+{ const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), src = page.match(/const byYou=(.*);/)[1], by = (peak, youP, echoG) => new Function('youP', 'echoG', 'CLEAR', 'return ' + src)(youP, echoG, 0.6)({ peak });
+  ok(by(0.24, 0.21, 0.01) && by(0.13, 0.21, 0.01) && !by(0.05, 0.21, 0.01) && !by(0.24, 0.21, 0.5) && !by(0.24, 0, 0.01), 'loud and no leak: them');
+  const sits = new Function('return ' + page.match(/SITS=(\/.*?\/i),RISE/)[1])(); for (const t of ['No, no, just have a seat.', 'Yeah, I know. Have a seat.', 'Oh, okay. My bad. Here, have a seat.', 'Sit down.']) ok(sits.test(t), 'sit: ' + t); for (const t of ['I told him to sit down.', 'The meeting was long. Sitting there hurt.']) ok(!sits.test(t), 'no sit: ' + t); }
+for (const t of ['The real answer is that both can be true.', 'You can argue that cats run the house.', 'Give me better examples.', 'Make the case for pineapple pizza.', 'You should argue against homework.']) ok(wantsInsight(t), 'wants substance: ' + t);
+for (const t of ['Give me a second.', 'What time is it?', 'Make me a sandwich.']) ok(!wantsInsight(t), 'does not: ' + t);
+// index.html: her size in the room, by voice
+{ const page = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), from = page.indexOf('const ALONG='), fn = page.indexOf('function roomMove(t){'), src = page.slice(from, page.indexOf('\nfunction ', fn));
+  let by = []; const move = new Function('IN_ROOM', 'BACK', 'COME', 'hud', src + ';return roomMove')(true, /^$/, /^$/, { near: () => '', grow: (x) => { by.push(x); return true; } });
+  for (const [t, x] of [['I want you to shrink.', 0.9], ['Get a little smaller.', 0.9], ["You're too tall.", 0.9], ['Get taller.', 1.1], ['You look too small.', 1.1], ['That couch is too big.'], ["Don't get smaller."], ['Did you get taller?']]) { by = []; move(t); ok(by[0] === x && by.length === (x ? 1 : 0), 'size: ' + t); } }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
