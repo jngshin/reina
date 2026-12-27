@@ -587,7 +587,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
   const DRAPE = (way) => (way > 0 ? 1 : way ? 0.3 : 0.55), LAPS = { along: 0.09, down: -0.025, tip: 0.57 }, smooth01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   // down low, her shirt's hem goes more with her hips than with her thighs, or it shows below them
-  let hem = null; const TUCK = 0.28;
+  let hem = null; const TUCK = 0.17;
   function tuckHem(on) {
     if (hem === null) { hem = false; vrm.scene.traverse((o) => { if (o.isSkinnedMesh && /^N00_007_02_Tops/.test([o.material].flat()[0].name)) hem = o; });
       if (hem) { const { skinIndex: bones, skinWeight: at } = hem.geometry.attributes, to = at.clone(), names = hem.skeleton.bones.map((b) => b.name);
