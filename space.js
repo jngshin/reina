@@ -8,10 +8,10 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227085431';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227085431';
-import { findSeat, slide } from './seat.js?v=20261227085431';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop } from './steady.js?v=20261227085431';
+import { makeWalk } from './walk.js?v=20261227085900';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227085900';
+import { findSeat, slide } from './seat.js?v=20261227085900';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop } from './steady.js?v=20261227085900';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
