@@ -16,4 +16,8 @@ for (const t of ['Do you think eye cream is bullshit?', 'who the hell is Santa C
 for (const t of ['Hey, Reina.', 'how are you?', 'I got nothing to eat.', 'my dog died', 'I never won anything', "I don't think I got the job", 'So I was like...', "It's just...", 'I just wanna dance.', "Let's go for a walk."]) is(t, '');
 ok(readMoment('Why the fuck is the gym so crowded right now?').max < 30 && readMoment('why the fuck is rent so high?').max > 35, 'a here-and-now rant is shorter than a big one');
 // her words
+// personal, or asked to stop something: short and plain, whatever shape it has
+for (const t of ['is it dumb that I moved back home?', "I'm kinda scared about tomorrow", 'he laughed at me', 'I feel like nobody gets it']) ok(readMoment(t)?.kind === 'heart', 'personal: ' + t);
+for (const t of ["don't do the therapist thing", 'can you not lecture me', 'you sound like a life coach', 'no pep talk please']) ok(readMoment(t)?.kind === 'stop', 'asked to stop: ' + t);
+for (const t of ['I have a lecture at nine', 'should I see a therapist?', 'is it bad to eat eggs every day?', 'is it dumb to buy a Tesla?', 'he moved to Portland']) ok(!['stop', 'heart'].includes(readMoment(t)?.kind), 'not that: ' + t);
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);

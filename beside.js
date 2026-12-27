@@ -3,8 +3,8 @@
 //   makeBearing() keeps your heading true while you walk and film sideways.
 //   makeStroll() walks her there without an end: each step is planned about a second ahead, and she speeds up, breaks into
 //                a jog, slows and stops with you. Her steps get longer and quicker with her speed, so her feet never slide.
-import { WALK, JOG, hipsAt } from './gait.js?v=20261227043412';
-import { wrap } from './walk.js?v=20261227043412';
+import { WALK, JOG, hipsAt } from './gait.js?v=20261227051212';
+import { wrap } from './walk.js?v=20261227051212';
 const DEG = Math.PI / 180, RATE = 60, mix = (a, b, k) => a + (b - a) * k, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const ss = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); };
 

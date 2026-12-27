@@ -25,15 +25,15 @@ const HEART=/\b(is it|am i) (so |really )?(dumb|stupid|bad|weird|crazy|wrong|awf
 const words=t=>(t||'').trim().split(/\s+/).filter(Boolean).length;
 
 const NOTES={
- stop:' They just asked you to drop something. Drop it, without discussing it, apologizing for it or doing it again in other words. Then one plain, ordinary line about what they told you, or nothing more.',
- heart:' This one is about them, whatever its shape. One or two plain lines, and your honest view if they asked for it. Do not explain their feelings, tell their story back to them or say what they are allowed to feel, and no plan unless they ask for one. Health or safety: say plainly what to do.',
- rant:' This may be letting off steam more than asking. If it is: one line, on their side or dry about it, with the obvious reason folded in if there is one. No explaining, no advice, no "calm down". If they really want to know, they will ask again.',
+ stop:' They asked you to drop something. Drop it without discussing it. One plain, ordinary line, about what they told you if they told you something.',
+ heart:' This one is personal, even as a question. One or two plain lines, with your honest view if they asked. No speech, no plan. Health or safety: say plainly what to do.',
+ rant:' This may be letting off steam more than asking. If it is: one line, on their side or dry about it, the obvious reason folded in. No explaining, no advice.',
  rantBig:' There is some steam in this question. Give the actual reason in one or two lines, as a friend who finds it annoying too.',
- atHer:' They may be annoyed with you, or at something you did. If so, own it in a few words and do better: no excuses, no blaming the connection.',
- click:' Something may have just clicked for them. Pick it up from there in a few words, or add a twist to it. Do not explain back to them what they just worked out.',
+ atHer:' They may be annoyed with you. If so, own it in a few dry words, like a roommate and not a help desk: no excuses, no questions about what went wrong.',
+ click:' Something may have just clicked for them. Pick it up from there in a few words, or add a twist to it.',
  win:' This may be a small victory. Be glad fast, in a few words, about this exact thing. A question is fine if you really want to know.',
  aside:' That was only a reaction. A few words back are plenty, or one new thought about the same thing. Do not ask what they mean by it.',
- cool:' They are waving it off, and may still be annoyed or let down. Leave it there: no coaxing, no pep talk, a few words at most, or something else entirely.'};
+ cool:' They are waving it off. Leave it there: a few words at most, or something else entirely.'};
 
 // text: their message -> null, or {kind, max: most words she gets, note}
 export function readMoment(text){
