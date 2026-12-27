@@ -38,6 +38,12 @@ body.hud #her,body.hud.tour #her{inset:0 auto auto 0;width:var(--her,264px);heig
 .filmBar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 10px}
 .filmBar .ib{background:#1a0c14d9;border-color:#ffffff40;color:#fff}.filmBar .ib[aria-pressed=true]{background:var(--gold);color:#2a0f1c}.filmBar .filmRec{background:#c22f45;border-color:#c22f45;font-weight:600;min-width:96px;font-variant-numeric:tabular-nums}.filmBar .filmRec.on{background:#fff;color:#a01c30}.filmBar .filmMove{order:-1;height:56px;min-width:calc((100% - 24px)/4);padding:0 4px;font-size:16px;font-weight:600}
 .filmNote{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:calc(env(safe-area-inset-top) + 10px);z-index:5;max-width:min(92vw,460px);font-size:14px;line-height:1.4;text-align:center;color:#fff;background:#1a0c14e6;border-radius:12px;padding:8px 12px}.filmNote:empty{display:none}
+/* the switch between her views, on every page a person opens; never in a recording. body.taking: no swapping now (hud.js) */
+.views{position:fixed;left:0;right:0;margin:0 auto;top:calc(env(safe-area-inset-top) + 8px);z-index:7;width:fit-content;max-width:calc(100vw - 16px);display:flex;gap:2px;padding:3px;border-radius:999px;background:#1a0c14d9;border:1px solid #ffffff30}
+.views a{display:flex;align-items:center;min-height:44px;padding:0 15px;border-radius:999px;color:#fff;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}.views a[aria-current]{background:var(--gold);color:#2a0f1c}.views a:focus-visible{outline:2px solid #fff;outline-offset:1px}.views.going{pointer-events:none}
+/* on the chat page it has a row of its own */
+body.home{padding-top:calc(env(safe-area-inset-top) + 64px)}body.home .app{height:calc(100dvh - env(safe-area-inset-top) - 64px)}body.home .chat{height:auto}
+body.taking .views{display:none}body.film:not(.taking) .filmNote{top:calc(env(safe-area-inset-top) + 68px)}
 /* in your room (?space=1): the camera's picture fills the screen; the video keeps a little more at the sides */
 body.space #hudView{width:100vw;height:100dvh;aspect-ratio:auto;object-fit:cover;touch-action:none}#roomFeed{position:fixed;left:0;top:0;width:9px;height:16px;opacity:.01;z-index:1;pointer-events:none}
 body.space{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -188,6 +194,15 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 </script>
 <script>{const q=new URLSearchParams(location.search),f=q.get('film')==='1'||q.get('studio')==='1'||q.get('space')==='1';if(f||q.get('hud')==='1')document.body.classList.add('hud',...(f?['film']:[]))}</script>
 <script>if(/[?&]clip=1\b/.test(location.search)){document.body.classList.add('clip');document.addEventListener('DOMContentLoaded',()=>{const h=document.createElement('div');h.className='clipHint';h.textContent='Recording view. Space: talk on or off. R: fresh take (first hello of the day). + and -: zoom in or out, 0 resets. Left and Right arrows: move her frame to the left, middle or right. Record only her frame.';document.body.appendChild(h)})}</script>
+<script>
+/* Chat (this app as it opens), Camera (her in your real room), Study (only her, in her rooms) and Ray-Ban (through the glasses). Each is a page of its own,
+   so only one of them is ever in the phone's memory. replace(): a page left in the history could be kept whole. What was said carries over. */
+{const q=new URLSearchParams(location.search),is=k=>q.get(k)==='1';if(!is('hud')&&!is('clip')&&!is('brain')){
+ const now=['space','studio','film'].find(is)||'',nav=document.createElement('nav');nav.className='views';nav.setAttribute('aria-label','Views');
+ for(const [k,t] of [['','Chat'],['space','Camera'],['studio','Study'],['film','Ray-Ban']]){const a=document.createElement('a');a.href='./'+(k?'?'+k+'=1':'');a.textContent=t;if(k===now)a.setAttribute('aria-current','page');
+  a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();if(k===now)return;nav.querySelector('[aria-current]')?.removeAttribute('aria-current');a.setAttribute('aria-current','page');nav.classList.add('going');location.replace(a.href)};nav.append(a)}
+ document.body.append(nav);if(!now)document.body.classList.add('home');addEventListener('pageshow',()=>nav.classList.remove('going'))}}
+</script>
 <div class="app">
  <section class="stage" aria-label="Reina's portrait">
   <div class="rooms" id="rooms" aria-hidden="true"></div>
@@ -367,24 +382,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227230615';
-import {lips,timedReader} from './lipsync.js?v=20261227230615';
-import {fetchBook} from './phones.js?v=20261227230615';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227230615';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227230615';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227230615';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227230615';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227230615';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227230615';
-const APP_VERSION='20261227230615';
-import {createFollowups,HEAVY} from './followups.js?v=20261227230615';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227230615';
-import {jokeNote} from './jokes.js?v=20261227230615';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227230615';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227230615';
-import {unswear} from './swear.js?v=20261227230615';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227230615';
-import {createPlaces,placeNote,within} from './places.js?v=20261227230615';
+import Anthropic from './anthropic-sdk.js?v=20261227231419';
+import {lips,timedReader} from './lipsync.js?v=20261227231419';
+import {fetchBook} from './phones.js?v=20261227231419';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227231419';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227231419';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261227231419';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227231419';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227231419';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227231419';
+const APP_VERSION='20261227231419';
+import {createFollowups,HEAVY} from './followups.js?v=20261227231419';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227231419';
+import {jokeNote} from './jokes.js?v=20261227231419';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227231419';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227231419';
+import {unswear} from './swear.js?v=20261227231419';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261227231419';
+import {createPlaces,placeNote,within} from './places.js?v=20261227231419';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -2668,11 +2683,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227230615').then(({startHud})=>{
+ import('./hud.js?v=20261227231419').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227230615').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227231419').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2794,7 +2809,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227230615')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227231419')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2812,8 +2827,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227230615'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227230615'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227230615'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227231419'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227231419'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227231419'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2822,7 +2837,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227230615').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261227231419').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
