@@ -13,11 +13,12 @@ const BALL = [0.074, -0.048], HEEL = [-0.045, -0.089]; // from the ankle: [forwa
 
 // feet: where they rest while she stands, from the spot she stands on: {left: {x, z, yaw}, right: {...}}
 export function makeWalk(feet, G = WALK) {
+  const own = G;
   const STEP = G.stride / 2, PACE = G.time / 2, SWING = G.time * (1 - G.duty); // metres a step, seconds between landings, seconds a foot is in the air
   const mid = { x: (feet.left.x + feet.right.x) / 2, z: (feet.left.z + feet.right.z) / 2 };
   const turned = (x, z, h) => ({ x: x * Math.cos(h) + z * Math.sin(h), z: z * Math.cos(h) - x * Math.sin(h) });
   const resting = (side, p) => { const f = feet[side], o = turned(f.x, f.z, p.h); return { x: p.x + o.x, z: p.z + o.z, yaw: p.h + f.yaw, h: p.h }; };
-  const passing = (side, p) => { const s = side === 'left' ? 1 : -1, o = turned(s * G.wide + mid.x, mid.z, p.h); return { x: p.x + o.x, z: p.z + o.z, yaw: p.h + s * 4 * DEG, h: p.h }; };
+  const passing = (side, p, G = own) => { const s = side === 'left' ? 1 : -1, o = turned(s * G.wide + mid.x, mid.z, p.h); return { x: p.x + o.x, z: p.z + o.z, yaw: p.h + s * 4 * DEG, h: p.h }; };
 
   // Every place a foot comes down, in order. She turns toward where she's going as she sets off, and to `to.h` on the last steps.
   function steps(from, to) {
@@ -43,7 +44,7 @@ export function makeWalk(feet, G = WALK) {
   }
 
   // one foot at one moment: ankle place, its height above where it rests, and how it's turned and tipped
-  function foot(plants, side, t) {
+  function foot(plants, side, t, G = own) {
     const l = plants[side]; let i = 0; while (i + 1 < l.length && l[i + 1].t <= t) i++;
     const a = l[i], b = l[i + 1];
     let { x, z, yaw, h } = a, y = 0, pitch = 0, toe = 0;
@@ -63,6 +64,11 @@ export function makeWalk(feet, G = WALK) {
     return { x: x + Math.sin(yaw) * out, z: z + Math.cos(yaw) * out, y: y + u - (u * c - f * s), yaw, h, pitch: pitch * DEG, toe: toe * DEG, bx: x, bz: z };
   }
 
+  const seen = (f, p) => { const o = turned(f.x - p.x, f.z - p.z, -p.h); return { x: o.x, y: f.y, z: o.z, yaw: wrap(f.yaw - p.h), pitch: f.pitch, toe: f.toe }; };
+  // where she is in the cycle, and how much of a full stride she is making
+  const cycleOf = (all, t, G = own) => { const s = (p) => (p.side === 'left' ? 0 : 0.5); if (t <= all[0].t) return s(all[0]) + (t - all[0].t) / G.time; let i = 0; while (i + 1 < all.length && all[i + 1].t <= t) i++; const a = all[i], b = all[i + 1]; return s(a) + 0.5 * (b ? (t - a.t) / (b.t - a.t) : (t - a.t) / PACE); };
+  const sizeOf = (all, t) => { let y = 0; for (const [i, p] of all.entries()) { const b = all[i + 1], prev = i ? all[i - 1].t : p.t - p.air; y += p.m ** 0.7 * (ss(t, prev - (i ? 0.16 : 0.34), prev + 0.2) - (b ? ss(t, p.t - 0.16, p.t + 0.2) : ss(t, p.t - 0.1, p.t + 0.45))); } return Math.max(0, Math.min(1, y)); };
+
   // from, to: {x, z, h}. Gives { length, at(t) }; at(t) is her spot and heading, and her feet and hips seen from that spot.
   function plan(from, to) {
     const plants = steps(from, to), all = plants.all, length = plants.over + 0.75, n = Math.ceil(length * RATE) + 1, track = [], W = Math.round(PACE * RATE);
@@ -74,10 +80,7 @@ export function makeWalk(feet, G = WALK) {
       for (let j = -wide; j <= wide; j++) { const f = both[i + W + j]; if (!f) continue; const k = 1 + Math.cos(j / (wide + 1) * Math.PI); w += 2 * k; for (const side of ['left', 'right']) { x += f[side].bx * k; z += f[side].bz * k; sin += Math.sin(f[side].h) * k; cos += Math.cos(f[side].h) * k; } }
       const h = Math.atan2(sin, cos), o = turned(mid.x, mid.z, h); track.push({ x: x / w - o.x, z: z / w - o.z, h });
     }
-    const seen = (f, p) => { const o = turned(f.x - p.x, f.z - p.z, -p.h); return { x: o.x, y: f.y, z: o.z, yaw: wrap(f.yaw - p.h), pitch: f.pitch, toe: f.toe }; };
-    // where she is in the cycle, and how much of a full stride she is making
-    const turn = (t) => { const s = (p) => (p.side === 'left' ? 0 : 0.5); if (t <= all[0].t) return s(all[0]) + (t - all[0].t) / G.time; let i = 0; while (i + 1 < all.length && all[i + 1].t <= t) i++; const a = all[i], b = all[i + 1]; return s(a) + 0.5 * (b ? (t - a.t) / (b.t - a.t) : (t - a.t) / PACE); };
-    const size = (t) => { let y = 0; for (const [i, p] of all.entries()) { const b = all[i + 1], prev = i ? all[i - 1].t : p.t - p.air; y += p.m ** 0.7 * (ss(t, prev - (i ? 0.16 : 0.34), prev + 0.2) - (b ? ss(t, p.t - 0.16, p.t + 0.2) : ss(t, p.t - 0.1, p.t + 0.45))); } return Math.max(0, Math.min(1, y)); };
+    const turn = (t) => cycleOf(all, t), size = (t) => sizeOf(all, t);
     function at(t) {
       const i = Math.max(0, Math.min(n - 1, t * RATE)), a = track[Math.floor(i)], b = track[Math.min(n - 1, Math.floor(i) + 1)], k = i % 1;
       const p = { x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), h: a.h + wrap(b.h - a.h) * k }, big = size(t), cycle = turn(t), hips = hipsAt(G, cycle);
@@ -87,5 +90,5 @@ export function makeWalk(feet, G = WALK) {
     }
     return { length, at, to };
   }
-  return { plan };
+  return { plan, parts: { foot, resting, passing, turned, seen, cycleOf, sizeOf, mid } }; // parts: for beside.js
 }
