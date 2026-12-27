@@ -386,24 +386,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261227022625';
-import {lips,timedReader} from './lipsync.js?v=20261227022625';
-import {fetchBook} from './phones.js?v=20261227022625';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227022625';
-import {createMystery,wantsMystery} from './mystery.js?v=20261227022625';
-import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261227022625';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227022625';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227022625';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261227022625';
-const APP_VERSION='20261227022625';
-import {createFollowups,HEAVY} from './followups.js?v=20261227022625';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227022625';
-import {jokeNote} from './jokes.js?v=20261227022625';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261227022625';
-import {mayNeedCheck,mayNeedLook,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227022625';
-import {readMoment,unswear} from './moment.js?v=20261227022625';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227022625';
-import {createPlaces,placeNote,within} from './places.js?v=20261227022625';
+import Anthropic from './anthropic-sdk.js?v=20261227043412';
+import {lips,timedReader} from './lipsync.js?v=20261227043412';
+import {fetchBook} from './phones.js?v=20261227043412';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261227043412';
+import {createMystery,wantsMystery} from './mystery.js?v=20261227043412';
+import {createTour,phoneSource,asksToLook,asksAround} from './tour.js?v=20261227043412';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261227043412';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261227043412';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261227043412';
+const APP_VERSION='20261227043412';
+import {createFollowups,HEAVY} from './followups.js?v=20261227043412';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261227043412';
+import {jokeNote} from './jokes.js?v=20261227043412';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261227043412';
+import {mayNeedCheck,mayNeedLook,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261227043412';
+import {readMoment,unswear} from './moment.js?v=20261227043412';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed} from './tastes.js?v=20261227043412';
+import {createPlaces,placeNote,within} from './places.js?v=20261227043412';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1048,7 +1048,7 @@ const COME=/\b(come|walk|get|step|move|stand)\b[^.?!]{0,14}\b(here|closer|over h
 const ALONG=/\b((walk|jog|run|stroll|come along|come|go) (along )?with me|(walk|jog|run|stay|keep) (right )?(next to|beside|alongside|by) me|keep up with me|follow me|by my side)\b/i,SITS=/^\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to)\W+)*(sit(\W*$| (down|there|here|on|over|next|beside|with|in|please|for)\b)|(have|take|grab) a seat\b)/i,RISE=/^\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to)\W+)*((get|stand) up\b(?! (early|at|to|on|for|with|and|from bed|comedy|comic|act|show))|get off (the|that|my) (couch|sofa|chair|bed|seat)\b)/i,STAY=/\b(stop following|stop walking|stay (here|there|right there|put)|wait (here|there|right there))\b/i;
 function roomMove(t){if(!IN_ROOM||!hud?.near)return '';if(RISE.test(t)&&hud.getUp?.())return ' They asked you to get up, and you are getting up right now. A few words at most, in your own way.';const sat=SITS.test(t)&&hud.sit?.(/\b(there|here|over)\b/i.test(t)?'there':/\bon (the|that|this|my|your)\b/i.test(t)?'on':'');if(sat)return sat==='which'?' They asked you to sit down, but you can\'t tell yet which seat they mean. Ask them, in a few words, to tap the spot on their screen.':sat==='there'?' They asked you to sit down, but you are already sitting. Say so in a few words.':' They asked you to sit down, and you are going over to sit right now. A few words at most, in your own way.';if(STAY.test(t)&&hud.beside(false))return ' They asked you to stay where you are, and you are stopping right there. A few words at most, in your own way.';if(!/\b(don.t|stop|quit)\b/i.test(t)&&ALONG.test(t)&&hud.beside(true))return ' They asked you to go along with them. You are doing it right now, at their side and at their speed. A few words at most, in your own way.';const d=BACK.test(t)?2.6:COME.test(t)?1.1:0;if(!d)return '';
  return hud.near(d)?` They asked you to ${d>2?'back up':'come closer'}, and you are walking there right now. A few words at most, in your own way.`:` They asked you to ${d>2?'back up':'come closer'}, but you are already there. Say so in a few words.`}
-const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} in their actual room, life-size, as they see it through their phone. You can walk around in it, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do.`:'';
+const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} in their actual room, life-size, as they see it through their phone. You can walk around in it, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}`:'';
 function bodyNote(){const m=(avatar?.moves||[]).filter(x=>Date.now()-x.at<5*60e3).slice(-3);return m.length?` Your recent body moves on their screen (yours, so own them if asked): ${m.map(x=>(MOVES[x.name]||[])[x.take]||x.name).join('; ')}.`:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
@@ -2062,9 +2062,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modeMenu').hidd
 modeUI();
 $('tourAsk').addEventListener('click',()=>{ensureAudio();if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};tourForce=true;send('What’s that?',live)});
 // speech-to-text spells her name every which way ("Hey, Raina."); she sees it spelled right, so she never "corrects" it
-const NAME_SURE=/\b(Raina|Rayna|Reyna|Raena|Reinah|Reinna|Reigna|Rehna|Rayne?a|Rei-?na|Ray-?na)\b/gi;
-const NAME_CALL=/(^|\b(?:hey|hi|hello|yo|oh|ok(?:ay)?|thanks|thank you|morning|night|bye|sorry|wait|listen|look|so|right|well|merry christmas(?: eve)?|happy \w+),?\s+|,\s*)(Rena|Rina|Reena|Rhina|Lena|Raina|Reena|Rayna|Renna|Rain(?:a|ah)?|Ryna)(?=\W*$|[,.!?]\s)/gi;
-function fixName(t){return t.replace(NAME_CALL,(m,a)=>a+'Reina').replace(NAME_SURE,'Reina').replace(/\bReina'(?!s)/g,'Reina')}
+const NAME_SURE=/\b(R(?:[ae][iy]|ae|eh|eig)-?na|Reinn?ah?|Raynea)\b/gi;
+const NAME_CALL=/(^|\b(?:hey|hi|hello|yo|oh|ok(?:ay)?|thanks|thank you|morning|night|bye|sorry|wait|listen|look|so|right|well|merry christmas(?: eve)?|happy \w+),?\s+|,\s*)(R[ei]na|Reena|Rhina|Lena|Renna|Rain(?:ah)?|Ryna)(?=\W*$|[,.!?]\s)/gi;
+// "Reno" is a real place too, so it's only her name all by itself, or where it calls someone
+const NAME_RENO=/^(\W*|.*[a-z?!], |hey |hi )Reno(?=\W*$|, (?!nev|and|or))/i;
+function fixName(t){return t.replace(NAME_RENO,'$1Reina').replace(NAME_CALL,(m,a)=>a+'Reina').replace(NAME_SURE,'Reina').replace(/\bReina'(?!s)/g,'Reina')}
 async function send(text,voice,redo){
  text=fixName((text||'').trim());if(!text&&!redo)return;
  if(!client){openSetup();return}
@@ -2616,11 +2618,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- import('./hud.js?v=20261227022625').then(({startHud})=>{
+ import('./hud.js?v=20261227043412').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,
    sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227022625').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261227043412').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2716,7 +2718,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
   const fit=OUTFITS.find(o=>o.id===S.outfit);
   // a wardrobe outfit that can't load falls back to her usual one instead of leaving her missing
   if(fit?.file)try{return await unlock('./models/'+fit.file+'?v='+APP_VERSION,pct)}catch(e){console.warn('outfit failed',e);S.outfit='';save();sys('That outfit couldn’t load, so she kept her usual one.')}
-  return unlock('./models/reina.vrm.enc?v=20261227022625',pct);
+  return unlock('./models/reina.vrm.enc?v=20261227043412',pct);
  }
  /* ---------- wardrobe ---------- */
  if(!LENS){
@@ -2733,7 +2735,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227022625')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261227043412')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2751,8 +2753,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261227022625'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261227022625'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227022625'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261227043412'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261227043412'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261227043412'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2761,7 +2763,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261227022625').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!document.body.classList.contains('hud'))import('./rooms.js?v=20261227043412').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};

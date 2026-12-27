@@ -3,8 +3,8 @@
 //   makeBearing() keeps your heading true while you walk and film sideways.
 //   makeStroll() walks her there without an end: each step is planned about a second ahead, and she speeds up, breaks into
 //                a jog, slows and stops with you. Her steps get longer and quicker with her speed, so her feet never slide.
-import { WALK, JOG, hipsAt } from './gait.js?v=20261227022625';
-import { wrap } from './walk.js?v=20261227022625';
+import { WALK, JOG, hipsAt } from './gait.js?v=20261227043412';
+import { wrap } from './walk.js?v=20261227043412';
 const DEG = Math.PI / 180, RATE = 60, mix = (a, b, k) => a + (b - a) * k, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const ss = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); };
 
@@ -60,6 +60,9 @@ export function makeBearing() {
       else if (good?.speed > 0.4 && good.shake > 0.1 && shake > good.shake * 0.3) { owed = Math.max(-0.2, owed + good.speed * 0.97 * dt - (ax * Math.sin(way) + az * Math.cos(way))); if (owed > 0) { ax += Math.sin(way) * owed; az += Math.cos(way) * owed; owed = 0; } } // a balance: pictures come unevenly, and one that shows no movement is made up for by the next
       x += ax; z += az; last = { t, p: { ...p }, yaw, g }; return { x, z, off };
     },
+    // the tracking found its way again: here it is now (p, yaw), and there you really are (at: {x, z, yaw}), as far as anyone knows
+    adopt(t, p, yaw, at) { x = at.x; z = at.z; off = wrap(at.yaw - yaw); drift = owed = 0; last = { t, p: { ...p }, yaw, g: felt.findLast((f) => f.t <= t - 0.02)?.yaw ?? null }; },
+    get off() { return off; }, get last() { return last?.p || null; },
     reset() { last = null; off = drift = shake = 0; on = false; good = null; },
   };
 }

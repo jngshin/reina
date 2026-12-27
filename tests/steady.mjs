@@ -1,5 +1,5 @@
 // node tests/steady.mjs : the room page's steady picture and its ruler (steady.js), on made-up hands and sensors.
-import { makeSteady, makeRuler, makeGround } from '../steady.js';
+import { makeSteady, makeRuler, makeGround, makeTrust } from '../steady.js';
 let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
 class Quat { constructor(q) { this._x = q.x; this._y = q.y; this._z = q.z; this._w = q.w; } get x() { return this._x; } get y() { return this._y; } get z() { return this._z; } get w() { return this._w; } } // like three.js, whose numbers are getters
@@ -32,5 +32,14 @@ ok(hold(1.45, still) === null, 'a phone held still says nothing');
   const G = makeGround(), pt = (x, y, z) => ({ position: { x, y, z }, confidence: 0.5 }), cloud = (floor, n = 120, u = 1) => [...Array.from({ length: n }, () => pt((rnd() * 5 - 2.5) * u, floor + 0.03 * noise() * u, (-1 - rnd() * 3) * u)), ...Array.from({ length: 90 }, () => pt((0.6 + rnd()) * u, floor + 0.74 * u + 0.01 * noise(), (-2 - rnd()) * u)), ...Array.from({ length: 150 }, () => pt(rnd() * 6 - 3, floor + rnd() * 2.6 * u, -4.5 * u)), pt(0, floor - 0.8, -2), pt(1, floor - 0.7, -2)];
   for (const [name, f, u] of [['where it was guessed', 0, 1], ['20 cm higher', 0.2, 1], ['a metre off after a fast turn', -1.1, 1], ['another scale', 0.3, 1.3]]) { const y = G.find(cloud(f, 120, u), [0, f + 1.4 * u, 0], u); ok(y !== null && Math.abs(y - f) < 0.03 * u, 'the floor, ' + name + ', with a table in the room', y?.toFixed(2)); }
   ok(G.find(cloud(0, 120).slice(0, 5), [0, 1.4, 0], 1) === null, 'a handful of points says nothing');
+}
+{ // the tracking loses its way: turning(t) is where you look, seen(t) what the tracking makes of it
+  const go = (turning, seen, normal = () => true) => { const T = makeTrust(), out = []; for (let t = 0; t < 10; t += 1 / 60) { T.feel(t, turning(t) + 1); const s = T.step(t, normal(t), seen(t)); out.push({ t, s, by: T.yaw - turning(t) }); } return out; }, wide = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const spin = (t) => 5 * Math.max(0, Math.min(1.2, t - 3)), slow = (t) => 0.4 * t;
+  ok(go(slow, slow).every((o) => o.s === 'good') && go(spin, spin).every((o) => o.s === 'good'), 'all is well: always believed, also in a fast turn that it follows');
+  const stuck = go(spin, (t) => (t < 6 ? spin(Math.min(t, 3.1)) : spin(t))), lost = stuck.filter((o) => o.s === 'lost'), first = lost[0]?.t; ok(first > 3 && first < 3.5, 'it stops following a fast turn: noticed', first?.toFixed(2));
+  const dark = go(slow, (t) => slow(t < 3 ? t : t < 6 ? 3 : t), (t) => t < 3 || t > 6), d = dark.filter((o) => o.s === 'lost'), b = dark.filter((o) => o.s === 'back'); ok(Math.abs(d[0].t - 3) < 0.05 && b.length === 1 && b[0].t > 6.3 && b[0].t < 6.5, 'it says so itself: lost until it has been fine for a moment', b[0]?.t.toFixed(2));
+  ok(d.every((o) => Math.abs(wide(o.by)) < 0.02), 'and all the while the gyroscope says where you look');
+  ok(go((t) => 0, (t) => 0.12 * Math.min(4, t)).every((o) => o.s === 'good'), 'a slow drift while you walk is no reason');
 }
 console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);

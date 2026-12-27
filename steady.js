@@ -1,10 +1,12 @@
-// Three small tools for the room page (space.js). No 3D library in here, so tests/steady.mjs can run them on their own.
+// Four small tools for the room page (space.js). No 3D library in here, so tests/steady.mjs can run them on their own.
 //   makeSteady  takes the shake of a hand out of the picture. A phone's own camera app does this, a web page's camera doesn't.
 //               The room and Reina are moved as one, so she never slides on the floor.
 //   makeRuler   finds out how big the room really is. The tracking knows the phone's path only up to a scale; the motion sensor
 //               feels the same path in metres. Their ratio is the scale, so nobody has to say how high the phone is held.
 //   makeGround  finds the floor in the points the tracking has mapped. It starts out as a guess, and after a fast turn the
 //               tracking can be a metre off; without this she sinks in, looks too tall, or floats.
+//   makeTrust   notices when the tracking has lost its way. Turn fast, or fill the picture with a plain wall, and it stops
+//               following: the room it reports stands still while you turn, and she's gone from where you left her.
 const turn = (q, v) => { // v turned by the quaternion q
   const { x, y, z, w } = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]);
   return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
@@ -108,5 +110,26 @@ export function makeGround() {
       seen.push(y); if (seen.length > 3) seen.shift(); const s = [...seen].sort((a, b) => a - b); return s.length === 3 && s[2] - s[0] < 0.1 * unit ? s[1] : null;
     },
     reset() { seen = []; },
+  };
+}
+
+const FAST = 110 * Math.PI / 180, OFF = 20 * Math.PI / 180, CALMED = 60 * Math.PI / 180, around = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // turning this fast can throw it; this far from the gyroscope is wrong; this slow again before it's believed
+export function makeTrust() {
+  let g = null, rate = 0, fastAt = -9, apart = null, lost = false, since = 0, okAt = null, was = 0;
+  return {
+    feel(t, yaw) { if (g && t > g.t) { const r = Math.abs(around(yaw - g.yaw)) / Math.max(0.008, t - g.t); rate += (r - rate) * (1 - Math.exp(-(t - g.t) / 0.08)); if (rate > FAST) fastAt = t; } g = { t, yaw }; }, // the gyroscope's heading, from any start
+    // normal: the tracking says it's fine. yaw: the heading it gives. Returns 'good', 'lost', or 'back' once, the moment it can be believed again
+    step(t, normal, yaw) {
+      if (!g) return 'good';
+      if (!lost) {
+        const d = around(yaw - g.yaw), slip = apart === null ? 0 : Math.abs(around(d - apart));
+        if (apart !== null && (!normal || slip > OFF && t - fastAt < 1)) { lost = true; since = t; okAt = null; return 'lost'; }
+        if (normal) apart = apart === null ? d : apart + around(d - apart) * (t - was > 0 ? 1 - Math.exp(-(t - was) / 0.6) : 0); was = t; return 'good';
+      }
+      if (!normal || rate > CALMED) okAt = null; else okAt ??= t;
+      if (okAt === null || t - okAt < 0.35) return 'lost'; lost = false; was = t; apart = around(yaw - g.yaw); return 'back';
+    },
+    get yaw() { return g ? around(g.yaw + (apart ?? 0)) : null; }, // where the phone points, by the gyroscope alone
+    get lost() { return lost; }, calm: (t) => !lost && t - fastAt > 1, // calm: no fast turn just now, so what the tracking says about height counts too get since() { return since; }, reset() { g = null; apart = okAt = null; lost = false; rate = 0; fastAt = -9; },
   };
 }
