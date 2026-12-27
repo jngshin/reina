@@ -44,6 +44,10 @@ export function makeSteady(W, H) {
 
 const SPAN = 6, SOFT = 0.08, STEP = 0.05; // seconds looked at, seconds both paths are smoothed over, seconds between the moments compared
 
+// How alike the two paths have to be. Outdoors, walking, they agreed to 0.98 and the size came out right. Indoors on Dec 27 the
+// ruler was believed twice at 0.91 at best, and both times it made her too big: 5'4" became 6'3".
+const SURE = 0.95;
+
 export function makeRuler() {
   let felt = [], path = [], next = 0, found = [], last = null;
   const near = (list, t) => { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m].t < t) a = m + 1; else b = m; } return a; };
@@ -79,7 +83,7 @@ export function makeRuler() {
     // metres in one step of the tracking, once several looks in a row agree; null until then
     read(t) {
       if (t < next || path.length < 40 || felt.length < 60) return null; next = t + 0.7;
-      const m = last = measure(); if (!m || m.match < 0.85 || m.force < 0.25) return null; // too little movement to tell
+      const m = last = measure(); if (!m || m.match < SURE || m.force < 0.25) return null; // too little movement to tell
       found.push(m.scale); if (found.length > 7) found.shift(); if (found.length < 3) return null;
       const s = [...found].sort((a, b) => a - b), mid = s[s.length >> 1], three = found.slice(-3); return three.every((v) => Math.abs(v / mid - 1) < 0.1) ? { scale: mid, match: m.match, lag: m.lag } : null;
     },
