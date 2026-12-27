@@ -128,22 +128,44 @@ export const worktop = (up, was, usual, sure) => up < was - 0.15 && up < usual -
 // and nothing is left at the old height: then it was the tracking that slid, and not a couch or a table that passed for the floor.
 // When the tracking runs off altogether (a shoe held up close did that: 12 metres up), the floor goes along with it.
 export function makeLevel(floor, up, unit) { // up: how high the phone is held, in the tracking's own steps, like the floor. unit: such steps in a metre
-  let usual = up, last = null, heights = [], next = 0, till = -1, from = null; // till: it ran off just now, so it isn't believed again before then
+  let usual = up, last = null, heights = [], next = 0, till = -1, from = null, other = null; // till: it ran off just now, so it isn't believed again before then
   return {
     get floor() { return floor; }, get usual() { return usual; },
     // y: a floor just read, or null. there: is anything still mapped at this height? Returns true while the tracking is running off
-    step(t, cam, y, there = () => false) {
+    step(t, cam, y, there = () => false, on = false) { // on: you're walking, so what stays the lowest thing in sight isn't furniture
       const dt = last ? t - last.t : 0, moved = last ? cam - last.cam : 0, was = cam - floor; last = { t, cam };
       if (dt > 0 && Math.abs(moved) > 0.12 * unit && Math.abs(moved) / dt > 3 * unit || was < 0.05 * unit || was > Math.max(2.05 * unit, usual + 0.6 * unit)) { if (t >= till) from = { t, cam }; till = Math.max(till, t + 0.5); }
       if (t < till) { if (t - from.t > 0.4) { if (Math.abs(cam - from.cam) > 0.15 * unit) till = t + 0.5; from = { t, cam }; } /* still on its way */ floor = cam - usual; return true; } // no hand is that fast, that low or that high
       let sure = false; if (y !== null) {
         const would = cam - y, off = Math.abs(y - floor);
         if (off <= 0.12 * unit || Math.abs(would - usual) < 0.15 * unit && Math.abs(was - usual) > Math.abs(would - usual) + 0.1 * unit && !there(floor)) floor = y;
+        if (floor === y) other = null; else { if (!other || Math.abs(y - other.y) > 0.12 * unit || !on) other = { y, t }; if (t - other.t > 3 && !there(floor)) { floor = y; other = null; } }
         sure = floor === y;
       }
       if (sure && t >= next) { next = t + 0.5; heights.push(cam - floor); if (heights.length > 120) heights.shift(); if (heights.length >= 40) usual = [...heights].sort((a, b) => a - b)[heights.length >> 1]; } // over the last minute, and only while the floor itself is seen
       return false;
     },
+  };
+}
+
+// The tracking can also lose its measure: after a walk to another room one of its metres was only half of one, and she stood
+// there ten feet tall with her feet on the floor. A camera can't see that. But whoever walks is standing, and then holds the
+// phone about as high as ever. So a few seconds of walking tell how long the tracking's metre is by now.
+export function makeStandard(ref = null) { // ref: how high the phone is held standing up, in metres, if that's known
+  let seen = [], ups = [], next = 0, on = false;
+  return {
+    get ref() { return ref; }, get walking() { return on; },
+    // x, z, up: where the phone is and how high above the floor, by the tracking. floor: is the floor in sight? Returns by how much its metre has changed, or 0
+    step(t, x, z, up, floor, usual = 1.43) {
+      if (t < next) return 0; next = t + 0.25; seen.push({ t, x, z }); while (seen[0].t < t - 2) seen.shift();
+      const from = seen[0]; on = t - from.t > 1.7 && Math.hypot(x - from.x, z - from.z) > 0.45 * Math.min(1, up / (ref || usual)); // walking
+      if (!on || !floor) { if (ups.length && t - ups.at(-1).t > 4) ups = []; return 0; }
+      ups.push({ t, up }); if (ups.length > 14) ups.shift(); if (ups.length < 14) return 0;
+      const s = ups.map((u) => u.up).sort((a, b) => a - b), mid = s[7]; if (s[12] - s[1] > 0.2 * mid) return 0; // still going up or down
+      if (!ref) { ref = mid > 1.2 && mid < 1.75 ? mid : usual; }
+      const k = mid / ref; if (Math.abs(k - 1) < 0.13 || k < 0.3 || k > 3) return 0; ups = []; return k;
+    },
+    reset() { seen = []; ups = []; on = false; },
   };
 }
 
