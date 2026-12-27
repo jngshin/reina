@@ -135,7 +135,7 @@ export function makeSpace({ width, height, note }) {
     // Once for every picture of the camera, never by the clock: the clock dropped every third one whenever the two were a hair out
     // of step, and that was much of her shaking. The same place to the last digit means the same picture as before.
     const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < 0.1 && here === drawn) return; last = t; drawn = here; frames++; if (dt > 0.045) behind++;
-    if (her) { if (kind === 'phone' && tracking === 'NORMAL') measured(Math.min(dt, 0.1)); aim(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
+    if (her) { if (kind === 'phone' && tracking === 'NORMAL') measured(Math.min(dt, 0.1)); aim(); along(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
     if (wanted) { const ok = wanted; wanted = null; ok(still()); }
     onFrame();
   }
