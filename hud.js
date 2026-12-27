@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227093906';
-import { makeSpace } from './space.js?v=20261227093906';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227093906';
+import { makeFire, flame } from './fire.js?v=20261227100041';
+import { makeSpace } from './space.js?v=20261227100041';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227100041';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -429,7 +429,7 @@ export function startHud(app) {
     rec.onstop = () => { app.step?.('recorded'); const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop()); take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
       kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).then(() => (parts.includes(null) ? store.pieces(take) : [])).catch((x) => { app.note('takes', x); return []; }).then((had) => { let n = 0; done(take, new Blob(parts.map((p) => p || had[n++]).filter(Boolean), { type: take.type })); }); };
     app.take?.(); // she forgets what was said before this take
-    store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000); app.step?.('recording');
+    store.put(take).catch((x) => { app.note('takes', x); take.lost = true; }); began = Date.now(); rec.start(1000); space?.faster(); app.step?.('recording');
   }
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text) x.textContent = text; if (cls) x.className = cls; return x; };
   function sheet() { document.querySelector('.filmDone')?.close(); const box = el('dialog', '', 'filmDone'); document.body.append(box); return box; }

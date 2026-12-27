@@ -8,10 +8,10 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227093906';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227093906';
-import { findSeat, slide } from './seat.js?v=20261227093906';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely } from './steady.js?v=20261227093906';
+import { makeWalk } from './walk.js?v=20261227100041';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227100041';
+import { findSeat, slide } from './seat.js?v=20261227100041';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase } from './steady.js?v=20261227100041';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -24,7 +24,7 @@ export function makeSpace({ width, height, note }) {
   const view = { space: { makeWalk, makeStroll, eyes() { const T = vec.T; if (session) T.copy(vec.H).add(her.rig.position); else her.camera.getWorldPosition(T); return T; } } };
   function wear(avatar) { // her model is in
     her = avatar; vec.T = her.camera.position.clone(); vec.D = her.camera.position.clone(); vec.O = her.camera.position.clone(); vec.H = her.camera.position.clone(); vec.V = her.camera.position.clone(); vec.Q = her.camera.quaternion.clone(); // H: where a headset is, in the room's metres
-    if (kind !== 'headset') { her.renderer.setPixelRatio(1); her.renderer.setSize(width * fine, height * fine, false); }
+    if (kind !== 'headset') { her.renderer.setPixelRatio(1); her.renderer.setSize(width * easy.fine, height * easy.fine, false); }
   }
   // A camera alone can't tell a small room from a big one. What sets the size is how high above the floor the phone was when it
   // started: the tracking takes that as EYE, and this turns it into the real height, so she comes out at her own. Kept for next time.
@@ -36,7 +36,7 @@ export function makeSpace({ width, height, note }) {
   function measured(dt) {
     const t = now() / 1000; let y = ground.read(t, map, [raw.x, raw.y, raw.z], size);
     const most = Math.max(2.05, held[posture] + 0.5) * size; if (y !== null && raw.y - y > most) y = null; // nobody holds a phone that high: that's not the floor
-    if (y !== null && worktop((raw.y - y) / size, high / size, held[posture])) y = null;
+    if (y !== null && worktop((raw.y - y) / size, high / size, held[posture], !!base)) y = null;
     if (y !== null && Math.abs(y - toFloor) > 0.03 * size) toFloor = y; if (raw.y - toFloor > most) { floor = toFloor = raw.y - held[posture] * size; ground.reset(); }
     if (y !== null && !base) { base = EYE - y; if (!byHand && !sized) toSize = base / held[posture]; } // how high it really started
     floor += (toFloor - floor) * (placed ? 1 - Math.exp(-dt / 0.35) : 1);
@@ -200,17 +200,11 @@ export function makeSpace({ width, height, note }) {
     const t = now(), dt = (t - last) / 1000, here = [eye.x, eye.y, eye.z, eye.q?.x, eye.q?.y].join(); if (dt < 0.012 || dt < (seat ? 0.028 : 0.1) && here === drawn) return; last = t; drawn = here; frames++; if (dt > 0.045) behind++;
     if (her && seat) { calm = null; ease(dt); if (seated()) her.frame(Math.min(dt, 0.1)); } else if (her) { if (kind === 'phone' && tracking === 'NORMAL' && trust.calm(t / 1000)) measured(Math.min(dt, 0.1)); aim(dt); along(); hush(Math.min(dt, 0.1)); ease(dt); if (!placed && (tracking === 'NORMAL' && t - started > 1500 || t - started > 12000)) put(); if (placed) her.frame(Math.min(dt, 0.1)); }
     if (wanted) { const ok = wanted; wanted = null; ok(still()); }
-    onFrame();
+    onFrame(); spent += ((now() - t) / 1000 - spent) * 0.02;
   }
   let wanted = null, drawn = '', frames = 0, behind = 0;
-  // a phone that can't keep up draws her a little coarser, as long as that really makes it faster
-  let fine = 1, slow = [], before = 0, tried = 0;
-  function ease(dt) {
-    if (!placed || dt > 0.25 || fine < 0.65 || tried > 3) return; slow.push(dt); if (slow.length < 90) return;
-    const mean = slow.reduce((a, b) => a + b) / slow.length; slow = [];
-    if (before && mean > before * 0.95) { fine = Math.min(1, fine + 0.15); tried = 9; } else if (mean > 0.036) { before = mean; fine -= 0.15; tried++; } else { before = 0; return; }
-    her.renderer.setSize(width * fine, height * fine, false);
-  }
+  const easy = makeEase(); let spent = 0, took = 0; // spent: seconds of our own work for each picture. took: seconds from one picture to the next. Both lately, for the log
+  function ease(dt) { if (dt < 0.25) took += (dt - took) * 0.02; if (placed && easy.step(dt)) her.renderer.setSize(width * easy.fine, height * easy.fine, false); }
   function still() { if (!feed) return null; const w = feed.videoWidth || feed.width, h = feed.videoHeight || feed.height, k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(feed, 0, 0, c.width, c.height); return { type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] }; }
 
   /* ---------- turning only: the camera's picture and the motion sensor ---------- */
@@ -276,12 +270,12 @@ export function makeSpace({ width, height, note }) {
     sitAt, sitDown, nudge, get chair() { return her?.chair || null; }, get sitting() { return !!her?.sitting; }, get seating() { return !!her?.seating; }, getUp() { her?.standUp(); },
     ride, seatAt, get seat() { return seat; }, get canRide() { return !!her?.ride; },
     get canSquat() { return !!her?.squat; }, get squatting() { return !!her?.squatting; }, squat(on) { if (on) beside(false); return !!her?.squat?.(on); }, // half down, to look closely at the floor in front of her
-    get feed() { return feed; }, get kind() { return kind; }, get placed() { return placed; }, get steady() { return tracking === 'NORMAL'; }, get size() { return size; },
+    faster() { easy.again(); }, get feed() { return feed; }, get kind() { return kind; }, get placed() { return placed; }, get steady() { return tracking === 'NORMAL'; }, get size() { return size; },
     fit(s) { // her size in the picture; her feet stay where they are
       byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
     get lost() { return trust.lost && now() / 1000 - trust.since > 1.2; }, get wasLost() { return now() / 1000 - lostAt < 60 ? Math.round(lostFor) : 0; }, // lost: right now. wasLost: for how many seconds, within the last minute
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, posture, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting }, frames, behind, byHand, fine: +fine.toFixed(2) }; },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, posture, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting }, frames, behind, byHand, fine: easy.fine, fps: took ? Math.round(1 / took) : 0, ms: Math.round(spent * 1000) }; },
     restart,
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
