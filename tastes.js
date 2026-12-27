@@ -29,7 +29,7 @@ export function settle(ranked,recent,known,rnd=Math.random){
 }
 
 // -> {topic,count,has,ranked} or null when they aren't asking for her taste. `store` is S.tastes and is added to.
-export async function tasteFor({text,talk,recent,known,store,ask,look,onNew}){
+export async function tasteFor({text,talk,recent,known,store,told=[],ask,look,onNew}){
  const topics=Object.keys(store);
  const q=await ask(`Someone is talking with Reina, a companion character.
 Recent talk:
@@ -41,6 +41,8 @@ count: how many she should name (1 if they don't say).
 saved: if one of these saved topics is the same thing, copy it exactly, otherwise empty: ${topics.join(' | ')||'(none)'}`,TOPIC);
  if(!q?.asks||!q.topic)return null;
  const topic=store[q.saved]?q.saved:q.topic.trim().slice(0,60),count=Math.max(1,Math.min(6,q.count||1));
+ // saved before picks were checked: check it once. If nothing real is left, she chooses again
+ if(store[topic]?.has&&!store[topic].ok){await recheck({topic,saved:store[topic],told,ask});if(!store[topic].ranked.length)delete store[topic]}
  if(!store[topic]){
   // a subject she has never been asked about: find out what's out there and what people rate, then choose
   onNew?.();let found='';try{found=look?await look(topic):''}catch(e){}
@@ -49,13 +51,38 @@ ${known}
 Topic: ${topic}
 ${found?`What a web search just found people discussing for this topic:\n<<<${found.slice(0,2500)}>>>\n`:''}Decide her own taste in this, from her character alone.
 has: false if someone like her plainly wouldn't have a favorite here (she doesn't play video games or follow sports teams), otherwise true.
-ranked: if has, eight real, existing ones that fit the topic exactly and that she could honestly call a favorite (fewer if there aren't eight). If the profile names a favorite for this topic, it comes first. Not only the most famous ones.${found?' Take them from the search results where they fit.':''} Never make one up: if you don't know the topic well enough, has is false.
+ranked: if has, eight real, existing ones that fit the topic exactly and that she could honestly call a favorite (fewer if there aren't eight). If the profile names a favorite for this topic, it comes first. Not only the most famous ones.${found?' Take them from the search results where they fit.':''} Never make one up, and give each its exact, full title or name. No porn, parodies, fan-made versions or knock-offs. If you don't know the topic well enough, has is false.
 name: the name only. why: under 10 words on what she likes about it, with no invented facts.`,PICKS);
   if(!p)return null;
-  const ranked=p.has?settle(p.ranked,recent,known):[];
-  store[topic]={has:!!ranked.length,ranked,at:Date.now()};
+  const mine={has:!!p.has,ranked:p.has?settle(p.ranked,recent,known):[],at:Date.now()};if(mine.has)await recheck({topic,saved:mine,ask});
+  mine.has=!!mine.ranked.length;store[topic]=mine;
  }
  return{topic,count,...store[topic]};
+}
+
+/* ---------- are her picks real? ---------- */
+const JUNK=/\b(porn\w*|xxx|adult|erotic\w*|parod(y|ies)|spoofs?|knock-?offs?)\b/i;
+const VET={type:'object',properties:{bad:{type:'array',items:{type:'string'}},said:{type:'string'}},required:['bad','said'],additionalProperties:false};
+const slow=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+// Takes out picks that don't exist or are junk, and puts what she already told them first. `told` = [{text: her line, before: what they said until then}].
+export async function recheck({topic,saved,told=[],ask,ms=4000}){
+ const plain=saved.ranked.filter(x=>JUNK.test(topic)||!JUNK.test(x.name));
+ let v=null;try{v=await slow(ask(`Reina is a companion character. These are saved as her favorites for "${topic}":
+${plain.map(x=>'- '+x.name).join('\n')||'(none)'}
+bad: copy exactly the ones that are not real, have a garbled title, don't fit the topic, or are porn, a parody or a knock-off. Empty if all are fine. Less famous is fine.
+said: ${told.length?`she also said this out loud:\n${told.map(x=>'"'+x.text.slice(0,400)+'"').join('\n')}\nIf one of these lines names her own favorite for exactly this topic, its name only. If she names two, the one she settles on. Otherwise empty.`:'empty.'}`,VET),ms)}catch(e){}
+ const bad=new Set((v?.bad||[]).map(norm));let ranked=plain.filter(x=>!bad.has(norm(x.name)));
+ const name=String(v?.said||'').trim().slice(0,80),line=name&&!JUNK.test(name)&&told.find(x=>has(x.text,name));
+ // never something they had brought up before she said it
+ if(line&&!has(line.before,name)){const old=ranked.find(x=>norm(x.name)===norm(name));ranked=[old||{name,why:''},...ranked.filter(x=>x!==old)]}
+ saved.ranked=ranked;if(v)saved.ok=1;return saved;
+}
+// she was handed her picks and named none of them
+export const strayed=(t,text)=>!!t?.has&&!t.ranked.slice(0,t.count).some(x=>has(text,x.name));
+// her own lines in the chat that sound like a favorite, with what they had said until then
+export function toldBefore(msgs,plain){
+ const out=[];msgs.forEach((m,i)=>{if(m.role!=='assistant')return;const text=plain(m);if(/\b(favou?rite|top pick|number one|real answer)\b/i.test(text))out.push({text,before:msgs.slice(Math.max(0,i-12),i).filter(x=>x.role==='user').map(x=>x.content).join(' ')})});
+ return out.slice(-4);
 }
 
 export function tasteLine(t){

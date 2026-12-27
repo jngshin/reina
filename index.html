@@ -72,6 +72,8 @@ body.space{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 .m.sys{align-self:center;color:var(--mute);font-size:13px;text-align:center;max-width:95%;background:none;padding:4px}
 .empty{margin:auto;text-align:center;color:var(--mute);max-width:32ch}
 .empty b{display:block;font:italic 500 26px/1.2 "Cormorant Garamond",Georgia,serif;color:var(--ink);margin-bottom:6px}
+.mutedBar{position:fixed;z-index:60;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;margin:auto;max-width:460px;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:14px;background:#5a1f2c;color:#fff;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 4px 18px #0008}
+.mutedBar span{flex:1}.mutedBar button{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:#fff;color:#5a1f2c;font:inherit;cursor:pointer}
 form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);align-items:flex-end}
 textarea{flex:1;resize:none;min-height:44px;max-height:140px;border-radius:14px;border:1px solid var(--line);background:var(--deep);padding:10px 12px;font-size:16px;line-height:1.4}
 .send{background:var(--gold);color:#2a0f1c;border-color:var(--gold);font-weight:600}
@@ -728,9 +730,14 @@ const HER_TASTE=PERSONA.split('\n').filter(l=>/^(• (Well read|Your profile|Ani
 const TASTE_WAIT=["Ooh, let me think...","Hmm, let me think about that one...","Give me a second, I want to get this right..."];
 const tasteLook=topic=>Promise.race([webSearchCall(`Search the web for how fans and critics discuss and rank this: ${topic}. Then list ten to twelve real ones that people rate highly, from different sources, including a few less obvious ones that have devoted fans. One line each: the name, then in under ten words what people say about it. Only what the search results say. No introduction.`,700,1).then(x=>x.text),new Promise(r=>setTimeout(()=>r(''),9000))]);
 const q0now=()=>(S.msgs[S.msgs.length-1]||{}).content||'';
+let tasteNow=null; // the picks she was handed for this reply
+// she named something else out loud than what was saved: what they heard is what counts from now on
+function tasteSaid(text){const t=tasteNow;tasteNow=null;if(!t||!strayed(t,text))return;const v=S.tastes[t.topic],said=S.msgs.filter(m=>m.role==='user').slice(-6).map(m=>m.content).join(' ');
+ recheck({topic:t.topic,saved:v,told:[{text,before:said}],ask:quickJSON}).then(()=>{save();const x=curSess(),l=x.tastes?.at(-1);if(l){l.kept=v.ranked.slice(0,t.count).map(x=>x.name);saveSess()}}).catch(e=>noteErr('taste',e))}
 async function tasteTurn(q,onNew){
  S.tastes=S.tastes||{};const L=S.lastTaste,fresh=L&&Date.now()-L.at<10*60e3,plain=m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text;let got=null,asked=asksTaste(q,L?.at);
- if(asked)try{got=await Promise.race([tasteFor({text:q,talk:S.msgs.slice(-7,-1).map(plain).join('\n').slice(-1500),recent:S.msgs.slice(-120).map(plain).join('\n'),known:HER_TASTE,store:S.tastes,ask:quickJSON,look:tasteLook,onNew}),new Promise(r=>setTimeout(()=>r(null),16000))])}catch(e){noteErr('taste',e)}
+ if(asked)try{got=await Promise.race([tasteFor({text:q,talk:S.msgs.slice(-7,-1).map(plain).join('\n').slice(-1500),recent:S.msgs.slice(-120).map(plain).join('\n'),known:HER_TASTE,store:S.tastes,told:toldBefore(S.msgs,m=>parse(m.content).text),ask:quickJSON,look:tasteLook,onNew}),new Promise(r=>setTimeout(()=>r(null),16000))])}catch(e){noteErr('taste',e)}
+ tasteNow=got?.has?got:null;
  if(got){S.lastTaste={topic:got.topic,at:Date.now()};save();try{const x=curSess();(x.tastes=x.tastes||[]).push({at:new Date().toISOString(),q:q.slice(0,120),topic:got.topic,said:got.ranked.slice(0,got.count).map(x=>x.name)});if(x.tastes.length>40)x.tastes.shift();saveSess()}catch(e){}}
  const saved=Object.entries(S.tastes).filter(([,v])=>v.has).map(([k,v])=>k+' '+v.ranked.slice(0,3).map(x=>x.name).join(' ')).join('\n');
  tasteSrc={said:S.msgs.filter(m=>m.role==='user').slice(-6).map(m=>m.content).join(' '),last:q,known:HER_TASTE+'\n'+saved};
@@ -1196,7 +1203,7 @@ function elSay(t,shown){
     const at=Math.max(actx.currentTime+0.03,elT);src.start(at);elSources.push(src);
     elT=at+ab.duration;
     if(first)lips.add([' '],[0],at);if(al)lips.add(al.chars,al.starts,at);
-    if(first){first=false;startAt=at;markStart();elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
+    if(first){first=false;startAt=at;unmute();markStart();elAt(at,()=>{if(gen!==elGen)return;face.classList.add('talk');if(phase!=='speaking')setPhase('speaking');onStart?.(t)})}
    }
   }catch(e){markStart();if(e.name!=='AbortError'&&gen===elGen)elFail(e,t,onStart);return}
   if(gen!==elGen)return;
@@ -1205,16 +1212,36 @@ function elSay(t,shown){
  });
 }
 function elFail(e,t,onStart){
- noteErr('voice',e);elOff=true;
- sys(elWhy(e)+' Her replies show as text until it works again.');
- if(!/invalid|quota|credit|limit|permission/i.test(e.detail||''))setTimeout(()=>{elOff=false},20000); // short hiccups: try again on a later reply
+ const hard=e.status!==429&&/invalid_api_key|invalid api key|quota|credit|permission|payment/i.test(e.detail||''); // too many at once, or one line too long, passes by itself
+ noteErr('voice',e);logVoice('voice',e,hard);elOff=true;const told=hard&&muted;if(hard)mute(e);
+ if(!told)sys(elWhy(e)+' Her replies show as text until it works again.');
+ if(!hard)setTimeout(()=>{elOff=false},20000); // short hiccups: try again on a later reply
  onStart?.(t);elFinishOne();
 }
+// what went wrong with her voice or her listening, kept with the chat's log
+function logVoice(kind,e,hard){try{const x=curSess(),l=x.voiceErrors=x.voiceErrors||[];l.push({at:new Date().toISOString(),kind,status:e?.status||0,msg:String(e?.detail||e?.message||e||'').replace(/sk_\w+/g,'(key)').slice(0,240),off:!!hard});if(l.length>20)l.shift();saveSess();logSoon()}catch(x){}}
+// Her voice is off for good until something changes (no credits, a bad key): a strip says so for as long as it lasts, and she is told.
+// Plain page text, made only when needed: recordings are drawn from her picture, so it is never in them.
+let muted=null,mutedBar=null,probing=0;
+function mute(e){muted={credits:e.status!==429&&outOfCredits(e.detail),key:keyCapped(e.detail)};if(LENS||document.body.classList.contains('clip'))return;
+ if(!mutedBar){mutedBar=document.createElement('div');mutedBar.className='mutedBar';mutedBar.setAttribute('role','alert');mutedBar.append(document.createElement('span'),document.createElement('button'));mutedBar.lastChild.textContent='Try again';mutedBar.lastChild.onclick=()=>{ensureAudio();probe(true)};document.body.append(mutedBar)}
+ mutedBar.firstChild.textContent=muted.credits?muted.key?'Reina can’t speak: her ElevenLabs key hit its own limit. Your plan still has credits.':'Reina can’t speak: ElevenLabs says the credits ran out.':'Reina can’t speak: ElevenLabs refused her voice key.'}
+function unmute(){if(!muted)return;muted=null;mutedBar?.remove();mutedBar=null;try{curSess().voiceErrors?.push({at:new Date().toISOString(),kind:'voice back'});saveSess()}catch(e){}elStateUI()}
+// asks for one tiny sound to see if her voice works again: on Try again, and when you come back to the page
+async function probe(tapped){if(!muted||!elKey||!tapped&&Date.now()-probing<15000)return;probing=Date.now();
+ try{const x=await elFetch('/stream','Hm.');if(!x.ok){const e=new Error('el '+x.status);e.status=x.status;try{e.detail=await x.text()}catch(y){}throw e}x.body?.cancel?.();elOff=sttOff=false/* the same key hears for her */;unmute();sys('Her voice is back.');if(tapped&&!isSpeaking()&&phase!=='thinking')say('There. Can you hear me now?')}
+ catch(e){if(tapped)sys(elWhy(e))}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)probe()});
+const mutedNote=()=>muted?' Your voice is not working right now'+(muted.credits?': '+(muted.key?'the voice key reached its credit limit':'the ElevenLabs credits that pay for it ran out'):'')+'. They hear nothing and can only read your words. Don\'t say or imply they can hear you, and don\'t blame them for being quiet. If they say you went silent, tell them plainly, in your own way, that your voice is out'+(muted.credits?muted.key?' because its key hit its limit':' because the credits ran out':'')+'. Otherwise mention it at most once, then just talk.':'';
+const outOfCredits=t=>/quota|credit|exceeds your/i.test(t||'');
+// the key can have a limit of its own: ElevenLabs refuses it while the plan still has plenty
+const keyCapped=t=>/api key[^.]*(quota|limit)/i.test(t||'')||!!elSub&&elSub.character_limit-elSub.character_count>1000;
 // turn ElevenLabs' error into plain words
 function elWhy(e){
  let st='',msg='';try{const d=JSON.parse(e.detail||'{}').detail;if(d&&typeof d==='object'){st=d.status||d.code||'';msg=d.message||''}else if(typeof d==='string')msg=d}catch(x){msg=(e.detail||'').slice(0,160)}
  const all=(st+' '+msg).toLowerCase();
- if(/quota|credit|character_limit|exceeds your/.test(all))return 'Reina’s ElevenLabs key ran out of credits (the key’s limit or your plan’s monthly credits). Raise the key’s credit limit or remove it at elevenlabs.io › Developers › API Keys.';
+ if(e.status===429)return 'ElevenLabs is busy right now (too many requests at once).';
+ if(outOfCredits(all))return keyCapped(all)?'Reina’s ElevenLabs key reached its own credit limit. Your plan still has credits. Raise the key’s limit at elevenlabs.io › Developers › API Keys.':'ElevenLabs says there are no credits left for Reina’s voice. Check your plan, and the key’s own limit at elevenlabs.io › Developers › API Keys.';
  if(/missing_permission|permission/.test(all))return 'Reina’s ElevenLabs key isn’t allowed to do this ('+(msg||st)+'). Edit the key’s permissions at elevenlabs.io › Developers › API Keys.';
  if(/invalid_api_key|invalid api key|unauthor/.test(all))return 'ElevenLabs says the key is invalid. Paste it again in Settings › Voice key.';
  if(/unusual|abuse|free tier/.test(all))return 'ElevenLabs blocked the request: '+(msg||st);
@@ -2131,7 +2158,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   {const rs=S.msgs.filter(m=>m.role==='assistant').slice(-4).map(m=>m.content);noHonest=!gameCue&&rs.some(x=>/\bhonestly\b/i.test(x));askedProof=!gameCue&&rs.slice(-3).some(x=>doubted(x));noName=gameCue?'':(S.msgs.filter(m=>m.role==='assistant').slice(-3).map(m=>(m.content.match(/, ([A-Z][a-z]+)[.,!?…]/)||[])[1]).find(n=>n&&(memoryBlock()+S.msgs.filter(m=>m.role==='user').map(m=>m.content).join(' ')).includes(n))||'');noMenu=!gameCue&&rs.slice(-3).some(x=>/\bor\b[^.!?…]*\?["”’)]*\s*$/.test(x))}
   echoLive=true;echoSrc=gameCue?'':((S.msgs[S.msgs.length-1]||{}).content||'');
   if(gameCue)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
-  sums='';tasteSrc=null;let taste='';if(!gameCue&&!danger()&&!(placeAsk&&!/\byour?\b/i.test(q0now()))){taste=await tasteTurn(((S.msgs[S.msgs.length-1]||{}).content)||'',()=>{if(my!==turn||preLine)return;preLine=pickOne(TASTE_WAIT);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}if(!playCue(preLine))say(preLine);logCue({kind:'taste',text:preLine})});if(my!==turn)return}
+  sums='';tasteSrc=tasteNow=null;let taste='';if(!gameCue&&!danger()&&!(placeAsk&&!/\byour?\b/i.test(q0now()))){taste=await tasteTurn(((S.msgs[S.msgs.length-1]||{}).content)||'',()=>{if(my!==turn||preLine)return;preLine=pickOne(TASTE_WAIT);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}if(!playCue(preLine))say(preLine);logCue({kind:'taste',text:preLine})});if(my!==turn)return}
   if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=dateNote(u,new Date())+spellNote(u)+jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
   sums+=taste;
   // on a tour she takes a look first; a news or research question, a game and driving go the usual way
@@ -2154,7 +2181,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    model:MODEL,max_tokens:bigTalk||gameCue?500:300,
    thinking:{type:'disabled'},output_config:{effort:'low'},
    system:[{type:'text',text:SYSTEM_STABLE,cache_control:{type:'ephemeral'}},{type:'text',text:memoryBlock()}],
-   messages:(()=>{const h=history(),u=h[h.length-1];if(tourNow?.photo&&u?.role==='user')u.content.push({type:'image',source:{type:'base64',media_type:tourNow.photo.type,data:tourNow.photo.data}});return [...h,{role:'system',content:(h.gapNote?h.gapNote+' ':'')+turnNote(speakNow)}]})()
+   messages:(()=>{const h=history(),u=h[h.length-1];if(tourNow?.photo&&u?.role==='user')u.content.push({type:'image',source:{type:'base64',media_type:tourNow.photo.type,data:tourNow.photo.data}});return [...h,{role:'system',content:(h.gapNote?h.gapNote+' ':'')+turnNote(speakNow)+mutedNote()}]})()
   });
   stream.on('text',(_d,snap)=>{
    if(my!==turn)return;
@@ -2174,12 +2201,13 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(tailLine){addQ=tailLine;p.text=(p.text+' '+addQ).trim()}
   if(!holdText||!elReady())fill(curEl,p.text||'…');
   if(speakNow){flush(curText,true);if(addQ){let buf='';for(const x of sents(addQ)){buf=buf?buf+' '+x:x;if(buf.length>=40){sayPart(buf);buf=''}}if(buf)sayPart(buf)}}else say(p.text);
+  if(muted){hud?.tell(p.text);const x=curSess();x.mutedTurns=(x.mutedTurns||0)+1} // on the pages without a chat, her words show for a moment
   {const txt=p.text,elw=curEl;if(holdText&&elw){let n=0;const t0=Date.now();const wd=setInterval(()=>{n++;const ok=elw.isConnected&&my===turn&&(elw.textContent==='…'||!elw.textContent.trim());if(!ok||n>40){clearInterval(wd);return}if(speakGate.open&&Date.now()-Math.max(t0,speakGate.openedAt||0)>=3500&&phase!=='speaking'){clearInterval(wd);try{hush()}catch(e){}fill(elw,txt);setPhase(live?'listening':'idle');sys('Her voice didn’t start'+(lastErr!=='none'?' ('+lastErr+')':'')+'. Showing her reply as text.')}},500)}}
   if(p.pad!==null&&!gameCue){if(/^clear\b/i.test(p.pad)||!p.pad)S.pad=null;else S.pad={text:p.pad.slice(0,600),at:Date.now(),startUser:S.pad?S.pad.startUser:S.userCount-1};try{const x=curSess();(x.pads=x.pads||[]).push({at:new Date().toISOString(),pad:S.pad?S.pad.text:'(cleared)'});if(x.pads.length>60)x.pads.shift()}catch(e){}}
   try{gameAfter(p.text);mystery.after(p.text)}catch(e){}
   parseFix=false;echoSrc='';noHonest=noMenu=false;noName='';
   S.msgs.push({role:'assistant',content:(p.mood?'[mood:'+p.mood+'] ':'')+(p.len?'[len:'+p.len+'] ':'')+(p.no?'[no] ':'')+(preLine?preLine+' ':'')+keepTag(p.text,curText)});S.noCount=p.no?(S.noCount||0)+1:0;
-  note('r',(preLine?preLine+' ':'')+p.text);preLine='';if(placeCue)places.said(p.text);
+  tasteSaid(p.text);note('r',(preLine?preLine+' ':'')+p.text);preLine='';if(placeCue)places.said(p.text);
   (S.lenLog=S.lenLog||[]).push({at:Date.now(),hint:turnHint,her:p.len,words:p.text.split(/\s+/).length});if(S.lenLog.length>50)S.lenLog.shift();turnHint=null;save();logSoon();
   if(!speakGate.open){speakGate.msg=S.msgs[S.msgs.length-1];speakGate.el=curEl}
   curEl=null;stream=null;curText='';
@@ -2287,7 +2315,7 @@ let sttOff=false;
 function sttOn(){return !!elKey&&!sttOff}
 function b64pcm(f){const b=new Uint8Array(f.length*2),v=new DataView(b.buffer);for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}
  let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
-function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});sys(NO_EARS?why.replace(' Using the weaker on-phone listener for now.',IN_ROOM?' She can’t hear you on this page until that’s fixed.':''):why);loadEars()}
+function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});logVoice('ears',e||{message:why},true);sys(NO_EARS?why.replace(' Using the weaker on-phone listener for now.',IN_ROOM?' She can’t hear you on this page until that’s fixed.':''):why);loadEars()}
 function sttBegin(){
  const u={q:[],ws:null,open:false,ending:false,done:false,audio:[],timer:0,at:uttAt,peak:0,ms:0,hers:phase==='thinking'||phase==='speaking'||isSpeaking()};
  (async()=>{
@@ -2664,10 +2692,10 @@ if(!LENS)$('elForm').addEventListener('submit',async e=>{
  e.preventDefault();ensureAudio();const k=$('elKey').value.trim();
  if(k.length<20){elNote.textContent='That looks too short for an ElevenLabs key.';return}
  elNote.textContent='Checking…';
- try{await elCheck(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI()}
+ try{await elCheck(k);elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;unmute();sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI()}
  catch(err){
   if(err.status===401&&/permission|missing/i.test(err.detail||'')){ // key works but can't read voices: still usable for speech
-   elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI();return}
+   elKey=k;try{localStorage.setItem(EKEY,k)}catch(x){}elOff=false;unmute();sttOff=false;elNote.textContent='Saved. Tap Hear her to check.';elStateUI();return}
   elNote.textContent=err.status===401?'That key was rejected. Check you copied all of it.':err.status===404?'Reina’s voice isn’t available to this account. Add it to your ElevenLabs voices, then try again.':'Couldn’t check the key ('+(err.status||err.message)+').';
  }
 });
