@@ -1,5 +1,5 @@
 // node tests/steady.mjs : the room page's steady picture and its ruler (steady.js), on made-up hands and sensors.
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase } from '../steady.js';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, takeSize } from '../steady.js';
 let bad = 0, n = 0; const ok = (c, m, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m, x); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
 class Quat { constructor(q) { this._x = q.x; this._y = q.y; this._z = q.z; this._w = q.w; } get x() { return this._x; } get y() { return this._y; } get z() { return this._z; } get w() { return this._w; } } // like three.js, whose numbers are getters
@@ -47,6 +47,23 @@ ok(hold(1.45, still) === null, 'a phone held still says nothing');
   }
   ok(!likely('stand', 1.09) && !likely('stand', 1.19) && likely('stand', 1.63) && likely('stand', 1.35), 'nobody stands with the phone at 1.09 or 1.19');
   ok(likely('sit', 1.08) && !likely('sit', 1.63), 'sitting has its own range');
+}
+{ // her size is locked: does the floor stay? ys: [seconds, phone's height, floor read (or null), is anything left at the old floor]
+  const run = (ys, up = 1.43) => { const L = makeLevel(0, up, 1); let t = 0, slips = 0, worst = 0, at = up; for (const [s, cam, y, there] of ys) for (const end = t + s; t < end; t += 0.05) { at += Math.abs(cam - at) > 2 ? cam - at : Math.max(-0.08, Math.min(0.08, cam - at)); /* a hand takes its time */ if (L.step(t, at, y === null ? null : y, () => !!there)) slips++; worst = Math.max(worst, Math.abs(L.floor)); } return { L, slips, worst }; };
+  ok(run([[30, 1.43, 0.02], [20, 1.43, 0.33, true], [10, 1.1, 0.33, true], [10, 0.79, 0.28, false]]).worst < 0.05, 'locked: a couch, or a table with the phone held low, moves nothing');
+  ok(run([[30, 1.43, 0], [20, 1.95, 0.5, true]]).worst < 0.05, 'nor does holding the phone up high over a table');
+  const slid = run([[30, 1.43, 0], [5, 1.85, 0.42, false]]); ok(Math.abs(slid.L.floor - 0.42) < 0.01, 'the tracking slides, all of it: the floor goes along', slid.L.floor);
+  const off = run([[30, 1.43, 0], [3, 10.4, null], [3, 13.7, null], [3, 7, 12.3], [5, 7, 5.57]]); ok(off.slips >= 3 && Math.abs(off.L.floor - 5.57) < 0.01, 'the shoe held up close: metres off, and she still stands as far below the phone', off.L.floor);
+  ok(run([[30, 1.43, 0], [5, 0.3, null], [5, 1.43, 0]]).slips === 0, 'a phone held low by hand is no such thing', 0);
+}
+ok([{}, { full: 29 }, { full: 20 }, { full: 20, small: 28 }, { full: 20, small: 21 }].map(takeSize).join() === 'full,full,small,small,full', 'a slow take makes the next one smaller, and that stays only if it helped');
+{ // the tracking's metre changes: only walking tells. runs: [seconds, metres a second, how high the phone is, floor in sight]
+  const run = (S, runs) => { let t = 0, x = 0; const out = []; for (const [s, v, up, floor = true] of runs) for (const end = t + s; t < end; t += 0.05) { x += v * 0.05; const k = S.step(t, x, 0, up, floor); if (k) out.push(+k.toFixed(2)); } return out; };
+  ok(!run(makeStandard(1.43), [[20, 0.9, 1.4], [20, 0, 0.8], [10, 0.9, 1.5], [30, 0, 1.9], [10, 0.9, 1.35]]).length, 'walking, sitting down, holding it up: her size stays');
+  ok(run(makeStandard(1.4), [[10, 0.9, 1.4], [20, 0.5, 0.69]])[0] === 0.49, 'half a metre for a metre, as in the take of 2:15: noticed');
+  ok(run(makeStandard(1.39), [[10, 0.9, 1.72]])[0] === 1.24, 'and the other way, after a finger on the lens');
+  ok(!run(makeStandard(1.4), [[30, 0, 0.69], [2, 0.9, 0.69], [10, 0.9, 1.4]]).length, 'low for a moment is nothing'); ok(!run(makeStandard(1.4), [[20, 0.9, 0.69, false]]).length, 'nor without the floor in sight');
+  const S = makeStandard(null); ok(!run(S, [[20, 0, 0.9], [8, 0.9, 1.38]]).length && S.ref === 1.38, 'locked sitting down: the first walk tells how high it is held');
 }
 { // the tracking loses its way: turning(t) is where you look, seen(t) what the tracking makes of it
   const go = (turning, seen, normal = () => true) => { const T = makeTrust(), out = []; for (let t = 0; t < 10; t += 1 / 60) { T.feel(t, turning(t) + 1); const s = T.step(t, normal(t), seen(t)); out.push({ t, s, by: T.yaw - turning(t) }); } return out; }, wide = (a) => Math.atan2(Math.sin(a), Math.cos(a));
