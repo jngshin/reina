@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261227015717';
-import { makeSpace } from './space.js?v=20261227015717';
-import { PLAIN_LIGHT } from './rooms.js?v=20261227015717';
+import { makeFire, flame } from './fire.js?v=20261227020543';
+import { makeSpace } from './space.js?v=20261227020543';
+import { PLAIN_LIGHT } from './rooms.js?v=20261227020543';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -372,7 +372,8 @@ export function startHud(app) {
         .finally(() => { if (!card.hidden) both('I’m standing', 'I’m sitting'); });
     };
     space.on({ frame: draw, state() { if (!space.kind) { card.hidden = false; bar.hidden = true; both('Step into the room'); } }, tap: (h) => { if (h?.on === 'her') { if (busy()) app.interrupt(); else app.talk(); } else if (h) space.go(h.x, h.z); } });
-    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something api.room = () => space.log; Object.defineProperty(api, 'riding', { get: () => !!space.seat });
+    api.wear = space.wear; api.photo = space.photo; api.near = space.near; api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
+    api.room = () => space.log; Object.defineProperty(api, 'riding', { get: () => !!space.seat });
     // her height: one slider, and her feet stay put. It is remembered, for standing and for sitting
     const sizer = document.createElement('div'); sizer.className = 'filmPlace'; sizer.hidden = true; sizer.setAttribute('role', 'group'); sizer.setAttribute('aria-label', 'Her height');
     sizer.innerHTML = '<p>She’s 5′4″. A normal door is 6′8″, so next to one her head reaches four fifths of the way up.</p><input type="range" min="-0.7" max="1.2" step="0.01" aria-label="Her height"><div class="spaceSize"><span>Shorter</span><button type="button" class="ib done">Done</button><span>Taller</span></div>';

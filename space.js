@@ -8,9 +8,9 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227015717';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227015717';
-import { makeSteady, makeRuler, makeGround } from './steady.js?v=20261227015717';
+import { makeWalk } from './walk.js?v=20261227020543';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227020543';
+import { makeSteady, makeRuler, makeGround } from './steady.js?v=20261227020543';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -246,7 +246,7 @@ export function makeSpace({ width, height, note }) {
     fit(s) { // her size in the picture; her feet stay where they are
       byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return log && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, frames, behind, byHand, fine: +fine.toFixed(2) }; },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, frames, behind, byHand, fine: +fine.toFixed(2) }; },
     restart,
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
