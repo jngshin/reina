@@ -60,9 +60,13 @@ ok([{}, { full: 29 }, { full: 20 }, { full: 20, small: 28 }, { full: 20, small: 
 { // the tracking's metre changes: only walking tells. runs: [seconds, metres a second, how high the phone is, floor in sight]
   const run = (S, runs) => { let t = 0, x = 0; const out = []; for (const [s, v, up, floor = true] of runs) for (const end = t + s; t < end; t += 0.05) { x += v * 0.05; const k = S.step(t, x, 0, up, floor); if (k) out.push(+k.toFixed(2)); } return out; };
   ok(!run(makeStandard(1.43), [[20, 0.9, 1.4], [20, 0, 0.8], [10, 0.9, 1.5], [30, 0, 1.9], [10, 0.9, 1.35]]).length, 'walking, sitting down, holding it up: her size stays');
-  ok(run(makeStandard(1.4), [[10, 0.9, 1.4], [20, 0.5, 0.69]])[0] === 0.49, 'half a metre for a metre, as in the take of 2:15: noticed');
+  ok(run(makeStandard(1.4), [[20, 0.5, 0.69]])[0] === 0.49, 'half a metre for a metre, as in the take of 2:15: noticed');
   ok(run(makeStandard(1.39), [[10, 0.9, 1.72]])[0] === 1.24, 'and the other way, after a finger on the lens');
   ok(!run(makeStandard(1.4), [[30, 0, 0.69], [2, 0.9, 0.69], [10, 0.9, 1.4]]).length, 'low for a moment is nothing'); ok(!run(makeStandard(1.4), [[20, 0.9, 0.69, false]]).length, 'nor without the floor in sight');
+  ok(!run(makeStandard(1.4), [[10, 0.9, 1.4], [30, 0.9, 0.9], [10, 0.9, 1.4]]).length, 'phone lowered while walking on, as at the mall: her size stays');
+  { const M = makeStandard(1.4); let t = 0, x = 0, n = 0, up = 1.4; for (; t < 60; t += 0.05) { x += 0.045; up = Math.max(0.9, up - 0.002); if (M.step(t, x, 0, up, true, 1.43, false)) n++; } ok(!n, 'nor with the camera on the ground, however slowly it sinks'); }
+  { const M = makeStandard(1.4); let t = 0, x = 0, up = 1.4, k = 1; for (; t < 200; t += 0.05) { x += 0.045; up = Math.max(0.2, up - 0.0008); k *= M.step(t, x, 0, up / k, true) || 1; } ok(k >= 0.45, 'and never below half', +k.toFixed(2)); }
+  { const M = makeStandard(1.4); let t = 0, x = 0, up = 1.4, k = 1; for (; t < 60; t += 0.05) { x += 0.045; up = Math.max(0.7, up - 0.002); k *= M.step(t, x, 0, up / k, true) || 1; } ok(Math.abs(k - 0.5) < 0.08, 'a metre that shrinks to half as you walk is followed', +k.toFixed(2)); }
   const S = makeStandard(null); ok(!run(S, [[20, 0, 0.9], [8, 0.9, 1.38]]).length && S.ref === 1.38, 'locked sitting down: the first walk tells how high it is held');
 }
 { // the tracking loses its way: turning(t) is where you look, seen(t) what the tracking makes of it

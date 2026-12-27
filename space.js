@@ -8,11 +8,11 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227151114';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227151114';
-import { findSeat, slide } from './seat.js?v=20261227151114';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261227151114';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, takeSize } from './steady.js?v=20261227151114';
+import { makeWalk } from './walk.js?v=20261227204326';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227204326';
+import { findSeat, slide } from './seat.js?v=20261227204326';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261227204326';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, takeSize } from './steady.js?v=20261227204326';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -55,7 +55,8 @@ export function makeSpace({ width, height, note }) {
       floor = toFloor = level.floor; high = level.usual; ground.reset(); steady.reset(); if (!slid) { slid = sane[0] || { x: eye.x, z: eye.z }; slips++; } if (!pace) { bearing.adopt(t, raw, heading(raw.q), { x: slid.x, z: slid.z, yaw: heading(eye.q) }); eye.x = slid.x; eye.z = slid.z; } return;
     }
     toFloor = level.floor; floor += (toFloor - floor) * (1 - Math.exp(-dt / 0.35)); slid = null; if (Math.abs(raw.y - floor - level.usual) < 0.2 * size) { sane.push({ t, x: eye.x, z: eye.z }); while (sane[0].t < t - 0.7) sane.shift(); } // it may slide slowly at first, and that shows in the height
-    if (y !== null && Math.abs(y - level.floor) < 0.12 * size) floorAtT = t; const k = pace ? 0 : standard.step(t, eye.x / size, eye.z / size, (raw.y - toFloor) / size, t - floorAtT < 0.8, held.stand);
+    if (y !== null && Math.abs(y - level.floor) < 0.12 * size) floorAtT = t; const q = raw.q, ahead = Math.abs(2 * (q.y * q.z - q.w * q.x)) < 0.5 && !document.querySelector('dialog[open]'), // within 30 degrees of level, and no finished take to look at
+      k = pace || toSize ? 0 : standard.step(t, eye.x / size, eye.z / size, (raw.y - toFloor) / size, t - floorAtT < 0.8, held.stand, ahead);
     if (k) { toSize = size * k; fixes++; } if (!toSize) return; resize(size * (toSize / size) ** (1 - Math.exp(-dt / 0.4))); if (Math.abs(toSize / size - 1) < 0.004) { toSize = 0; level = makeLevel(toFloor, raw.y - toFloor, size); standard.reset(); }
   }
   let floorAtT = -1e9, fixes = 0, slips = 0, slid = null; // slid: where you were just before it ran off
