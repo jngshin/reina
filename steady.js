@@ -120,7 +120,8 @@ export function makeGround() {
 // Look at a stove for a while and its top is the lowest thing mapped, so it passes for the floor and she climbs onto it.
 // up: how high the phone would be above it. was: how high it was above the floor a moment ago. usual: how high it is held.
 // The tracking slipping by a metre takes the floor along, and leaves the phone as high above it as before; a worktop doesn't.
-export const worktop = (up, was, usual) => up < was - 0.15 && up < usual - 0.35; // 0.15: a coffee table is only 0.28 high, and on top of that she towered over someone sitting
+// sure: the floor was found before, so it takes less to doubt a higher one. A couch seat, 0.33 up, once passed for it.
+export const worktop = (up, was, usual, sure) => up < was - 0.15 && up < usual - (sure ? 0.2 : 0.35); // 0.15: a coffee table is only 0.28 high, and on top of that she towered over someone sitting
 
 // How high a phone can really be held. The ruler can be wrong and sure of it: over a stove it said 1.09 for someone standing,
 // which made her a third too big, and that was remembered for the next visit.

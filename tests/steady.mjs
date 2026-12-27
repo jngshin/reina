@@ -37,6 +37,8 @@ ok(hold(1.45, still) === null, 'a phone held still says nothing');
   ok(!worktop(1.45, 1.5, 1.63) && !worktop(1.5, 2.5, 1.63), 'the floor is, also a metre off after a fast turn');
   ok(!worktop(0.6, 0.65, 1.63) && !worktop(0.95, 1.05, 1.08), 'and with the phone held low, or sitting down');
   ok(worktop(0.5, 0.79, 1.44), 'nor is a coffee table, with the phone held low');
+  ok(worktop(1.1, 1.43, 1.43, true) && !worktop(1.1, 1.4, 1.43), 'nor a couch, once the floor was found; before that, the first guess may be off');
+  ok(!worktop(1.35, 1.45, 1.43, true) && !worktop(1.43, 1.7, 1.43, true), 'small corrections still count');
   { // work: how long a picture takes at full size; it is shown at the next tick of a 60 Hz screen, and coarser drawing saves some of it
     const run = (work, save, n = 900) => { const e = makeEase(); for (let i = 0; i < n; i++) e.step(Math.ceil((work - save * (1 - e.fine)) * 60) / 60); return e; };
     ok(run(0.037, 0.02).fine === 0.7, 'drawing her coarser is tried twice before it is given up'); ok(run(0.034, 0.02).fine === 0.85, 'no coarser than it has to be');
