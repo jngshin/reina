@@ -8,10 +8,10 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261227093445';
-import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227093445';
-import { findSeat, slide } from './seat.js?v=20261227093445';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely } from './steady.js?v=20261227093445';
+import { makeWalk } from './walk.js?v=20261227094840';
+import { makePace, makeBearing, makeStroll } from './beside.js?v=20261227094840';
+import { findSeat, slide } from './seat.js?v=20261227094840';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely } from './steady.js?v=20261227094840';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -29,7 +29,7 @@ export function makeSpace({ width, height, note }) {
   // A camera alone can't tell a small room from a big one. What sets the size is how high above the floor the phone was when it
   // started: the tracking takes that as EYE, and this turns it into the real height, so she comes out at her own. Kept for next time.
   // The first guess is standing or sitting. As soon as the phone has moved a bit, the ruler knows, and corrects it (measured()).
-  const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }, set = {}; try { const was = JSON.parse(localStorage[HOLD] || '{}'); for (const k in held) if (was[k] > 0.5 && was[k] < 2.6 && (was.set?.[k] || was.v === 2 && likely(k, was[k]))) { held[k] = was[k]; if (was.set?.[k]) set[k] = 1; } } catch (_) {} // set: by hand, with the slider. v: before 2 the ruler believed too much, so what it left behind is dropped
+  const HOLD = 'reina.space.hold', held = { stand: 1.45, sit: 1.08 }, set = {}; try { const was = JSON.parse(localStorage[HOLD] || '{}'); for (const k in held) if (was[k] > 0.5 && was[k] < 2.6 && (was.set?.[k] || was.v === 2) && likely(k, was[k])) { held[k] = was[k]; if (was.set?.[k]) set[k] = 1; } } catch (_) {} // set: by hand, with the slider or two fingers. That counts for the visit, but one no phone is really held at isn't kept: 1.23 for someone standing made her almost seven feet tall. v: before 2 the ruler believed too much, so what it left behind is dropped
   function hold(how) { posture = how in held ? how : 'stand'; size = EYE / held[posture]; }
   const steady = makeSteady(width, height), ruler = makeRuler(), ground = makeGround(), trust = makeTrust(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null, jogs = false, pace = null;
   const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (pace && Number.isFinite(a?.x)) bearing.shook(now() / 1000, [a.x, a.y, a.z]); if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
@@ -281,7 +281,7 @@ export function makeSpace({ width, height, note }) {
       byHand = true; resize(s); keep(); // from here on it's your word against the ruler's, and yours counts
     },
     get lost() { return trust.lost && now() / 1000 - trust.since > 1.2; }, get wasLost() { return now() / 1000 - lostAt < 60 ? Math.round(lostFor) : 0; }, // lost: right now. wasLost: for how many seconds, within the last minute
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting }, frames, behind, byHand, fine: +fine.toFixed(2) }; },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, posture, now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn) }, beside: !!pace, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting }, frames, behind, byHand, fine: +fine.toFixed(2) }; },
     restart,
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
