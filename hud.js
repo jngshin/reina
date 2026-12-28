@@ -8,9 +8,9 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire, flame } from './fire.js?v=20261228013244';
-import { makeSpace } from './space.js?v=20261228013244';
-import { PLAIN_LIGHT } from './rooms.js?v=20261228013244';
+import { makeFire } from './fire.js?v=20261228020602';
+import { makeSpace } from './space.js?v=20261228020602';
+import { PLAIN_LIGHT } from './rooms.js?v=20261228020602';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -200,7 +200,7 @@ export function startHud(app) {
     const glow = (next.glow || []).map((l) => { const c = document.createElement('canvas'), n = c.getContext('2d'); c.width = c.height = 256; const f = n.createRadialGradient(128, 128, 0, 128, 128, 128); f.addColorStop(0, `rgba(${l.color},.26)`); f.addColorStop(0.45, `rgba(${l.color},.09)`); f.addColorStop(1, `rgba(${l.color},0)`); n.fillStyle = f; n.fillRect(0, 0, 256, 256); return { ...l, c }; });
     room = { ...next, img: next.src ? img : null, glow, fire }; app.light(next.light); if (keepIt) next.keep(); marks();
   }
-  const spot = { x: 0, y: 0, w: 0, h: 0 }, waver = (l, s) => calm ? 1 : l.flame ? 0.88 * flame(s) : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); // where the room's picture was last drawn, and how bright a lamp is now
+  const spot = { x: 0, y: 0, w: 0, h: 0 }, waver = (l, s) => calm ? 1 : l.flame ? room.fire.level(s) : l.still ? 0.85 : 0.8 + 0.13 * Math.sin(s * Math.PI / l.slow) + 0.07 * Math.sin(s * 7.3 / l.slow + 2); // where the room's picture was last drawn, and how bright a lamp is now
   function studio(t) {
     const s = t / 1000; g.fillStyle = '#2c1220'; g.fillRect(0, 0, W, H);
     if (!room?.img) { const f = g.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, H * 0.75); f.addColorStop(0, '#4b2236'); f.addColorStop(0.55, '#2c1220'); f.addColorStop(1, '#1a0c14'); g.fillStyle = f; g.fillRect(0, 0, W, H); return; }
@@ -436,17 +436,17 @@ export function startHud(app) {
     if (!wanted) return; wanted = false;
     const sound = app.sound(); if (!sound) { api.tell('The microphone didn’t start, so there would be no sound. Tap Talk, then Record.'); return; }
     if (app.video.src) app.video.currentTime = 0; // a chosen video starts from its beginning with each take
-    let past = {}; try { past = JSON.parse(localStorage[FAST]) || {}; } catch (_) {} const how = SPACE ? space.takeSize(past) : 'full', first = space?.frames, since = performance.now();
+    let past = {}; try { past = JSON.parse(localStorage[FAST]) || {}; } catch (_) {} const how = SPACE ? space.takeSize(past, Date.now()) : 'full', first = space?.frames, since = performance.now();
     if (how === 'small') { out.width = W * 2 / 3; out.height = H * 2 / 3; } // before the stream starts: its size can't change after that
     const pic = SPACE ? out.captureStream() : out.captureStream(30), // the room page draws once per camera picture; a clock of its own would skip some
        parts = []; let kept = Promise.resolve();
     const take = { id: new Date().toISOString(), type: kind.split(';')[0], saved: false };
-    try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128e3 }); }
+    try { rec = new MediaRecorder(new MediaStream([...pic.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: kind, videoBitsPerSecond: SPACE && how === 'full' ? 7e6 : 4e6, /* an iPhone makes about 7 of 4 */ audioBitsPerSecond: 128e3 }); }
     catch (e) { rec = null; if (SPACE) { out.width = W; out.height = H; } app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
     rec.ondataavailable = (e) => { if (!e.data.size) return; const i = parts.push(e.data) - 1; kept = kept.then(() => store.part(take.id, e.data)).then(() => { parts[i] = null; }).catch((x) => { app.note('takes', x); take.lost = true; }); }; // once it's stored, let go of it: a ten minute take is 400 MB, and holding all of that made the iPhone close the page
     rec.onerror = (e) => app.note('film', e.error || e);
     rec.onstop = () => { app.step?.('recorded'); const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop());
-      if (SPACE) { const s = (performance.now() - since) / 1000; if (s > 40) { past[how] = Math.round((space.frames - first) / s); try { localStorage[FAST] = JSON.stringify(past); } catch (_) {} } out.width = W; out.height = H; }
+      if (SPACE) { const s = (performance.now() - since) / 1000; if (s > 40) { past[how] = Math.round((space.frames - first) / s); if (how === 'full') past.at = Date.now(); try { localStorage[FAST] = JSON.stringify(past); } catch (_) {} } out.width = W; out.height = H; }
       take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
       kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).then(() => (parts.includes(null) ? store.pieces(take) : [])).catch((x) => { app.note('takes', x); return []; }).then((had) => { app.step?.('take read'); let n = 0; done(take, new Blob(parts.map((p) => p || had[n++]).filter(Boolean), { type: take.type })); }); };
     app.take?.(); // she forgets what was said before this take

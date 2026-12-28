@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261228013244';
-import { makeHabits } from './habits.js?v=20261228013244';
-import { makeHands, makeTalk } from './hands.js?v=20261228013244';
-import { makeCreases } from './creases.js?v=20261228013244';
-import { makeMouth, EXTRA } from './mouth.js?v=20261228013244';
-import { makeLayers } from './layers.js?v=20261228013244';
-import { makeRoomLight } from './roomlight.js?v=20261228013244';
-import { makeHair } from './hair.js?v=20261228013244';
-import { makeTie } from './tie.js?v=20261228013244';
-import { makeStance, STAND } from './stance.js?v=20261228013244';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261228013244';
-import { makeGait, JOG } from './gait.js?v=20261228013244';
-import { makeEyes } from './eyes.js?v=20261228013244';
-import { makeReactions } from './reactions.js?v=20261228013244';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261228013244';
-import { PLAIN_LIGHT } from './rooms.js?v=20261228013244';
+import { SHAPES } from './lipsync.js?v=20261228020602';
+import { makeHabits } from './habits.js?v=20261228020602';
+import { makeHands, makeTalk } from './hands.js?v=20261228020602';
+import { makeCreases } from './creases.js?v=20261228020602';
+import { makeMouth, EXTRA } from './mouth.js?v=20261228020602';
+import { makeLayers } from './layers.js?v=20261228020602';
+import { makeRoomLight } from './roomlight.js?v=20261228020602';
+import { makeHair } from './hair.js?v=20261228020602';
+import { makeTie } from './tie.js?v=20261228020602';
+import { makeStance, STAND } from './stance.js?v=20261228020602';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261228020602';
+import { makeGait, JOG } from './gait.js?v=20261228020602';
+import { makeEyes } from './eyes.js?v=20261228020602';
+import { makeReactions } from './reactions.js?v=20261228020602';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261228020602';
+import { PLAIN_LIGHT } from './rooms.js?v=20261228020602';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -202,6 +202,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
       const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ offset: at(s * a[0], a[1], a[2]), tail: at(s * b[0], b[1], b[2]), radius }));
       chest.add(c); colliders.push(c);
     }
+    // and one for her tie and shirt front, which only fills out when a turned head lets a lock fall across them (hair.js)
+    const tieC = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ offset: at(0, -0.02, 0.05), tail: at(0, -0.26, 0.05), radius: 0.001 })); tieC.name = 'Reina_TieFront'; chest.add(tieC); colliders.push(tieC);
     const v = new THREE.Vector3(), group = { colliders, name: 'blazer' }, front = new Set();
     for (const j of mgr.joints) if (/hair/i.test(j.bone.name) && j.bone.getWorldPosition(v).z > 0.02 && v.y < frameY - 0.02) front.add(j);
     // the joint above each of those carries the lock over her collarbone, which sinks into it when her head drops
