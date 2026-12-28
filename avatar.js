@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261228012549';
-import { makeHabits } from './habits.js?v=20261228012549';
-import { makeHands, makeTalk } from './hands.js?v=20261228012549';
-import { makeCreases } from './creases.js?v=20261228012549';
-import { makeMouth, EXTRA } from './mouth.js?v=20261228012549';
-import { makeLayers } from './layers.js?v=20261228012549';
-import { makeRoomLight } from './roomlight.js?v=20261228012549';
-import { makeHair } from './hair.js?v=20261228012549';
-import { makeTie } from './tie.js?v=20261228012549';
-import { makeStance, STAND } from './stance.js?v=20261228012549';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261228012549';
-import { makeGait, JOG } from './gait.js?v=20261228012549';
-import { makeEyes } from './eyes.js?v=20261228012549';
-import { makeReactions } from './reactions.js?v=20261228012549';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261228012549';
-import { PLAIN_LIGHT } from './rooms.js?v=20261228012549';
+import { SHAPES } from './lipsync.js?v=20261228014733';
+import { makeHabits } from './habits.js?v=20261228014733';
+import { makeHands, makeTalk } from './hands.js?v=20261228014733';
+import { makeCreases } from './creases.js?v=20261228014733';
+import { makeMouth, EXTRA } from './mouth.js?v=20261228014733';
+import { makeLayers } from './layers.js?v=20261228014733';
+import { makeRoomLight } from './roomlight.js?v=20261228014733';
+import { makeHair } from './hair.js?v=20261228014733';
+import { makeTie } from './tie.js?v=20261228014733';
+import { makeStance, STAND } from './stance.js?v=20261228014733';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261228014733';
+import { makeGait, JOG } from './gait.js?v=20261228014733';
+import { makeEyes } from './eyes.js?v=20261228014733';
+import { makeReactions } from './reactions.js?v=20261228014733';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261228014733';
+import { PLAIN_LIGHT } from './rooms.js?v=20261228014733';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -231,8 +231,18 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let eyeX = 0, eyeY = 0, eyeGoalX = 0, eyeGoalY = 0;
   let blinkT = -1, nextBlink = 2, sinceBlink = 9, again = false, lid = 0, closed = 0, moodSeen = 'neutral', joyEyes = 1, beam = 0, nextBeam = 2;
 
+  // Which hand goes to her face (+1 right, -1 left). When she sits sideways and looks at you over her shoulder, the hand on that
+  // side would have to fold up against its own shoulder, so the other one goes.
+  function faceHand(side) {
+    const chest = bone('upperChest') || bone('chest'), head = bone('head'); if (!chest || !head) return side;
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(head.getWorldQuaternion(new THREE.Quaternion())));
+    const turned = Math.atan2(f.x, f.z) / DEG; // + is toward her left
+    return Math.abs(turned) < 25 ? side : turned > 0 ? 1 : -1;
+  }
+  let yawnHand = 0;
+
   // idle habits: see habits.js. idle is what they ask of her this frame, always all zeros while she talks or listens.
-  const eyes = makeEyes(), habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => { if (!(scene_.bare && name === 'chin')) talk.play(name, o); }) /* a bare elbow creases when bent that far, so in short sleeves she ponders with her eyes and head only */;
+  const eyes = makeEyes(), habits = makeHabits(), hands = makeHands(THREE, bone), talk = makeTalk(), reactions = makeReactions((name, o) => { if (!(scene_.bare && name === 'chin')) talk.play(name, name === 'chin' || name === 'lips' ? { ...o, side: faceHand(o.side) } : o); }) /* a bare elbow creases when bent that far, so in short sleeves she ponders with her eyes and head only */;
   let move = reactions.update(0, {}); // the reaction she is acting out, if any
   let idle = habits.update(0, { free: false }), said = talk.update(0, {}), gone = 0;
   const away = () => { gone = gone || Date.now(); };
@@ -375,7 +385,8 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     // where a hand goes is worked out facing forward.
     said = talk.update(dt, { on: talking, words: voice?.next || null, strike, ended, mood: shown, size: intensity, busy: move.on, stop: listening });
     const arms = { ...said.arms }, a = idle.arm;
-    if (a) { const side = a.side > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
+    if (a?.name !== 'yawn') yawnHand = 0; else yawnHand ||= faceHand(a.side);
+    if (a) { const side = (yawnHand || a.side) > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
     const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, sit && sit.now.lap > 0 ? (sit.now.squat ? { left: 'knee', right: 'knee' } : { left: 'under', right: 'lap' }) : STAND.arms, sit ? Math.max(sit.now.lap, sit.now.behind) : hung, trip?.now.gait.run > 0.5); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }

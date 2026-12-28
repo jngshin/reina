@@ -16,7 +16,7 @@ export function makeLayers(THREE, vrm) {
     for (let v = 0; v < g.position.count; v++) { let w = 0; for (let k = 0; k < 4; k++) if (ids.includes(g.skinIndex.getComponent(v, k))) w += g.skinWeight.getComponent(v, k); if (w > least) use(m, v, ids); }
   } };
   const inBone = (m, v, id) => V().fromBufferAttribute(m.geometry.attributes.position, v).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[id]);
-  const H = { lyA: { value: [] }, lyB: { value: [] }, lyOut: { value: [V(), V()] } }, C = { lyHand: { value: [] }, lyBack: { value: [] }, lyMid: { value: [] }, lyHalf: { value: [] } };
+  const H = { lyA: { value: [] }, lyB: { value: [] }, lyOut: { value: [V(), V()] }, lyFar: { value: [0.08, 0.08] } }, C = { lyHand: { value: [] }, lyBack: { value: [] }, lyMid: { value: [] }, lyHalf: { value: [] } };
   const flag = new Map(cloth.map((m) => [m, new Float32Array(m.geometry.attributes.position.count)]));
 
   for (const [n, side] of ['left', 'right'].entries()) {
@@ -55,6 +55,8 @@ export function makeLayers(THREE, vrm) {
       const out = H.lyOut.value[i], x = q.x - e.x, z = q.z - e.z, l = Math.hypot(x, z);
       e.set(0, 0, 1).applyQuaternion(Q); q.set(i ? -0.8 : 0.8, 0, 1).applyQuaternion(Q); out.set(z, 0, -x); if (out.dot(q) < 0) out.negate();
       out.addScaledVector(e, Math.max(0, 0.1 - l) * 3).normalize();
+      // how far in front of the arm hair may be and still give way to it. Beside an arm that points forward that is less, or a lock hanging outside it would be pulled through
+      H.lyFar.value[i] = 0.015 + 0.065 * Math.max(0, Math.min(1, (out.dot(e.set(0, 0, 1).applyQuaternion(Q)) - 0.3) / 0.4));
       C.lyBack.value[i].copy(C.lyHand.value[i].copy(s.hd.matrixWorld).invert().premultiply(s.frame)).invert();
     });
   }
@@ -67,7 +69,7 @@ export function makeLayers(THREE, vrm) {
     }
     mesh.onBeforeRender = function (...a) { track(a[0]); for (const m of mats) m.uniformsNeedUpdate = true; was?.apply(this, a); };
   }
-  for (const m of hair) patch(m, H, 'uniform vec4 lyA[ 2 ]; uniform vec4 lyB[ 2 ]; uniform vec3 lyOut[ 2 ];', `
+  for (const m of hair) patch(m, H, 'uniform vec4 lyA[ 2 ]; uniform vec4 lyB[ 2 ]; uniform vec3 lyOut[ 2 ]; uniform float lyFar[ 2 ];', `
   {
     vec3 at = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz, by = vec3( 0.0 );
     for ( int i = 0; i < 2; i ++ ) {
@@ -78,7 +80,7 @@ export function makeLayers(THREE, vrm) {
       float low = 1.0 - smoothstep( -0.03, 0.01, ( to - ax * h ).y ); // the ends below the arm stay pressed back, rather than curling round it
       float depth = dot( to - ax * h, out_ ), room = d < r ? - sqrt( r * r - d * d ) : ( d - r ) * mix( 0.8, 0.2, low ); // behind the sleeve, and easing back out above and below it
       float near = ( 1.0 - smoothstep( r + 0.015, r + mix( 0.06, 0.16, low ), d ) ) * ( 1.0 - smoothstep( 0.0, 0.03, abs( raw - h ) * length( fa ) ) );
-      if ( depth > room && depth < 0.2 ) by -= out_ * ( depth - room ) * 0.88 * near; // a lock keeps a little of its thickness, so its layers stay in order
+      if ( depth > room ) by -= out_ * ( depth - room ) * 0.88 * near * ( 1.0 - smoothstep( lyFar[ i ], lyFar[ i ] + 0.04, depth ) ); // a lock keeps a little of its thickness, so its layers stay in order. Hair further off is left alone, or it's drawn right across her neck
     }
     transformed += ( vec4( by, 0.0 ) * modelMatrix ).xyz;
   }`);
