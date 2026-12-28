@@ -1,18 +1,18 @@
 // Reina's backgrounds. Each one is a painted picture that slides a little when she is spun, plus the light that falls on
 // her there. Pictures are made by tools/rooms (see README).
-import { makeFire, flame } from './fire.js?v=20261228014741';
-const V = 13; // raise when any picture in rooms/ changes, so phones drop their cached copy
+import { makeFire } from './fire.js?v=20261228015001';
+const V = 14; // raise when any picture in rooms/ changes, so phones drop their cached copy
 
 // light: colour, strength, position (x right, y up, z toward you). key = main light, rim = edge from behind, fill = the room's own glow
 // fall: how that light falls across her from its own side of the picture (roomlight.js explains each part)
 export const PLAIN_LIGHT = { key: [0xfff3e6, 1.9, [1.5, 1.3, 1.0]], rim: [0xdde8ff, 1.1, [-0.9, 1.5, -1.4]], fill: [0xffffff, 0, [-1.5, 0.9, -0.9]], hemi: [0xfff6ee, 0x9a9cb8, 0.3] };
 // glow: soft pools of lamp or candle light that waver slightly. x, y, size in percent of the picture; slow = seconds per waver
-// flame: the glow and the light on her flicker together like a fire (fire.js). fire: where the moving flames stand, in percent of the picture
+// flame: the glow and the light on her flicker together like a fire (fire.js). fire: where the moving flames stand, in percent of the picture, or its candles (fire.js). still: an electric lamp, which never wavers
 // air: how strongly that light also spills over her, so she stands in it and not in front of it
 // focus: the part of the picture, in percent from its left, to centre when her side of the screen is taller than wide
 // shade: how much of the dark fade along the top of the video to keep; daylight rooms want little
 export const ROOMS = [
-  { id: 'study', name: 'Night study', glow: [{ x: 33.8, y: 37, size: 44, color: '255,168,84', slow: 5.2, air: 0.4 }, { x: 65.9, y: 51, size: 16, color: '255,170,90', slow: 1.7, air: 0.3 }],
+  { id: 'study', name: 'Night study', glow: [{ x: 33.8, y: 37, size: 44, color: '255,168,84', still: true, air: 0.4 }, { x: 65.9, y: 51, size: 16, color: '255,170,90', air: 0.3, flame: true }], fire: { candles: [[1031, 710, 38], [1094.5, 683, 45], [1162, 716, 37]] },
     light: { key: [0xfff0e0, 1.35, [-1.2, 1.0, 0.9]], rim: [0xffb878, 0.9, [-1.6, 0.3, -1.6]], fill: [0x88a8ff, 0.6, [1.6, 0.8, -1.2]], hemi: [0xffeada, 0x56507a, 0.24],
       fall: { from: [-1, -0.05], near: [1.2, 1.0, 0.82], far: [0.56, 0.6, 0.8], edge: [0xffa850, 2.6], back: [0x7f9cf0, 0.8], shine: [1.05, 0.78, 0.52], low: [0.72, 0.7, 0.76] } } },
   { id: 'apartment', name: 'Apartment', focus: 55, shade: 0.2,
@@ -58,7 +58,7 @@ export function startRooms(box, { air, onLight, onFail } = {}) {
       const back = layer(), front = air && next.glow?.some((g) => g.air) ? layer() : null, { el, pic } = back, img = new Image();
       img.alt = ''; img.draggable = false; img.src = `./rooms/${next.id}.webp?r=${V}`; pic.append(img);
       for (const g of next.glow || []) {
-        const pool = (k) => { const s = document.createElement('i'); s.className = g.flame ? 'roomGlow flame' : 'roomGlow';
+        const pool = (k) => { const s = document.createElement('i'); s.className = `roomGlow${g.flame ? ' flame' : g.still ? ' still' : ''}`;
           s.style.cssText = `left:${g.x}%;top:${g.y}%;width:${g.size}%;background:radial-gradient(closest-side,rgba(${g.color},${0.26 * k}),rgba(${g.color},${0.09 * k}) 45%,transparent);animation-duration:${g.slow}s`; return s; };
         pic.append(pool(1)); if (g.air) front?.pic.append(pool(g.air));
       }
@@ -76,7 +76,7 @@ export function startRooms(box, { air, onLight, onFail } = {}) {
   // Called for every picture drawn of her. The room can't turn with her, so it slides the way it would if you walked around her.
   function move(yaw, zoom, t) {
     if (!set) return;
-    const now = performance.now() / 1000; if (set.fire && !calm && now - lastFire > 0.03) { lastFire = now; set.fire.draw(now); const b = Math.min(1, 0.88 * flame(now)); for (const s of set.flames) s.style.opacity = b; }
+    const now = performance.now() / 1000; if (set.fire && !calm && now - lastFire > 0.03) { lastFire = now; set.fire.draw(now); const b = Math.min(1, set.fire.level(now)); for (const s of set.flames) s.style.opacity = b; }
     const slide = -Math.sin(yaw) * 1.8 + (calm ? 0 : (Math.sin(t * 0.27) + 0.6 * Math.sin(t * 0.43 + 1)) * 0.2);
     const at = `translate(-50%,-50%) translate3d(${(shift + slide).toFixed(3)}%,0,0) scale(${(1 + (1 / zoom - 1) * 0.1).toFixed(4)})`; set.pic.style.transform = at; if (set.front) set.front.pic.style.transform = at;
   }
