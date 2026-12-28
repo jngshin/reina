@@ -70,8 +70,8 @@ function elError(status, message, fatal) {
    when you have finished: onEager = probably done (start drafting), onResumed = you carried on,
    onTurn = done. Audio is only sent while you talk, because every second sent is billed. */
 export class Ears {
-  constructor({ getKey, getKeyterms, onPartial, onEager, onResumed, onTurn, onFail }) {
-    Object.assign(this, { getKey, getKeyterms, onPartial, onEager, onResumed, onTurn, onFail });
+  constructor({ getKey, onPartial, onEager, onResumed, onTurn, onFail }) {
+    Object.assign(this, { getKey, onPartial, onEager, onResumed, onTurn, onFail });
     this.ws = null; this.ready = false; this.opening = false; this.closed = false;
     this.seg = []; // audio of the current turn, resent if the connection drops
     this.active = false; this.text = ''; this.tries = 0;
@@ -86,7 +86,6 @@ export class Ears {
       const { token } = await r.json();
       if (this.closed) { this.opening = false; return; }
       const q = new URLSearchParams({ model_id: 'scribe_v3_live', audio_format: 'pcm_16000', language_code: 'en', commit_strategy: 'turn_prediction', eager_end_of_turn_threshold: '0.5', filter_background_audio: 'true', token });
-      for (const k of this.getKeyterms()) q.append('keyterms', k);
       ws = new WebSocket('wss://' + API + 'speech-to-text/realtime?' + q);
     } catch (e) { this.opening = false; this.#lost(e); return; }
     this.ws = ws;
