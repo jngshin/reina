@@ -46,10 +46,10 @@ export function makeLayers(THREE, vrm) {
   const e = V(), q = V(), Q = new THREE.Quaternion(); let stamp = -1;
   function track(renderer) {
     const f = renderer.info.render.frame; if (f === stamp) return; stamp = f;
-    vrm.scene.getWorldQuaternion(Q);
+    vrm.scene.getWorldQuaternion(Q); const loose = vrm.scene.userData.hairLoose || 0; // from hair.js
     sides.forEach((s, i) => {
       e.copy(s.a).applyMatrix4(s.lo.matrixWorld); q.copy(s.b).applyMatrix4(s.lo.matrixWorld);
-      const up = Math.max(0, Math.min(1, (q.y - e.y + 0.14) / 0.12)); // nothing happens while the arm hangs down
+      const up = Math.max(0, Math.min(1, (q.y - e.y + 0.14 - 0.08 * loose) / (0.12 - 0.06 * loose))); // nothing happens while the arm hangs down. Hair that hangs beside a turned head also passes an arm resting in her lap, which would fold it at the elbow
       H.lyA.value[i].set(e.x, e.y, e.z, s.ra * up); H.lyB.value[i].set(q.x, q.y, q.z, s.rb * up);
       // which way hair gives way: level, and square to the forearm. Straight back for an arm across her, inward for one that points at you
       const out = H.lyOut.value[i], x = q.x - e.x, z = q.z - e.z, l = Math.hypot(x, z);

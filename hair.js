@@ -17,6 +17,11 @@ const TRAIL = 0.5; // how much of a drag-to-spin her hair is left behind by: 0 =
 // calm: in a real room she walks and turns on her own feet, and hair that is thrown about there looks wrong beside real things.
 // It answers faster, settles without overshooting, bends less and is hardly left behind by a turn.
 const CALM = { rate: 3.2, damp: 1, wind: 0.6, bend: 0.25, trail: 0 };
+// Her long hair is shaped to lie around her chest while she faces ahead. Carried along with a turned or tilted head, that shape
+// sticks out into the air beside her, so between these two angles (degrees) each lock swings down as a whole until it hangs straight below its root.
+// keep = how much of its own curve stays; bend = the most a joint may bend by then, as a share of the layer's own limit.
+// tie = how far out her tie and shirt front hold a lock that falls across them, metres
+const HANG = { from: 12, to: 34, keep: 0.7, bend: 1, tie: 0.094 };
 const DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0);
 
 export function makeHair(vrm, calm = false) {
@@ -24,7 +29,8 @@ export function makeHair(vrm, calm = false) {
   const mgr = vrm.springBoneManager, head = vrm.humanoid.getRawBoneNode('head');
   if (!mgr || !head) return { update: (dt) => mgr?.update(dt) };
   vrm.scene.updateMatrixWorld(true);
-  const skull = head.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const skull = head.getWorldPosition(new THREE.Vector3()), level = new THREE.Quaternion(), ahead = new THREE.Quaternion(), v = new THREE.Vector3(), w = new THREE.Vector3();
+  vrm.scene.getWorldQuaternion(level).invert(); head.getWorldQuaternion(ahead).premultiply(level).invert(); // her head as it is when she faces ahead
 
   /* ---------- the locks ---------- */
   const at = new Map([...mgr.joints].filter((j) => /hair/i.test(j.bone.name) && j.child).map((j) => [j.bone, j]));
@@ -38,14 +44,17 @@ export function makeHair(vrm, calm = false) {
     const long = joints.reduce((s, j) => s + size(j), 0);
     locks.push(tune(joints, /wisp/i.test(bone.name) ? 'wisp' : long < 0.22 ? 'fringe' : root.z > 0.01 ? 'side' : 'back', root, locks.length));
   }
+  function between(a, b) { return b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(w)).normalize().applyQuaternion(level); } // a direction as seen from her body
   function size(j) { return j.bone.getWorldPosition(v).distanceTo(j.child.getWorldPosition(w)); }
   function tune(joints, layer, root, n) {
     const L = LAYERS[layer], own = 1 + 0.13 * Math.sin(n * 2.4 + 1); // no two locks keep quite the same time
+    // the whole lock from root to tip, and how to turn that to point straight down
+    const plumb = new THREE.Quaternion().setFromUnitVectors(between(joints[0].bone, joints[joints.length - 1].child), new THREE.Vector3(0, -1, 0));
     return joints.map((joint, i) => {
       const k = joints.length > 1 ? i / (joints.length - 1) : 1, rate = (L.rate[0] + (L.rate[1] - L.rate[0]) * k) * own * C.rate;
       joint.limit = new VRMSpringBoneLimitCone({ angle: L.bend * C.bend * DEG * (i ? 1 : 1.8) });
       joint.settings.gravityDir = new THREE.Vector3(0, -1, 0);
-      return { joint, rate, calm: layer === 'fringe' || layer === 'wisp' ? 0.4 : 1, // these stay off her eyes
+      return { joint, rate, limit: L.bend * DEG * (i ? 1 : 1.8), hang: layer === 'side' || layer === 'back' ? between(joint.bone, joint.child).applyQuaternion(plumb) : null, calm: layer === 'fringe' || layer === 'wisp' ? 0.4 : 1, // these stay off her eyes
          damp: Math.max(C.damp, L.damp), fall: L.fall, wind: L.wind * C.wind * DEG * (0.5 + 0.5 * k), len: size(joint), lag: i * 0.55 + n * 1.7 - root.x * 9 };
     });
   }
@@ -61,8 +70,23 @@ export function makeHair(vrm, calm = false) {
     const x = gustT / gustLen; gust = x < 1 ? Math.sin(x * Math.PI) ** 2 : 0;
   }
 
+  /* ---------- hanging ---------- */
+  const body = new THREE.Quaternion(), turn = new THREE.Quaternion(), unturn = new THREE.Quaternion(), want = new THREE.Vector3(), rest = new THREE.Vector3();
+  const tieFront = vrm.scene.getObjectByName('Reina_TieFront'); let loose = 0;
+  function readHead() {
+    vrm.scene.getWorldQuaternion(body); head.getWorldQuaternion(turn).premultiply(unturn.copy(body).invert()).multiply(ahead);
+    const k = Math.min(1, Math.max(0, (2 * Math.acos(Math.min(1, Math.abs(turn.w))) / DEG - HANG.from) / (HANG.to - HANG.from))); loose = vrm.scene.userData.hairLoose = k * k * (3 - 2 * k); if (tieFront) tieFront.shape.radius = 0.001 + HANG.tie * loose;
+    v.set(0, 0, 1).applyQuaternion(turn); turn.setFromAxisAngle(UP, Math.atan2(v.x, v.z)); // only the way she faces counts from here: a tilted head doesn't tilt hanging hair
+  }
+  // what has to be added to a piece's own direction to make it hang
+  function hanging(b) {
+    const j = b.joint; want.set(b.hang.x * HANG.keep, b.hang.y, b.hang.z * HANG.keep).normalize().applyQuaternion(turn).applyQuaternion(body);
+    rest.copy(j._boneAxis).applyQuaternion(j._initialLocalRotation).transformDirection(j.bone.parent.matrixWorld);
+    return want.sub(rest).multiplyScalar(loose);
+  }
+
   function step(dt) {
-    breeze(dt);
+    breeze(dt); readHead();
     // three-vrm's springs behave differently at 30 and 60 pictures a second. Working the settings out from dt keeps her
     // hair the same on every phone, and through a dropped frame.
     const carry = before ? Math.min(2, dt / before) : 1; before = dt;
@@ -73,7 +97,9 @@ export function makeHair(vrm, calm = false) {
       const sway = Math.sin(t * 1.15 - b.lag) + 0.6 * Math.sin(t * 1.87 - b.lag * 1.3 + 2), push = pull * b.len * b.wind;
       const air = push * (sway * (0.7 + gust * 0.5) + gust * gustSide * 2.6);
       const deep = push * 0.5 * Math.sin(t * 0.93 - b.lag * 0.8 + 4) * (1 + gust);
-      s.gravityDir.set(air, -b.fall, deep); s.gravityPower = dt; // a force, so not a unit direction
+      s.gravityDir.set(air, -b.fall, deep);
+      if (b.hang) { b.joint.limit.angle = b.limit * (C.bend + (HANG.bend - C.bend) * loose); if (loose) s.gravityDir.addScaledVector(hanging(b), pull * b.len); }
+      s.gravityPower = dt; // a force, so not a unit direction
     }
     mgr.update(dt);
   }
