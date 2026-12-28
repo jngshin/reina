@@ -1,8 +1,8 @@
 // How Reina stands: her weight on one leg, the way people really wait, instead of square on both.
 // She changes legs slowly and rarely. In between nothing sways, so the pose reads well even in a very small picture.
 
-import { makeGait } from './gait.js?v=20261228014733';
-import { SEAT } from './sit.js?v=20261228014733';
+import { makeGait } from './gait.js?v=20261228015049';
+import { SEAT } from './sit.js?v=20261228015049';
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }; // soft start and stop
 const DEG = Math.PI / 180;
 // degrees and metres at full weight on one leg
