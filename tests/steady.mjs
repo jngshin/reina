@@ -57,7 +57,8 @@ ok(hold(1.45, still) === null, 'a phone held still says nothing');
   const off = run([[30, 1.43, 0], [3, 10.4, null], [3, 13.7, null], [3, 7, 12.3], [5, 7, 5.57]]); ok(off.slips >= 3 && Math.abs(off.L.floor - 5.57) < 0.01, 'the shoe held up close: metres off, and she still stands as far below the phone', off.L.floor);
   ok(run([[30, 1.43, 0], [5, 0.3, null], [5, 1.43, 0]]).slips === 0, 'a phone held low by hand is no such thing', 0);
 }
-ok([{}, { full: 29 }, { full: 20 }, { full: 20, small: 28 }, { full: 20, small: 21 }].map(takeSize).join() === 'full,full,small,small,full', 'a slow take makes the next one smaller, and that stays only if it helped');
+ok([{}, { full: 29 }, { full: 20 }, { full: 20, small: 28 }, { full: 20, small: 21 }].map((p) => takeSize({ ...p, at: 1e12 }, 1e12 + 5 * 60e3)).join() === 'full,full,small,small,full', 'a slow take makes the next one smaller, and that stays only if it helped');
+ok(takeSize({ full: 20, small: 30, at: 1e12 }, 1e12 + 25 * 60e3) === 'full' && takeSize({ full: 20, small: 30 }, 1e12) === 'full', 'and once the phone has cooled down it is full size again');
 { // the tracking's metre changes: only walking tells. runs: [seconds, metres a second, how high the phone is, floor in sight]
   const run = (S, runs) => { let t = 0, x = 0; const out = []; for (const [s, v, up, floor = true] of runs) for (const end = t + s; t < end; t += 0.05) { x += v * 0.05; const k = S.step(t, x, 0, up, floor); if (k) out.push(+k.toFixed(2)); } return out; };
   ok(!run(makeStandard(1.43), [[20, 0.9, 1.4], [20, 0, 0.8], [10, 0.9, 1.5], [30, 0, 1.9], [10, 0.9, 1.35]]).length, 'walking, sitting down, holding it up: her size stays');
