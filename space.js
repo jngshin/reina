@@ -162,6 +162,7 @@ export function makeSpace({ width, height, note }) {
   /* ---------- the light of the room (sense.js) ----------
      Read off a tiny copy of the camera's picture, a little more than once a second. Gives her light when it changed, else null. */
   const TW = 18, TH = 32, tiny = document.createElement('canvas'); tiny.width = TW; tiny.height = TH; const tg = tiny.getContext('2d', { willReadFrequently: true }), sense = makeSense(), dusk = makeDusk(); let lightAt = 0, was = null, plain = null, dimmed = 1; // plain: her light before a lamp went out
+  const SHOWS = 1; // how strongly the room's light shows on her (sense.js)
   function light() {
     const t = now(); if (t - lightAt < (dusk.unsure ? 280 : 700) || !feed || !her || !eye.q) return null; lightAt = t; const w = feed.videoWidth || feed.width, h = feed.videoHeight || feed.height, k = Math.max(width / w, height / h); if (!w) return null;
     tg.drawImage(feed, (w - width / k) / 2, (h - height / k) / 2, width / k, height / k, 0, 0, TW, TH);
@@ -170,9 +171,9 @@ export function makeSpace({ width, height, note }) {
     if (dusk.unsure || !session && kind === 'phone' && (tracking !== 'NORMAL' || trust.lost)) return faint();
     const c = her.camera, e = c.matrixWorld.elements, p = c.projectionMatrix.elements, way = (u, v) => { const x = (u * 2 - 1 + p[8]) / p[0], y = (1 - v * 2 + p[9]) / p[5], l = Math.hypot(x, y, 1); return [0, 1, 2].map((i) => (e[i] * x + e[4 + i] * y - e[8 + i]) / l); };
     const s = her.spot, eyes = vec.O.copy(c.position), spot = placed && !seat ? vec.V.set(s.x, 0, s.z).applyMatrix4(vec.M.copy(c.matrixWorld).setPosition(eyes).invert()).applyMatrix4(c.projectionMatrix) : null; // where her feet are in the picture
-    sense.see(t / 1000, px, TW, TH, way, { x: c.position.x, z: c.position.z }, spot && spot.z < 1 && Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 ? [(spot.x + 1) / 2, (1 - spot.y) / 2] : null);
-    const to = seat || !placed ? [e[8], e[9], e[10]] : [c.position.x - s.x, c.position.y - 1.2, c.position.z - s.z], l = Math.hypot(...to) || 1, seen = sense.read(to.map((x) => x / l), Date.now()); if (!seen) return faint();
-    const next = lightOn(seen, PLAIN_LIGHT, to.map((x) => x / l), [e[0], e[1], e[2]]), here = [next.key[1] / 2, ...next.key[2].map((x) => x / 3), ...next.fall.far, ...next.cast.from, next.cast.dark, next.fall.edge[1] / 3]; seenNow = { side: seen.side, sun: seen.sun, from: seen.from, sure: seen.sunSure };
+    sense.see(t / 1000, px, TW, TH, way, { x: c.position.x, y: c.position.y, z: c.position.z }, spot && spot.z < 1 && Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 ? [(spot.x + 1) / 2, (1 - spot.y) / 2] : null);
+    const to = seat || !placed ? [e[8], e[9], e[10]] : [c.position.x - s.x, c.position.y - 1.2, c.position.z - s.z], l = Math.hypot(...to) || 1, seen = sense.read(to.map((x) => x / l), Date.now(), placed && !seat ? { x: s.x, z: s.z } : null); if (!seen) return faint();
+    const next = lightOn(seen, PLAIN_LIGHT, to.map((x) => x / l), [e[0], e[1], e[2]], SHOWS), here = [next.key[1] / 2, ...next.key[2].map((x) => x / 3), ...next.fall.far, ...next.cast.from, next.cast.dark, next.fall.edge[1] / 3]; seenNow = { side: seen.side, sun: seen.sun, from: seen.from, sure: seen.sunSure };
     if (dusk.dark) return faint(); // the lamp is out: the light she had, only fainter, until it's back
     if (was && dimmed === 1 && here.every((x, i) => Math.abs(x - was[i]) < 0.02)) return null; was = here; dimmed = 1; return plain = next;
   }
