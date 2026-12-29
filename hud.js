@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261229222519';
-import { makeSpace } from './space.js?v=20261229222519';
+import { makeFire } from './fire.js?v=20261229222603';
+import { makeSpace } from './space.js?v=20261229222603';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -300,7 +300,7 @@ export function startHud(app) {
   const bCam = button('Turn on camera', () => app.camera(null)), bVid = button('Use a video', () => pick.click());
   const bTalk = button('Talk', () => (busy() ? app.interrupt() : app.talk())), bRec = button('Record', () => toggle()), bWorn = button('Through glasses', () => { worn = !worn; try { localStorage.setItem(WORN, worn ? '1' : '0'); } catch (_) {} }), bFresh = button('Fresh take', () => app.fresh()), bTakes = button('Takes', () => list()); bTakes.hidden = true;
   const count = () => store.list().then((l) => { bTakes.textContent = `Takes (${l.length})`; bTakes.dataset.n = l.length; }).catch((e) => app.note('takes', e)); count();
-  bRec.classList.add('filmRec'); let jog = null, squat = null, beside = null, seatB = null, sitB = null, chairB = null;
+  bRec.classList.add('filmRec'); let jog = null, squat = null, beside = null, seatB = null, sitB = null, chairB = null, brolly = null;
   /* ---------- the "Move her" panel: drag her on the picture, pinch or slide for size, and how much of her shows ---------- */
   const panel = document.createElement('div'); panel.className = 'filmPlace'; panel.hidden = true; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Move Reina');
   const zones = document.createElement('div'); zones.className = 'filmZones'; zones.hidden = true; zones.innerHTML = '<i></i><b></b><span>apps cover this</span>';
@@ -351,7 +351,8 @@ export function startHud(app) {
     const hear = button('Footsteps', () => heard(!app.steps())), heard = (on) => { hear.setAttribute('aria-pressed', app.steps(on)); }; heard(); hear.dataset.room = '1'; hear.hidden = true;
     let picking = false; const pickSeat = (on) => { picking = on; api.tell(on ? 'Tap the middle of a chair or couch, right where she should sit.' : ''); };
     sitB = button('Sit', () => { if (space.sitting || space.seating) space.getUp(); else pickSeat(!picking); }); Object.defineProperty(sitB, 'on', { get: () => picking || space.sitting || space.seating });
-    for (const b of [jog, squat, beside, sitB]) { b.classList.add('filmMove'); b.hidden = true; } bRec.after(jog, beside, squat, sitB);
+    brolly = button('Umbrella', () => app.umbrella(!app.umbrella())); // no words, so it can be tapped in the middle of a take
+    for (const b of [jog, squat, beside, sitB, brolly]) { b.classList.add('filmMove'); b.hidden = true; } bRec.after(jog, beside, squat, sitB, brolly);
     const card = document.createElement('div'); card.className = 'spaceStart'; card.innerHTML = '<h1>Reina, in your room</h1><p></p><div><button type="button" class="ib"></button><button type="button" class="ib" hidden></button><button type="button" class="ib ride" hidden>Passenger seat</button><button type="button" class="ib films" hidden>Takes</button><button type="button" class="ib strap" hidden>On my head</button><button type="button" class="ib wide" aria-pressed="false">Sideways video</button></div><small>Room tracking by 8th Wall, © 2026 Niantic Spatial, Inc., provided as is under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License</a>.</small>';
     const say = card.querySelector('p'), [start, seated, riding, films, strapB, wideB] = card.querySelectorAll('button'), both = (a, b = '') => { start.textContent = a; seated.textContent = b; seated.hidden = riding.hidden = strapB.hidden = !b; wideB.hidden = !b || !!space.kind; start.disabled = seated.disabled = false; }; document.body.append(card); bar.hidden = true;
     const phone = matchMedia('(pointer:coarse)').matches, why = 'Point your phone at an open bit of floor, about two big steps away. She’ll stand there. Are you standing or sitting? That sets her height. In a parked car, put the phone in a mount that faces the passenger seat.';
@@ -559,8 +560,8 @@ export function startHud(app) {
     const p = app.phase(); bTalk.textContent = busy() ? 'Cut in' : app.live() ? (p === 'listening' ? 'Listening' : 'Talking') : 'Talk'; bTalk.setAttribute('aria-pressed', app.live());
     bWorn.setAttribute('aria-pressed', worn); bWorn.hidden = !!rec;
     document.body.classList.toggle('taking', api.busy() || !!space?.seat && !bar.hidden); // the switch between views goes away during a take and on the road
-    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Turn on camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (SPACE) { const car = !!space.seat; seatB.hidden = !car || !!rec; jog.hidden = !space.placed || car; beside.hidden = !space.placed || car || space.kind !== 'phone'; beside.setAttribute('aria-pressed', space.beside); squat.hidden = !space.placed || car || !space.canSquat || space.sitting; sitB.hidden = !space.placed || car || space.kind === 'headset' || space.squatting; sitB.textContent = space.sitting ? 'Get up' : 'Sit'; sitB.setAttribute('aria-pressed', sitB.on); chairB.hidden = !space.sitting; jog.setAttribute('aria-pressed', space.jogs); squat.setAttribute('aria-pressed', space.squatting); squat.textContent = space.squatting ? 'Get up' : 'Squat'; }
-    if (SPACE) for (const b of bar.children) if (b !== bRec && b !== bTalk && b !== jog && b !== squat && b !== beside && b !== seatB && b !== sitB && b !== chairB) { if (rec) b.hidden = true; else if (b.dataset.room) b.hidden = !space.placed || !!space.seat && b.textContent !== 'Start over'; } if (bRoom) bRoom.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
+    bCam.textContent = app.video.srcObject ? 'Camera off' : 'Turn on camera'; bVid.hidden = bCam.hidden = bFresh.hidden = bPlace.hidden = !!rec; if (SPACE) { const car = !!space.seat; seatB.hidden = !car || !!rec; jog.hidden = brolly.hidden = !space.placed || car; brolly.setAttribute('aria-pressed', app.umbrella()); beside.hidden = !space.placed || car || space.kind !== 'phone'; beside.setAttribute('aria-pressed', space.beside); squat.hidden = !space.placed || car || !space.canSquat || space.sitting; sitB.hidden = !space.placed || car || space.kind === 'headset' || space.squatting; sitB.textContent = space.sitting ? 'Get up' : 'Sit'; sitB.setAttribute('aria-pressed', sitB.on); chairB.hidden = !space.sitting; jog.setAttribute('aria-pressed', space.jogs); squat.setAttribute('aria-pressed', space.squatting); squat.textContent = space.squatting ? 'Get up' : 'Squat'; }
+    if (SPACE) for (const b of bar.children) if (b !== bRec && b !== bTalk && b !== jog && b !== squat && b !== beside && b !== seatB && b !== sitB && b !== chairB && b !== brolly) { if (rec) b.hidden = true; else if (b.dataset.room) b.hidden = !space.placed || !!space.seat && b.textContent !== 'Start over'; } if (bRoom) bRoom.hidden = !!rec; bTakes.hidden = !!rec || !+bTakes.dataset.n;
   }, 200);
   document.addEventListener('visibilitychange', () => { if (document.hidden && rec) { ending = true; rec.stop(); } else if (!document.hidden && cover0()) awake(true); }); // keep what was filmed
   document.addEventListener('keydown', (e) => {
