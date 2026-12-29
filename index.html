@@ -174,7 +174,7 @@ body.tour .tourPlace:not(:empty){display:block;position:absolute;top:14px;right:
 .tourPlace small{display:block;font-size:10px;color:var(--mute)}
 @media(max-width:820px){
  body.tour .app{grid-template-rows:62dvh minmax(0,1fr)}.tourBtn{min-height:48px}
- .callbar{bottom:12px}.modeMenu{bottom:72px;max-height:calc(100% - 78px)}.call,.hang{min-height:48px}
+ .callbar{bottom:12px}.modeMenu{bottom:72px;max-height:calc(100% - 78px);grid-template-columns:1fr 1fr}.modeMenu button{align-content:center}.modeMenu button small{display:none}.call,.hang{min-height:48px}
  .app{grid-template-columns:1fr;grid-template-rows:38dvh minmax(0,1fr)}
  .chat{height:auto;border-left:0;border-top:1px solid var(--line)}
  .prefs:not([hidden]){position:fixed;left:0;right:0;top:0;bottom:0;max-height:none;z-index:8;background:var(--panel);padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 40px);touch-action:pan-y}
@@ -385,24 +385,25 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261229054923';
-import {lips,timedReader} from './lipsync.js?v=20261229054923';
-import {fetchBook} from './phones.js?v=20261229054923';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261229054923';
-import {createMystery,wantsMystery} from './mystery.js?v=20261229054923';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261229054923';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261229054923';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone,readSwitch} from './modes.js?v=20261229054923';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261229054923';
-const APP_VERSION='20261229054923';
-import {createFollowups,HEAVY} from './followups.js?v=20261229054923';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261229054923';
-import {jokeNote} from './jokes.js?v=20261229054923';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261229054923';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261229054923';
-import {unswear} from './swear.js?v=20261229054923';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261229054923';
-import {createPlaces,placeNote,within} from './places.js?v=20261229054923';
+import Anthropic from './anthropic-sdk.js?v=20261229081938';
+import {lips,timedReader} from './lipsync.js?v=20261229081938';
+import {fetchBook} from './phones.js?v=20261229081938';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261229081938';
+import {createMystery,wantsMystery} from './mystery.js?v=20261229081938';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261229081938';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261229081938';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone,readSwitch} from './modes.js?v=20261229081938';
+import {createCook,cookDone,overLine} from './cook.js?v=20261229081938';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261229081938';
+const APP_VERSION='20261229081938';
+import {createFollowups,HEAVY} from './followups.js?v=20261229081938';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261229081938';
+import {jokeNote} from './jokes.js?v=20261229081938';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261229081938';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261229081938';
+import {unswear} from './swear.js?v=20261229081938';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261229081938';
+import {createPlaces,placeNote,within} from './places.js?v=20261229081938';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1127,7 +1128,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261229054923';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261229081938';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -1532,9 +1533,9 @@ const deRizz=x=>/\brizz/i.test(S.msgs.slice(-6).filter(m=>m.role==='user').map(m
 const whoWon=o=>o.score.user>o.score.reina?', so THEY beat you':o.score.user<o.score.reina?', so YOU beat them':': a tie';
 // game thinking (picking, fact sheets, judging, rounds) runs one model up, on Sonnet (user, 2026-12-24); if it's slow or fails, Haiku steps in
 const GAME_MODEL='claude-sonnet-5-5';
-async function jsonCall(model,prompt,schema,o={}){
+async function jsonCall(model,prompt,schema,o={}){ // o.photo: a picture to go with it
  for(let i=0;;i++){
-  const r=await client.messages.create({model,max_tokens:2000,...(model===GAME_MODEL?{thinking:{type:'between_tools'}}:{}),...(o.sys?{system:[{type:'text',text:o.sys,cache_control:{type:'ephemeral'}}]}:{}),output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:prompt}]},o.timeout?{timeout:o.timeout,maxRetries:0}:undefined);
+  const r=await client.messages.create({model,max_tokens:2000,...(model===GAME_MODEL?{thinking:{type:'between_tools'}}:{}),...(o.sys?{system:[{type:'text',text:o.sys,cache_control:{type:'ephemeral'}}]}:{}),output_config:{effort:'low',format:{type:'json_schema',schema}},messages:[{role:'user',content:o.photo?[{type:'image',source:{type:'base64',media_type:o.photo.type,data:o.photo.data}},{type:'text',text:prompt}]:prompt}]},o.timeout?{timeout:o.timeout,maxRetries:0}:undefined);
   bill(model,r.usage);
   try{return JSON.parse(r.content.find(b=>b.type==='text').text)}catch(e){if(i)throw e} // cut off or malformed: ask once more
  }
@@ -2082,7 +2083,7 @@ if(IN_ROOM){
  // leaving or switching apps is not a crash
  const off=()=>{try{localStorage.removeItem(STEP)}catch(e){}};addEventListener('pagehide',off);document.addEventListener('visibilitychange',()=>{if(document.hidden)off();else roomStep(stepNow)});
 }
-const eyes=IN_ROOM?{start:async()=>{},photo:()=>hud?.photo?.()||null,where:()=>null,stop(){}}:{start:async()=>{if(!filmed)return phoneEyes.start();const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
+const eyes=IN_ROOM?{start:async()=>{},photo:()=>hud?.photo?.()||null,where:()=>null,stop(){}}:{start:async o=>{if(!filmed)return phoneEyes.start(o);const v=$('tourView');v.src=URL.createObjectURL(filmed);v.loop=true;await v.play()},
  photo:()=>phoneEyes.photo(),where:()=>filmed?null:phoneEyes.where(),
  stop(){phoneEyes.stop();const v=$('tourView');if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}filmed=null}};
 // where they were in the last two hours: the room page gets no position, and "that ramen place" means the one there
@@ -2100,10 +2101,10 @@ const DRIVING=/\b(i'?m|i am|while) driving\b|\bbehind the wheel\b/i;
 function tourUI(){const on=tour.on;document.body.classList.toggle('tour',on);if(!on)$('tourPlace').textContent='';modeUI()}
 function endTour(){tour.stop();tourUI()}
 // opens the camera: 'on', 'none' (no camera here), 'denied' or 'failed'
-async function openEyes(){
+async function openEyes(o){
  if(tour.on)return 'on';
  if(!navigator.mediaDevices?.getUserMedia&&!filmed){sys('This browser can’t use the camera. Open the link in Chrome or Safari directly, not inside another app.');return 'none'}
- try{await tour.start()}catch(e){noteErr('camera',e);const no=e?.name==='NotAllowedError';sys(no?'She needs your camera to see. Allow it for this page in your browser’s settings, then try again.':'The camera didn’t start ('+(e?.name||e?.message)+').');return no?'denied':'failed'}
+ try{await tour.start(o)}catch(e){noteErr('camera',e);const no=e?.name==='NotAllowedError';sys(no?'She needs your camera to see. Allow it for this page in your browser’s settings, then try again.':'The camera didn’t start ('+(e?.name||e?.message)+').');return no?'denied':'failed'}
  return tour.on?'on':'failed'}
 // the camera button on the glasses and filming pages: her eyes only, no tour guide mode
 async function cameraTap(){
@@ -2117,10 +2118,22 @@ async function cameraTap(){
 const NO_EYES=document.body.classList.contains('clip')||new URLSearchParams(location.search).get('studio')==='1'; // recording pages show only her
 let modeCue='',modeEyes=false,lastSwitch=null;
 const modeOn=()=>S.mode&&MODES[S.mode.id]?S.mode.id:'';
-const modeNote=()=>{const m=modeOn();return (m&&!(m==='game'&&S.game)?MODES[m].note({eyes:tour.on}):'')+modeCue+(songOver()?songCue:'')};
-// the mode ends by itself after an hour's break, and a tour also when the page is opened again (the camera is off by then)
-if(S.mode&&(S.mode.id==='tour'||!MODES[S.mode.id]||Date.now()-(S.last||0)>3600e3))S.mode=null;
+const modeNote=()=>{const m=modeOn();return (m&&!(m==='game'&&S.game)?MODES[m].note({eyes:tour.on,cue:cookCue,cook}):cook&&!m?cook.after(q0now()):'')+modeCue+(songOver()?songCue:'')};
+// the mode ends by itself after an hour's break, and a tour or a cook also when the page is opened again (the camera is off by then)
+if(S.mode&&(S.mode.id==='tour'||S.mode.id==='cook'||!MODES[S.mode.id]||Date.now()-(S.last||0)>3600e3))S.mode=null;
 function modeLog(id,how){note('m',id?MODES[id].name+' on':'Back to normal');const x=curSess();(x.modes=x.modes||[]).push({at:new Date().toISOString(),mode:id||'normal',how});if(x.modes.length>40)x.modes.shift();saveSess()}
+/* ---------- cooking mode: she watches them cook (cook.js) ---------- */
+// Someone is talking, or waiting for her. A kitchen is loud: when the last things the microphone caught held no words, sound alone doesn't keep her quiet
+const herFree=()=>(phase==='idle'||phase==='listening')&&!isSpeaking()&&!pendingT&&speakGate.open&&!document.hidden&&!(inSpeech&&!faint(uttP)&&!(Date.now()-uttAt>8e3&&(curSess().heard||[]).slice(-2).filter(x=>x.dropped&&x.dropped!=='echo').length===2))&&(LENS||!draft&&!(earOpen&&!faint(earPeak)&&!(Date.now()-uttAt>8e3&&!earText)));
+let cookCue='';
+const cook=LENS?null:createCook({S,save,looks:asksToLook,eyes:()=>tour.on,photo:()=>Promise.resolve(eyes.photo()),
+ ask:({sys,prompt,schema,photo})=>jsonCall(GAME_MODEL,prompt,schema,{sys,photo,timeout:15000}),
+ live:()=>live&&!document.hidden,free:herFree,quiet:()=>Date.now()-Math.max(S.last||0,lastSpeakEnd,inSpeech&&!faint(uttP)&&speechMs>=300||earOpen&&!faint(earPeak)&&earText?Date.now():0),
+ // a remark of her own: into the chat like any reply, so that she knows what she said
+ speak:(t,mood)=>{t=unswear(clean(t));if(!t)return;setMood(mood);bubble('r',t);S.msgs.push({role:'assistant',content:'[mood:'+mood+'] '+t});S.last=Date.now();note('r',t);save();logSoon();spoken='';if(S.voice){say(t);sayEnd()}else hud?.tell(t)},
+ over:why=>{const saw=tour.on;cook.end();modeOff(true);modeLog('',why==='away'?'left the kitchen':'eating');modeUI();const t=overLine(why)+(saw&&!tour.on?' Camera\'s off.':'');bubble('r',t);S.msgs.push({role:'assistant',content:'[mood:smug] '+t});S.last=Date.now();note('r',t);save();spoken='';say(t);sayEnd()},
+ about:()=>[S.notes,...Object.values(S.profile||{})].filter(Boolean).join(' '),
+ log:o=>{const x=curSess();(x.cook=x.cook||[]).push(o);if(x.cook.length>300)x.cook.shift();saveSess()},err:noteErr});
 /* ---------- listening mode: they sing, she listens (listen.js) ---------- */
 const ear=makeEar(),SANG='♪ I sang you a song, about ';let songCue='',songAt=0;
 const songOver=()=>!!songCue&&((S.msgs[S.msgs.length-1]||{}).content||'').startsWith(SANG);
@@ -2150,23 +2163,24 @@ function menuOpen(on){$('modeMenu').hidden=!on;$('modeBtn').setAttribute('aria-e
 // turns a mode off and returns what has to be said about a game it cuts short
 function modeOff(keepGame){
  const was=modeOn();S.mode=null;let rv='';
- if(was==='tour'&&tour.on&&(modeEyes||!document.body.classList.contains('hud')))endTour();
+ if(was==='cook')cook.stop();
+ if((was==='tour'||was==='cook')&&tour.on&&(modeEyes||!document.body.classList.contains('hud')))endTour();
  modeEyes=false;
  if(!keepGame){S.lobby=null;if(S.game){const o=leaveGame();keep20(o);rv=revealOf(o)}
   else if(S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused){S.mystery.paused=1;rv='The case will keep. Say "back to the case" when you want it.'}
   S.again=null;S.mini=null}
  save();return rv}
 async function modeGo(id,how){
- const was=modeOn(),again=was===id&&!(id==='tour'&&!tour.on);let rv='',kind='on';
+ const was=modeOn(),seeing=!!MODES[id]?.eyes||id==='tour',again=was===id&&!(seeing&&!tour.on);let rv='',kind='on';
  if(again)return modeLine(id,'already');
- if(was!==id)rv=modeOff(id==='game');
+ if(was!==id)rv=modeOff(id==='game');const back=id==='cook'&&cook.start()&&was!==id;
  if(!id){modeLog('',how);modeUI();return (rv+' '+modeLine('','off')).trim()}
  S.mode={id,at:Date.now()};save();if(was!==id)modeLog(id,how);modeUI();
- if(id==='tour'){const had=tour.on;
+ if(seeing){const had=tour.on;
   if(NO_EYES)kind='blind';
-  else if(!had){let slow=false;const opening=openEyes().then(r=>{
-    if(r==='on'){if(modeOn()!=='tour'){endTour();return r}modeEyes=true;tourUI();sys('Camera on. Photos go to Claude when you ask about something, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.')}return r});
-   const r=await Promise.race([opening,new Promise(ok=>setTimeout(()=>{slow=true;ok('waiting')},5000))]);kind=r==='on'?'on':slow?'waiting':'blind'}}
+  else if(!had){let slow=false;const opening=openEyes({place:id==='tour'}).then(r=>{
+    if(r==='on'){if(modeOn()!==id){endTour();return r}modeEyes=true;tourUI();sys(id==='cook'?'Camera on. While you cook, a photo goes to Claude every 12 seconds or so, and she comments by herself.':'Camera on. Photos go to Claude when you ask about something, and your location goes to Wikipedia and OpenStreetMap to find what’s nearby.')}return r});
+   const r=await Promise.race([opening,new Promise(ok=>setTimeout(()=>{slow=true;ok('waiting')},5000))]);kind=r==='on'?'on':slow?'waiting':'blind'}if(back&&kind==='on')kind='again'}
  if(id==='listen'&&!live)kind='deaf';
  if(id==='game'){refill20();if(S.game||S.mystery&&S.mystery.stage==='play'&&!S.mystery.paused)kind='playing';else{S.lobby={u:S.userCount,kind:''};save();return modeLine(id,'on')+pickOne(GAMES_SHORT)+' What\'ll it be?'}}
  return (rv+' '+modeLine(id,kind)).trim()}
@@ -2186,6 +2200,11 @@ async function modeTurn(t){
  if(now!=='listen'&&!S.game&&accepts(t,before))q={to:'listen',how:'yes'};
  else if(now==='listen'&&singDone(t)){modeOff(true);modeLog('','done singing');modeUI();return modeLine('','sung')}
  else if(!(now==='tour'&&tourEnd(t)==='sure'))try{q=await askSwitch(t,now,{before,quick})}catch(e){noteErr('mode',e)}
+ // the food is done: she has the last word, with everything that went into it, and the camera goes off
+ if(!q&&now==='cook'){let done=false;try{done=await cookDone(t,{before,quick})}catch(e){noteErr('mode',e)}if(S.msgs.length-1!==idx)return '';
+  if(done){const saw=tour.on,all=cook.note();cook.end();modeOff(true);modeLog('','done cooking');modeUI();lastSwitch=null;
+   modeCue=all.replace(' Cooking mode is on: they are cooking','Until a moment ago they were cooking')+' They are done now, so cooking mode has just ended'+(saw&&!tour.on?' and their camera is off':'')+'. Give your last word on this dish and how they cooked it, in two short sentences with a verdict, and that you\'re off kitchen duty.';return ''}
+  return ''}
  // a tour ends when they say they're done or heading home
  if(!q){const back=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.done&&lastSwitch.from==='tour'&&!now?lastSwitch:null; // the same message again, longer now
   if(now==='tour'||back){let done=false;try{done=await tourDone(t,{before,quick})}catch(e){noteErr('mode',e)}
@@ -2213,13 +2232,13 @@ async function modeTurn(t){
  const same=lastSwitch&&lastSwitch.idx===idx&&lastSwitch.to===q.to&&now===q.to;
  const line=same?lastSwitch.line:q.to||now?await modeGo(q.to,q.how):modeLine('','none');
  lastSwitch={idx,to:q.to,line,from:same?lastSwitch.from:now,yes:q.how==='yes'};
- const rest=restOf(t),more=namesGame(rest)&&q.to!=='tour'||q.to==='tour'&&(asksToLook(rest)||asksAround(rest))||!q.to&&now&&/\?/.test(rest)&&rest.split(/\s+/).length>6;
+ const rest=restOf(t),more=namesGame(rest)&&q.to!=='tour'&&q.to!=='cook'||q.to==='tour'&&(asksToLook(rest)||asksAround(rest))||q.to==='cook'&&['recipe','guess'].includes(cook.kind(rest))||!q.to&&now&&/\?/.test(rest)&&rest.split(/\s+/).length>6;
  if(!more)return line;
  modeCue=q.to?` They have just asked you into ${MODES[q.to].name.toLowerCase()}, and it's on: say so in at most four words, then deal with the rest of what they said.`:' They have just ended the mode you were in: you\'re back to normal, so answer the rest of what they said as usual.';
  return ''}
 {const row=(id,name,about)=>{const b=document.createElement('button');b.type='button';b.dataset.mode=id;b.textContent=name;const d=document.createElement('small');d.textContent=about;b.append(d);
   b.addEventListener('click',async()=>{menuOpen(false);if(!client){openSetup();return}ensureAudio(); // sound has to be unlocked inside the tap
-   if(id==='tour'&&!NO_EYES){const m=modeOn();if(m!=='tour'){$('modeBtn').disabled=true;const r=await openEyes();$('modeBtn').disabled=false;modeEyes=r==='on';tourUI()}if(!live&&tour.on)startLive()}
+   if((id==='tour'||id==='cook')&&!NO_EYES){const m=modeOn();if(m!==id){$('modeBtn').disabled=true;if(m)modeOff();const r=await openEyes({place:id==='tour'});$('modeBtn').disabled=false;modeEyes=r==='on';tourUI()}if(!live&&tour.on)startLive()}
    if(id==='listen'&&!live&&!NO_EYES)startLive();
    if(phase==='thinking'||phase==='speaking')interrupt();speakGate={open:true,q:[]};send(id?MODES[id].name+'.':'Back to normal mode.',live)});
   $('modeMenu').append(b)};
@@ -2240,6 +2259,7 @@ async function send(text,voice,redo){
  if(!client){openSetup();return}
  if(draft){if(draft.sent)dropDraft();else draft.sent=true} // typed or tapped while a draft was waiting: this goes first
  if(!voice&&!speakGate.open)openGate();
+ if(cook?.on&&STOP_ASK.test(text))cook.pause(60e3);
  if(STOP_ASK.test(text)&&!((S.game||S.mystery&&S.mystery.stage==='play')&&!isSpeaking())){interrupt();try{hush()}catch(e){}if(!speakGate.open)openGate();const l=S.msgs[S.msgs.length-1];if(l&&l.role==='user')l.content+=' '+text;else S.msgs.push({role:'user',content:text});bubble('u',text);note('u',text);S.last=Date.now();save();setPhase(live?'listening':'idle');setMood('neutral');return}
  if(/\b(respond|reply|answer|talk) (to me )?(in|by|with|over) text|don'?t (talk|speak) out loud|stop (talking|speaking) out loud|text only|no voice|mute (your )?voice|type (to me|your (answers|replies))\b/i.test(text)&&S.voice){S.voice=false;save();try{spkUI()}catch(e){}hush();sys('Voice off: she’ll answer in text. Say “talk to me again” or tap the speaker to turn it back on.')}
  else if(/\b((talk|speak) (to me )?(out loud |again)|turn (your )?voice (back )?on|unmute)\b/i.test(text)&&!S.voice){S.voice=true;save();try{spkUI()}catch(e){}}
@@ -2282,15 +2302,16 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
  try{
   newsDigest=null;
   {const q0=text||(S.msgs[S.msgs.length-1]||{}).content||'';const modeSaid=await modeTurn(q0);if(my!==turn)return;
-   let gk='';if(!modeSaid)try{gk=gameStarting(q0)}catch(e){}
+    let gk='';if(!modeSaid)try{gk=gameStarting(q0)}catch(e){}
+   const ck=cook&&modeOn()==='cook'&&!modeSaid&&!gk?cook.kind(q0):'';if(ck)newsTurn=researchTurn=claimTurn=contTurn=bigTalk=false;
    if(modeSaid)newsTurn=researchTurn=claimTurn=bigTalk=contTurn=false;
    // a look or a lookup takes a few seconds, so she says so at once instead of going quiet
    const playing=S.game||(S.mystery&&S.mystery.stage==='play');garbled=trailing=checkHave=false;checkFor='';placeAsk=placeCue=insightCue='';placeFollow=placeItem=false;
-   if(!gk&&!playing&&!newsTurn&&!contTurn&&!danger()&&!modeSaid&&modeOn()!=='game'&&!songOver()){placeFollow=!!(placeAsk=places.item&&RANKS.test(q0)?'':places.follow(q0));if(wantsInsight(q0)&&!quizOn()&&!mystery.turn){insightCue=insightNote;turnHint='long'}}
+   if(!gk&&!playing&&!newsTurn&&!contTurn&&!danger()&&!modeSaid&&modeOn()!=='game'&&modeOn()!=='cook'&&!songOver()){placeFollow=!!(placeAsk=places.item&&RANKS.test(q0)?'':places.follow(q0));if(wantsInsight(q0)&&!quizOn()&&!mystery.turn){insightCue=insightNote;turnHint='long'}}
    if(placeAsk)researchTurn=claimTurn=false; // she has it already, or is about to
-   else if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!modeSaid&&modeOn()!=='game'&&!songOver()&&!(tour.on&&(tourForce||looksNow(q0)||modeOn()==='tour'&&asksAround(q0)))){await lookFirst(q0);if(my!==turn)return}
+   else if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!modeSaid&&modeOn()!=='game'&&modeOn()!=='cook'&&!songOver()&&!(tour.on&&(tourForce||looksNow(q0)||modeOn()==='tour'&&asksAround(q0)))){await lookFirst(q0);if(my!==turn)return}
    const reuse=checkHave||researchTurn&&!checkFor&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3;
-   const need=gk||modeSaid?'':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&(tourForce||looksNow(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':placeAsk&&!places.known(placeAsk)?'lookup':'';
+   const need=gk||modeSaid?'':ck?ck==='look'?'look':'lookup':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&modeOn()!=='cook'&&(tourForce||looksNow(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':placeAsk&&!places.known(placeAsk)?'lookup':'';
    let wait='',more=0,t0=Date.now();const sure=!unfinished(q0);
    const begin=k=>{preLine=setupLine(k);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}
     const now=k===need&&sure&&playCue(preLine);if(!now)say(preLine);if(k===need){wait=k;logCue({kind:k,text:preLine,instant:now})} // a sentence that sounds finished gets it at once
@@ -2318,8 +2339,10 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
   if(!gameCue&&!newsTurn&&!researchTurn){const said=S.msgs.slice(-7).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text);{const u=((S.msgs[S.msgs.length-1]||{}).content)||'';sums=await dateNote(u,new Date())+await spellNote(u)+await jokeNote(u,S)}try{sums+=await sumNote(said,quickJSON)}catch(e){noteErr('sums',e)}if(my!==turn)return}
   sums+=taste;
   // on a tour she takes a look first; a news or research question, a game and driving go the usual way
-  {const q=text||(S.msgs[S.msgs.length-1]||{}).content||'',force=tourForce;tourForce=false;tourNow=null;
-   if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
+  {const q=text||(S.msgs[S.msgs.length-1]||{}).content||'',force=tourForce;tourForce=false;tourNow=null;cookCue='';
+   if(cook&&modeOn()==='cook'){if(!gameCue&&!modeOnly&&!newsTurn&&!researchTurn){const r=await cook.turn(q0now(),S.msgs.length-1);if(my!==turn)return;cookCue=r.cue;if(r.photo)tourNow={photo:r.photo,looked:true,note:''};
+     if(r.kind==='recipe'||r.kind==='recall')bigTalk=true;if(r.kind||r.cue)turnHint=bigTalk?'long':'medium'}}
+   else if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
     const t0=Date.now(),now=await tour.turn(q,force,modeOn()!=='tour');if(my!==turn)return;tourNow=now;if(now&&(now.around||now.known?.named)&&turnHint!=='long')turnHint='medium';
     if(now?.looked||now?.failed){if(now.looked)turnHint=insightCue||modeOn()==='tour'?'long':'medium';const x=curSess();(x.looks=x.looks||[]).push({at:new Date().toISOString(),name:now.known?.name||'',sure:now.known?.sure||'',article:now.known?.title||'',ms:Date.now()-t0,failed:now.failed});saveSess()}}}
   // she has just looked at another thing: what she knows about the one before is not about this one
@@ -2564,6 +2587,7 @@ const NOISE=/^\s*(\[[^\]]*\]|\([^)]*\)|thanks for watching[.!]?|\.+)\s*$/i;
 const HUH=['Hm? Say that again?','Sorry, what was that?','Wait, say that one more time?'];let huhAt=0;
 // she heard you but no words came through: she says so instead of sitting there
 function huh(){
+ if(modeOn()==='cook')return; // chopping and sizzling, most likely
  if(!live||!S.voice||!elReady()||phase!=='listening'||isSpeaking()||inSpeech||Date.now()-(S.last||0)>90e3||Date.now()-huhAt<12e3||S.msgs[S.msgs.length-1]?.role==='user'&&Date.now()-(S.last||0)<40e3/* she is still working on an answer */)return;
  huhAt=Date.now();const l=pickOne(HUH);bubble('r',l);note('r',l);if(playCue(l))setPhase('speaking');else say(l);
 }
@@ -2633,7 +2657,7 @@ function earFrame(pcm,rms,ms,thr,step){ // step: this may be her own footstep
  if(rms>Math.max(thr*0.6,earPeak*0.25)&&!step){earQuiet=0;earVoiced+=ms}else earQuiet+=ms;earPeak=Math.max(earPeak,micS);
  if(!earText){
   floor=floor*0.98+rms*0.02; // steady noise with no words in it: learn it
-  if(earQuiet>2000||earMs>10000){const you=earClear&&earQuiet>2000&&earPeak>=0.03&&earVoiced>=350;earReset();if(heldSeg)earSubmit('');else{payOwed();if(you)huh()}} // clearly you, but no words came through: she asks
+  if(earQuiet>2000||earMs>10000){const you=earClear&&earQuiet>2000&&earPeak>=0.03&&earVoiced>=350;earLog('','empty');earReset();if(heldSeg)earSubmit('');else{payOwed();if(you)huh()}} // clearly you, but no words came through: she asks
  }else if(earQuiet>4000&&!earAsked){earAsked=1;ears.commit()}
  else if(earQuiet>6500)ears.force();
 }
@@ -2706,13 +2730,15 @@ function earResumed(raw){
  if(draft)dropDraft();
  const t=stripEcho(raw||'');if(t&&live){if(!liveEl)showLive();liveEl.textContent=(heldSeg+' '+t).trim()}
 }
+// each stretch of sound and what became of it, kept with the chat's log
+function earLog(raw,why){try{const x=curSess();(x.heard=x.heard||[]).push({at:new Date(uttAt).toISOString(),ms:Math.round(earMs),peak:+earPeak.toFixed(3),after:lastSpeakEnd?uttAt-lastSpeakEnd:null,...(youP?{you:+youP.toFixed(3)}:{}),...(why?{dropped:why,text:(raw||'').slice(0,80)}:{})});if(x.heard.length>80)x.heard.shift();saveSess()}catch(e){}}
 function earTurn(raw){
  raw=unCue(raw);
  // very long turns are split by the server while you're still talking: hold that part and keep listening
  if(earOpen&&earMs>30000&&earQuiet<250&&raw&&!draft){heldSeg=(heldSeg+' '+heard(raw)).trim();earText='';earMs=0;return}
- if(phase==='speaking'&&!earBarged&&!(answering()&&NODDING.test(raw))){if(raw)ignored('while she talked "'+raw+'"');earReset();return} // "mm-hm" or her own echo doesn't stop her
- if(raw&&earHers&&!earBarged&&!draft&&faint(earPeak)){ignored('background "'+raw+'"');youP*=0.85;earReset();if(!herTurnNow())payOwed();return}
- const t=heard(raw);if(t&&earClear)learnYou(earPeak);earReset();if(!live){heldSeg='';return}
+ if(phase==='speaking'&&!earBarged&&!(answering()&&NODDING.test(raw))){if(raw){ignored('while she talked "'+raw+'"');earLog(raw,'while she talked')}earReset();return} // "mm-hm" or her own echo doesn't stop her
+ if(raw&&earHers&&!earBarged&&!draft&&faint(earPeak)){ignored('background "'+raw+'"');earLog(raw,'background');youP*=0.85;earReset();if(!herTurnNow())payOwed();return}
+ const t=heard(raw);if(t&&earClear)learnYou(earPeak);earLog(raw,t?straySound(t)?'stray':'':raw?isEcho(raw)?'echo':'noise':'empty');earReset();if(!live){heldSeg='';return}
  earSubmit(t);
 }
 function earSubmit(t){
@@ -2948,12 +2974,12 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- if(IN_ROOM)import('./sound.js?v=20261229054923').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
- import('./hud.js?v=20261229054923').then(({startHud})=>{
+ if(IN_ROOM)import('./sound.js?v=20261229081938').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
+ import('./hud.js?v=20261229081938').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
    sound0:()=>{ensureAudio();if(IN_ROOM&&actx)voiceOut()},steps:on=>{if(on!==undefined){stepsOn=on;if(herSteps)herSteps.on=on;try{localStorage.setItem('reina.steps',on?'1':'0')}catch(e){}}return stepsOn},eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229054923').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229081938').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -3075,7 +3101,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261229054923')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261229081938')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -3093,8 +3119,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261229054923'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261229054923'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261229054923'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261229081938'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261229081938'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261229081938'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -3103,7 +3129,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261229054923').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261229081938').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
@@ -3129,10 +3155,11 @@ msg.addEventListener('input',grow);
 // recording view: a fresh take starts an empty chat with a first-hello-of-the-day greeting (holiday wish included);
 // the real conversation is set aside and comes back when the normal page opens. Notes, profile and closeness are untouched.
 const FILM=document.body.classList.contains('film');
-function freshTake(){if(draft)dropDraft();if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
- freshChat();S.holWished=null;S.takeGreet=true;S.last=Date.now();save();try{sys('Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
+function freshTake(){if(LENS)return;if(draft)dropDraft();if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
+ const inKitchen=modeOn()==='cook';freshChat(inKitchen);S.holWished=null;S.takeGreet=!inKitchen;S.last=Date.now();save();try{sys(inKitchen?'Fresh take. She still knows everything you\u2019ve cooked with.':'Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
 function endTakes(){if(!S.takeBackup)return;try{const b=JSON.parse(S.takeBackup);Object.assign(S,b)}catch(e){}S.takeBackup=null;S.takeGreet=false;save()}
-function freshChat(){if(draft)dropDraft();hush();places.forget();tour.forget();lastDigest=null;S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode){modeOff(true);modeUI()}save();render();setMood('neutral')}
+function freshChat(keepMode){ // a new recording in the middle of a cook doesn't end it
+ if(draft)dropDraft();hush();places.forget();tour.forget();lastDigest=null;S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode&&!keepMode){modeOff(true);modeUI()}save();render();setMood('neutral')}
 if(!LENS)$('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
 if(!LENS)$('forget').addEventListener('click',()=>{
