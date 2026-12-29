@@ -8,9 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261228020602';
-import { makeSpace } from './space.js?v=20261228020602';
-import { PLAIN_LIGHT } from './rooms.js?v=20261228020602';
+import { makeFire } from './fire.js?v=20261228184059';
+import { makeSpace } from './space.js?v=20261228184059';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -267,7 +266,7 @@ export function startHud(app) {
     const f = space.feed; if (!f) { g.fillStyle = '#15110f'; g.fillRect(0, 0, W, H); return; }
     const c = space.calm; if (c) { g.translate(W / 2, H / 2); g.scale(c.zoom, c.zoom); g.translate(c.x, c.y); g.rotate(c.roll); g.translate(-W / 2, -H / 2); } // steadied: the room and her together
     const w = f.videoWidth || f.width, h = f.videoHeight || f.height, k = Math.max(W / w, H / h); if (w) g.drawImage(f, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
-    const l = space.light(); if (l) { const lit = (c, hex = c[0]) => [[16, 8, 0].reduce((n, s, i) => n | Math.round((hex >> s & 255) * l.tint[i]) << s, 0), c[1] * l.power, c[2]], p = PLAIN_LIGHT; app.light({ key: lit(p.key), rim: lit(p.rim), fill: lit(p.fill), hemi: [p.hemi[0], p.hemi[1], p.hemi[2] * l.power] }); }
+    const l = space.light(); if (l) app.light(l);
     if (space.placed) g.drawImage(app.canvas, 0, 0, W, H);
   }
   function draw() {

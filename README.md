@@ -59,6 +59,8 @@ The photo and position come from a "source", described at the top of `tour.js`. 
 
 The switch at the top (`.views` in `index.html`) goes between the chat page, `?space=1` (Camera), `?studio=1` (Study) and `?film=1` (Ray-Ban). Each opens as a page of its own in place of the last one, so a phone never holds two at once; the conversation and the takes carry over, and it is hidden while a take is recorded. After a swap the microphone and camera start again with a tap.
 
+On the Camera page her light comes from the room itself. `sense.js` reads the camera's picture about once a second, remembers how bright each direction was, and from that sets where her light comes from, its colour, how bright she is and how her shadow falls. In sunshine the sun's place comes from the time, the position (only if already allowed) and the iPhone's compass; whether she stands in it, from the ground at her feet beside the sky. `node tests/sense.mjs` checks it in pretend rooms. What it found is in the session log under `room.light`.
+
 ## Light glasses page
 
 `lens/` is the version meant for the real Meta Ray-Ban Display, where the 3D model is far too heavy. She is drawn from small pictures filmed from that model: `node tools/glasses/render.mjs` makes them (its top comment says how; run it again whenever her look changes) and `lens/figure.js` puts them together, with her mouth following her words. `figure.js` and the pictures know nothing about web pages or glasses, so an iPhone app could use them too. Only her navy outfit is filmed.
