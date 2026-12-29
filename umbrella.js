@@ -1,0 +1,70 @@
+// Reina's umbrella: clear vinyl, so that her face and hair still show from above and she stays lit. It hangs on the bone of her
+// right hand, which avatar.js holds still in the GRIP pose, and unfolds by itself once the hand is up.
+import { POSES } from './hands.js?v=20261229084214';
+
+const RIBS = 8, STEPS = 9, PART = 4; // points along a rib, and between two ribs
+const R = 0.5, DROP = 0.2, POLE = 0.69, HANDLE = 0.05; // metres: half its width, how deep it is, the pole above her hand and what is below it
+const GRIP = { in: 0.02, out: -0.01 }, THICK = 0.0098; // where the handle runs in her closed hand, from the knuckles, and how thick it is
+const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+// The hand closed around the handle, the pole leaning back over her shoulder and beside her face (see POSES in hands.js).
+POSES.umbrella = { from: 'upperChest', swing: 0.1, at: [-0.225, -0.015, 0.125], elbow: [-0.45, -1, -0.1], fingers: [0.45, 0.153, 0.9], palm: [0.928, -0.099, -0.447],
+  shape: { curl: [1, 1, 1, 1], bend: [[1.15, 1.5, 0.75], [1.2, 1.6, 0.8], [1.25, 1.65, 0.85], [1.3, 1.65, 0.85]], lean: [0, 0.06, 0, -0.06], fan: 0, thumb: [1, 1, 0.5], thumbAt: [0.8, -0.5, 0.6, -0.75, -0.5] } };
+
+// call while she still stands with her arms out, palms down, as the model was made
+export function makeUmbrella(THREE, vrm) {
+  const V = (...a) => new THREE.Vector3(...a), hand = vrm.humanoid.getRawBoneNode('rightHand'), at = (n) => vrm.humanoid.getRawBoneNode('right' + n)?.getWorldPosition(V());
+  const all = new THREE.Group(), pole = new THREE.Group(), top = new THREE.Group(); all.name = 'Reina_Umbrella'; all.visible = false;
+  { // where the handle runs through her closed hand
+    const p = hand.getWorldPosition(V()), mid = at('MiddleProximal').sub(p), x = mid.clone().normalize(), up = at('IndexProximal').sub(at('LittleProximal')); up.addScaledVector(x, -up.dot(x)).normalize();
+    const palm = V().crossVectors(up, x); if (palm.y > 0) palm.negate();
+    const m = new THREE.Matrix4().makeBasis(V().crossVectors(up, palm), up, palm).setPosition(p.add(mid).addScaledVector(palm, GRIP.in).addScaledVector(x, GRIP.out));
+    new THREE.Matrix4().copy(hand.matrixWorld).invert().multiply(m).decompose(all.position, all.quaternion, all.scale); hand.add(all);
+  }
+  // the rest is only made the first time she needs it: the Camera page is short of memory (see README)
+  let unfold = null, long, drops, rain; const build = () => {
+  const paint = (color, o = {}) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.25, ...o });
+  const steel = paint('#c9d2dc'), white = paint('#eef3f8'), navy = paint('#26324f');
+  const rod = (r, h, y, mat, to) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), mat); m.position.y = y; to.add(m); return m; };
+  long = rod(0.0048, 1, 0.5, steel, pole); // stretched to its length
+  rod(THICK, 0.15, -0.012, navy, all);
+  { const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, THICK, 10, 16, Math.PI), navy); hook.position.set(0.03, -0.085, 0); hook.rotation.z = Math.PI; all.add(hook); const end = new THREE.Mesh(new THREE.SphereGeometry(THICK, 10, 8), navy); end.position.set(0.06, -0.085, 0); all.add(end); }
+  rod(0.0065, 0.045, 0.02, steel, top); all.add(pole, top);
+
+  /* the cover: a grid that goes round (n) and out (i). Along a rib it bends like the ribs do, between two of them it is pulled in */
+  const N = RIBS * PART, count = (N + 1) * (STEPS + 1), pos = new Float32Array(count * 3), uv = new Float32Array(count * 2), index = [];
+  for (let n = 0; n <= N; n++) for (let i = 0; i <= STEPS; i++) { const k = n * (STEPS + 1) + i, a = n / N * Math.PI * 2; uv[k * 2] = 0.5 + Math.cos(a) * i / STEPS / 2; uv[k * 2 + 1] = 0.5 + Math.sin(a) * i / STEPS / 2; if (n < N && i < STEPS) index.push(k, k + 1, k + STEPS + 1, k + 1, k + STEPS + 2, k + STEPS + 1); }
+  const cover = new THREE.BufferGeometry(); cover.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cover.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); cover.setIndex(index);
+  const picture = (draw) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512; draw(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  // vinyl: nearly nothing in the middle, milkier toward the edge, with a white hem
+  const vinyl = new THREE.MeshLambertMaterial({ map: picture((g) => { const f = g.createRadialGradient(256, 256, 20, 256, 256, 256); f.addColorStop(0, 'rgba(226,238,250,.2)'); f.addColorStop(0.7, 'rgba(226,238,250,.15)'); f.addColorStop(0.95, 'rgba(232,242,252,.3)'); f.addColorStop(0.955, 'rgba(255,255,255,.85)'); f.addColorStop(1, 'rgba(255,255,255,.85)'); g.fillStyle = f; g.fillRect(0, 0, 512, 512); }), emissive: '#dfeaf5', emissiveIntensity: 0.18, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  // drops of rain on it, only seen when it rains
+  drops = new THREE.MeshBasicMaterial({ map: picture((g) => { let s = 9; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 900; i++) { const a = rnd() * 6.283, d = 250 * Math.sqrt(rnd()), x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, r = 0.9 + rnd() ** 4 * 3.6; g.fillStyle = 'rgba(60,78,104,.42)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(x - r * 0.25, y - r * 0.3, r * 0.55, 0, 7); g.fill(); } }), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const skin = new THREE.Mesh(cover, vinyl); rain = new THREE.Mesh(cover, drops); skin.renderOrder = 8; rain.renderOrder = 9; rain.visible = false; skin.userData.clear = rain.userData.clear = true; top.add(skin, rain); // clear: throws no shadow
+  const ribs = Array.from({ length: RIBS }, () => { const g = new THREE.BufferGeometry(), p = new Float32Array((STEPS + 1) * 3 * 3), ix = []; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); for (let i = 0; i < STEPS; i++) for (let j = 0; j < 3; j++) { const a = i * 3 + j, b = i * 3 + (j + 1) % 3; ix.push(a, b, a + 3, b, b + 3, a + 3); } g.setIndex(ix); const m = new THREE.Mesh(g, white); top.add(m); return g; });
+  // out: 0 folded to 1 open
+  const BEND = 1.12, ribLong = R * 1.12; // BEND: how far a rib turns from the middle to its tip, in radians
+  function rib(i, out) { const u = i / STEPS, a = u * BEND, r = R * Math.sin(a) / Math.sin(BEND), y = -DROP * (1 - Math.cos(a)) / (1 - Math.cos(BEND)); return [0.006 + (r - 0.006) * out + 0.012 * u * (1 - out), y * out - u * ribLong * (1 - out)]; }
+  let shape = -1;
+  unfold = (out) => {
+    if (Math.abs(out - shape) < 0.002) return; shape = out;
+    for (let i = 0; i <= STEPS; i++) { const [r, y] = rib(i, out), u = i / STEPS;
+      for (let n = 0; n <= N; n++) { const k = (n * (STEPS + 1) + i) * 3, a = n / N * Math.PI * 2, between = Math.sin((n % PART) / PART * Math.PI), pull = r * (1 - 0.075 * between * u); pos[k] = Math.cos(a) * pull; pos[k + 1] = y + 0.02 * between * u * u * out; pos[k + 2] = Math.sin(a) * pull; }
+      ribs.forEach((g, n) => { const p = g.attributes.position.array, a = n / RIBS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), w = 0.0019; for (let j = 0; j < 3; j++) { const e = j / 3 * Math.PI * 2, side = Math.cos(e) * w, low = Math.sin(e) * w - 0.003, k = (i * 3 + j) * 3; p[k] = c * r - s * side; p[k + 1] = y + low; p[k + 2] = s * r + c * side; } }); }
+    cover.attributes.position.needsUpdate = true; cover.computeVertexNormals(); for (const g of ribs) { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }
+  };
+  all.traverse((o) => { o.frustumCulled = false; if (o.isMesh && !o.userData.clear) o.castShadow = true; });
+  };
+
+  let on = false, k = 0, wet = 0, rainy = false;
+  return {
+    set(v) { on = !!v; if (on && !unfold) build(); }, rain(v) { rainy = !!v; }, get on() { return on; },
+    // hide: no room for it right now (in the car). Gives how far her arm is up, 0 to 1.
+    update(dt, hide) {
+      k = Math.max(0, Math.min(1, k + (on && !hide ? dt / 1.7 : -dt / 1.3))); all.visible = k > 0.22; if (!all.visible) return smooth(0, 0.55, k);
+      const len = 0.24 + (POLE - 0.24) * smooth(0.4, 0.68, k), pop = smooth(0.62, 0.92, k); long.scale.y = len + HANDLE; long.position.y = (len - HANDLE) / 2; top.position.y = len;
+      unfold(Math.max(0, pop + 0.06 * Math.sin(Math.PI * smooth(0.85, 1, k)) * (on ? 1 : 0))); // it opens a touch too far and settles
+      wet += ((rainy ? 1 : 0) - wet) * (1 - Math.exp(-dt / 2.5)); drops.opacity = wet; rain.visible = wet > 0.02;
+      return smooth(0, 0.55, k);
+    },
+  };
+}
