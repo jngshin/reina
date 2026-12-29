@@ -3,24 +3,24 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261229084926';
-import { makeHabits } from './habits.js?v=20261229084926';
-import { makeHands, makeTalk } from './hands.js?v=20261229084926';
-import { makeCreases } from './creases.js?v=20261229084926';
-import { makeMouth, EXTRA } from './mouth.js?v=20261229084926';
-import { makeLayers } from './layers.js?v=20261229084926';
-import { makeRoomLight } from './roomlight.js?v=20261229084926';
-import { makeHair } from './hair.js?v=20261229084926';
-import { makeTie } from './tie.js?v=20261229084926';
-import { makeStance, STAND } from './stance.js?v=20261229084926';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229084926';
-import { makeGait, JOG } from './gait.js?v=20261229084926';
-import { makeEyes } from './eyes.js?v=20261229084926';
-import { makeReactions } from './reactions.js?v=20261229084926';
-import { makeFeel } from './feel.js?v=20261229084926';
-import { makeUmbrella } from './umbrella.js?v=20261229084926';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261229084926';
-import { PLAIN_LIGHT } from './rooms.js?v=20261229084926';
+import { SHAPES } from './lipsync.js?v=20261229190958';
+import { makeHabits } from './habits.js?v=20261229190958';
+import { makeHands, makeTalk } from './hands.js?v=20261229190958';
+import { makeCreases } from './creases.js?v=20261229190958';
+import { makeMouth, EXTRA } from './mouth.js?v=20261229190958';
+import { makeLayers } from './layers.js?v=20261229190958';
+import { makeRoomLight } from './roomlight.js?v=20261229190958';
+import { makeHair } from './hair.js?v=20261229190958';
+import { makeTie } from './tie.js?v=20261229190958';
+import { makeStance, STAND } from './stance.js?v=20261229190958';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229190958';
+import { makeGait, JOG } from './gait.js?v=20261229190958';
+import { makeEyes } from './eyes.js?v=20261229190958';
+import { makeReactions } from './reactions.js?v=20261229190958';
+import { makeFeel } from './feel.js?v=20261229190958';
+import { makeUmbrella } from './umbrella.js?v=20261229190958';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261229190958';
+import { PLAIN_LIGHT } from './rooms.js?v=20261229190958';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -758,7 +758,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function frame(dt) {
     if (!vrm) return;
     if (after && !trip && !sit) { const next = after; after = null; walkTo(...next); }
-    lastDt = Math.min(dt, 0.1); step(lastDt); steppedAt = performance.now(); roomLight.live(t, camera); castShadow();
+    lastDt = Math.min(dt, 0.1); step(lastDt); steppedAt = performance.now(); roomLight.live(t, camera); castShadow(); roomLight.own(sun);
     // on a seat: her shadow there and on the floor in front, a dark touch where she sits and a faint one under her legs
     const on = sit && chair && !sit.now.squat && !sit.now.ride ? smooth01(sit.now.low * 1.4) : 0, sx = Math.sin(spotNow.h), sz = Math.cos(spotNow.h); floor.material.opacity = seatTop.material.opacity = cast.dark; sits.value.set(sx, sz, on ? sit.now.height : 0.4, on); seatTop.visible = onSeat.visible = underLegs.visible = on > 0.02;
     if (on > 0.02) { onSeat.position.set(-sx * 0.45, sit.now.height + 0.004, -sz * 0.45); seatTop.position.set(-sx * SEAT.back, sit.now.height + 0.002, -sz * SEAT.back); underLegs.position.set(sx * 0.02, 0.003, sz * 0.02); onSeat.rotation.y = underLegs.rotation.y = spotNow.h; onSeat.material.opacity = 0.5 * on; underLegs.material.opacity = 0.2 * on; }
