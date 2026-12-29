@@ -2,7 +2,7 @@
 // and says, for any moment, where her body and feet are. No 3D in it: stance.js bends her legs to match.
 //
 // The floor is x and z in metres. A heading is an angle in radians: 0 faces +z, and it grows toward her left.
-import { WALK, tip, along, above, hipsAt } from './gait.js?v=20261229033443';
+import { WALK, tip, along, above, hipsAt } from './gait.js?v=20261229033952';
 const DEG = Math.PI / 180, RATE = 60;
 const ss = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * k * (k * (6 * k - 15) + 10); };
 const mix = (a, b, k) => a + (b - a) * k;
@@ -88,7 +88,7 @@ export function makeWalk(feet, G = WALK) {
         go: ss(t, 0, 0.5) * (1 - ss(t, length - 0.95, length - 0.05)),
         arms: ss(t, 0, 1.15) * (G.run && plants.fast ? 1 - ss(t, plants.fast, Math.min(length, plants.fast + 1.1)) : 1 - ss(t, plants.over - 0.35, length)) }; // her hands take longer to come out from behind her
     }
-    return { length, at, to };
+    return { length, at, to, all };
   }
   return { plan, parts: { foot, resting, passing, turned, seen, cycleOf, sizeOf, mid } }; // parts: for beside.js
 }
