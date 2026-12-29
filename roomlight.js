@@ -5,7 +5,7 @@
 // keeps, edge = [colour, strength] on the light's side, back = the same on the other side, low = what is left at her
 // waist, shine = the colour of the bright band in her hair, flicker = how much a fire makes that light move (0 = still)
 // to: in your real room, instead of from: the way to the light in the room itself [x, y, z], so it stays there as you walk around her
-import { flame } from './fire.js?v=20261229231532';
+import { flame } from './fire.js?v=20261229233131';
 
 const PLAIN_FALL = { from: [1, 0.5], near: [1, 1, 1], far: [1, 1, 1], edge: [0xffffff, 0], back: [0xffffff, 0], low: [1, 1, 1], shine: [1, 1, 1], flicker: 0, hard: 0, shade: 0 };
 const LAST = 'gl_FragColor = vec4( col, diffuseColor.a );';
