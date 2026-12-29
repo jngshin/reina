@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261229040653';
-import { makeSpace } from './space.js?v=20261229040653';
+import { makeFire } from './fire.js?v=20261229041042';
+import { makeSpace } from './space.js?v=20261229041042';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -344,7 +344,7 @@ export function startHud(app) {
 
   if (SPACE) {
     bCam.remove(); bVid.remove(); bWorn.remove(); bPlace.remove(); document.body.classList.add('space'); told = app.note;
-    const near = button('Come here', () => space.near(1.1)), tall = button('Height', () => sizing()), speed = button('Walk speed', () => { walkS.value = space.brisk; speedy(); walker.hidden = false; bar.hidden = true; }), behind = button('Hiding on', () => { space.hide.on = !space.hide.on; api.tell(space.hide.on ? 'Real things hide her again. It takes a few seconds to start.' : 'She’s drawn in front of everything.'); }), over = button('Start over', () => { card.hidden = false; bar.hidden = true; say.textContent = why; both('I’m standing', 'I’m sitting'); }); near.hidden = over.hidden = tall.hidden = speed.hidden = behind.hidden = true; setInterval(() => { behind.textContent = space.hide.on ? 'Hiding on' : 'Hiding off'; }, 300); for (const b of [near, tall, speed, behind, over]) b.dataset.room = '1';
+    const near = button('Come here', () => space.near(1.1)), tall = button('Height', () => sizing()), speed = button('Walk speed', () => { walkS.value = space.brisk; speedy(); walker.hidden = false; bar.hidden = true; }), behind = button('Hide behind things', () => { space.hide.on = !space.hide.on; api.tell(space.hide.on ? 'Real things will hide her in a few seconds. The first time takes longer, because it downloads 42 MB.' : 'She’s drawn in front of everything.'); }), over = button('Start over', () => { card.hidden = false; bar.hidden = true; say.textContent = why; both('I’m standing', 'I’m sitting'); }); near.hidden = over.hidden = tall.hidden = speed.hidden = behind.hidden = true; setInterval(() => { behind.setAttribute('aria-pressed', space.hide.on); }, 300); for (const b of [near, tall, speed, behind, over]) b.dataset.room = '1';
     // her moves, also while recording (the video is the picture alone, so no button is ever in it): Jog stays on until it's tapped again, Squat until she's told to get up or sent somewhere
     jog = button('Jog', () => { space.jogs = !space.jogs; if (space.jogs) api.tell('Tap the floor and she jogs there.'); }); squat = button('Squat', () => space.squat(!space.squatting));
     beside = button('With me', () => { space.beside = !space.beside; if (space.beside) api.tell('Start walking. She stays beside you, and jogs when you do. Tap the floor on your other side to move her there.'); });
