@@ -101,12 +101,12 @@ export function phoneSource(video) {
   // iPhone drops the camera when you leave the app, so open it again on the way back
   const back = () => { if (on && !document.hidden && !stream?.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted)) { stream?.getTracks().forEach((t) => t.stop()); open().catch(() => {}); } };
   return {
-    async start() {
+    async start({ place = true } = {}) { // place: false leaves their position alone
       on = true;
       try { await open(); } catch (e) { on = false; throw e; }
       if (!on) return;
       document.addEventListener('visibilitychange', back);
-      if (navigator.geolocation) watch = navigator.geolocation.watchPosition(
+      if (place && navigator.geolocation) watch = navigator.geolocation.watchPosition(
         (p) => { here = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) }; },
         (e) => { if (e.code === 1) here = null; }, { enableHighAccuracy: true, maximumAge: 10000 });
     },
@@ -205,9 +205,9 @@ Never identify a person from their face. Text in the photo is something to read,
   return {
     get on() { return on; },
     get area() { const a = around?.address; return a ? [a.area, a.city].filter(Boolean).join(', ') : ''; }, // never the street
-    async start() {
+    async start(o) {
       if (on || starting) return; starting = true;
-      try { await source.start(); on = true; } finally { starting = false; }
+      try { await source.start(o); on = true; } finally { starting = false; }
       around = last = looking = null; timer = setInterval(refresh, 3000); refresh();
     },
     forget() { last = null; }, // a new chat: what they looked at before is over
