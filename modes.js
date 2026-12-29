@@ -4,6 +4,7 @@
 // gets with every message while it's on. What else it turns on (a camera, a list of games) is in index.html, under "modes".
 // In every mode her everyday habits (quirks, news, "how did the exam go?") wait until she's back to normal.
 import { COOK } from './cook.js?v=20261229081938';
+import { UMBRELLA } from './rain.js?v=20261229081938';
 export const MODES = {
   tour: {
     name: 'Tour guide mode', button: 'Tour guide', about: 'She sees what your camera sees.', mood: 'smug',
@@ -29,6 +30,7 @@ export const MODES = {
     deaf: ['I\'d love to listen, but your mic is off. Start a call first, then sing.'],
     note: () => ' Listening mode is on: they want to sing to you. You can\'t sing, and you are glad to listen. Right now they are talking, not singing, so answer in a few words and leave them room to start. You only know a song was sung when a note like this one says so: never say you heard one otherwise.',
   },
+  ...(UMBRELLA && { umbrella: UMBRELLA }), // in rain.js; not on the light glasses page either
   ...(COOK && { cook: COOK }), // cooking mode is in cook.js; the light glasses page has no room for it
 };
 const LINES = {
@@ -61,14 +63,14 @@ const MAYBE = /\bmode\b|\btour ?guide\b|\b(?:my|our) guide\b|\bguide (?:me|us)\b
 // now: the mode that is on, or ''
 export function readSwitch(t, now = '') {
   t = (t || '').trim(); if (!t) return null;
-  const named = Object.keys(MODES).filter((k) => MODES[k].say.test(t) || MODES[k].also?.test(t));
+  const named = Object.keys(MODES).filter((k) => MODES[k].say.test(t) || MODES[k].also?.test(t) || MODES[k].off?.test(t));
   if (!named.length && OTHER.test(t)) return null;
   if (WHICH.test(t)) return { ask: 'which' };
   if (LISTS.test(t) && !named.length) return { ask: 'list' };
   const normal = NORMAL.test(t), long = t.split(/\s+/).length > 16;
   if (named.length > 1 || (named.length || normal && now) && (DOUBT.test(t) || long)) return { maybe: true };
   if (normal) return now ? { to: '' } : named.length || /\bmode\b/i.test(t) && t.split(/\s+/).length < 8 ? { to: '' } : null;
-  if (named.length) return !OFF.test(t) ? { to: named[0] } : named[0] === now || !now ? { to: '' } : { maybe: true };
+  if (named.length) return !(OFF.test(t) || MODES[named[0]].off?.test(t)) ? { to: named[0] } : named[0] === now || !now ? { to: '' } : { maybe: true };
   const short = t.split(/\s+/).length <= 10 && !DOUBT.test(t);
   if ((now === 'tour' || now === 'cook') && short && /\b(?:turn on|open|start|use|try) (?:the |your |my )?camera\b|\bcamera on\b/i.test(t)) return { to: now };
   if (now === 'tour' && short) {
@@ -81,7 +83,7 @@ export function readSwitch(t, now = '') {
 export async function askSwitch(t, now, { quick, before = '' }) {
   const r = readSwitch(t, now); if (!r?.maybe) return r && { ...r, how: 'words' };
   const ids = Object.keys(MODES);
-  const j = await quick(`Reina is a voice companion with modes that are switched by asking her. Tour guide mode ("tour"): she becomes the person's guide to the real places around them. Game mode ("game"): she is set up to play spoken games. Listening mode ("listen"): the person sings and she listens; she can't sing herself.${COOK ? ` Cooking mode ("cook"): ${COOK.is}` : ''} On right now: ${now || 'none, she is her normal self'}.
+  const j = await quick(`Reina is a voice companion with modes that are switched by asking her. Tour guide mode ("tour"): she becomes the person's guide to the real places around them. Game mode ("game"): she is set up to play spoken games. Listening mode ("listen"): the person sings and she listens; she can't sing herself.${COOK ? ` Cooking mode ("cook"): ${COOK.is}` : ''}${UMBRELLA ? ` Umbrella mode ("umbrella"): ${UMBRELLA.is}` : ''} On right now: ${now || 'none, she is her normal self'}.
 Her last words: "${before.slice(-200)}"
 The person now says (speech recognition, may mishear, for example "tour guy mode"): "${t.slice(0, 400)}"
 want:
