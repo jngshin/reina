@@ -2741,7 +2741,7 @@ if(LENS){
  import('./hud.js?v=20261229211038').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
-   sound0:()=>{ensureAudio();if(IN_ROOM&&actx)voiceOut()},steps:on=>{if(on!==undefined){stepsOn=on;if(herSteps)herSteps.on=on;try{localStorage.setItem('reina.steps',on?'1':'0')}catch(e){}}return stepsOn},eyes:()=>openEyes().then(tourUI),
+   sound0:()=>{ensureAudio();if(IN_ROOM&&actx)voiceOut()},steps:on=>{if(on!==undefined){stepsOn=on;if(herSteps)herSteps.on=on;try{localStorage.setItem('reina.steps',on?'1':'0')}catch(e){}}return stepsOn},umbrella:on=>{if(on!==undefined)modeGo(on?'umbrella':'','tap');return modeOn()==='umbrella'},eyes:()=>openEyes().then(tourUI),
    light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229211038').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
@@ -2919,9 +2919,9 @@ msg.addEventListener('input',grow);
 // the real conversation is set aside and comes back when the normal page opens. Notes, profile and closeness are untouched.
 const FILM=document.body.classList.contains('film');
 function freshTake(){if(LENS)return;if(!S.takeBackup)S.takeBackup=JSON.stringify({msgs:S.msgs,last:S.last,game:S.game,mini:S.mini,again:S.again,pad:S.pad,userCount:S.userCount,holWished:S.holWished});
- const inKitchen=modeOn()==='cook';freshChat(inKitchen);S.holWished=null;S.takeGreet=!inKitchen;S.last=Date.now();save();try{sys(inKitchen?'Fresh take. She still knows everything you\u2019ve cooked with.':'Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
+ const inKitchen=modeOn()==='cook';freshChat(inKitchen||modeOn()==='umbrella');S.holWished=null;S.takeGreet=!inKitchen;S.last=Date.now();save();try{sys(inKitchen?'Fresh take. She still knows everything you\u2019ve cooked with.':'Fresh take: she\u2019ll greet you like the first hello today.')}catch(e){}}
 function endTakes(){if(!S.takeBackup)return;try{const b=JSON.parse(S.takeBackup);Object.assign(S,b)}catch(e){}S.takeBackup=null;S.takeGreet=false;save()}
-function freshChat(keepMode){ // a new recording in the middle of a cook doesn't end it
+function freshChat(keepMode){ // a new recording in the middle of a cook doesn't end it, or put her umbrella away
  hush();places.forget();tour.forget();lastDigest=null;S.msgs=[];S.game=null;S.last20=null;S.mini=null;S.again=null;S.pad=null;S.userCount=0;S.noCount=0;try{gameCue='';idleCue='';tailLine='';tail20=false}catch(e){}mystery.reset();if(S.mode&&!keepMode){modeOff(true);modeUI()}save();render();setMood('neutral')}
 if(!LENS)$('reset').addEventListener('click',()=>{freshChat();const r=$('reset');r.textContent='Cleared';setTimeout(()=>{r.textContent='New chat'},1500)});
 // Erase her memory: everything she knows about you goes, after a second tap to confirm
