@@ -136,5 +136,5 @@ export function makeStroll({ foot, resting, passing, turned, seen, cycleOf, size
     for (let n = 0; n < 6 && length === Infinity && (!all.length || all.at(-1).t < now + gaitOf(all.at(-1).run).time / 2 + 0.14); n++) next(now);
   }
   function scale(k) { for (const l of [plants.left, plants.right]) for (const f of l) { f.x *= k; f.z *= k; } p.x *= k; p.z *= k; for (const s of track.values()) { s.x *= k; s.z *= k; } } // all shares its entries with left and right
-  return { steer, at, scale, halt() { leaving = true; }, get length() { return length; }, get to() { return { ...p }; }, get rate() { return rate; }, get run() { return run; } };
+  return { steer, at, scale, all, halt() { leaving = true; }, get length() { return length; }, get to() { return { ...p }; }, get rate() { return rate; }, get run() { return run; } };
 }

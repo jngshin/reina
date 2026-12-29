@@ -88,7 +88,7 @@ export function makeWalk(feet, G = WALK) {
         go: ss(t, 0, 0.5) * (1 - ss(t, length - 0.95, length - 0.05)),
         arms: ss(t, 0, 1.15) * (G.run && plants.fast ? 1 - ss(t, plants.fast, Math.min(length, plants.fast + 1.1)) : 1 - ss(t, plants.over - 0.35, length)) }; // her hands take longer to come out from behind her
     }
-    return { length, at, to };
+    return { length, at, to, all };
   }
   return { plan, parts: { foot, resting, passing, turned, seen, cycleOf, sizeOf, mid } }; // parts: for beside.js
 }

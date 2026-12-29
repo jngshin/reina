@@ -1126,7 +1126,11 @@ const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
 let elAn=null,elBuf=null;
-function voiceOut(){if(!elAn){elAn=actx.createAnalyser();elAn.fftSize=512;elBuf=new Float32Array(elAn.fftSize);elGain=actx.createGain();elAn.connect(elGain);elGain.connect(actx.destination)}return elAn}
+function voiceOut(){if(!elAn){elAn=actx.createAnalyser();elAn.fftSize=512;elBuf=new Float32Array(elAn.fftSize);elGain=actx.createGain();elAn.connect(elGain);elGain.connect(actx.destination);if(!LENS)placeVoice()}return elAn}
+// on the Camera page her voice comes from where she stands (sound.js); if that fails, she sounds as on the other pages
+let herSound=null,herSteps=null,soundJs=null,stepsWav=null,stepsOn=true;try{stepsOn=localStorage.getItem('reina.steps')!=='0'}catch(e){}
+function placeVoice(){if(LENS||!soundJs||!elGain||herSound)return;try{const h=soundJs.makeHerSound(actx,()=>hud?.where?.());h.out.connect(actx.destination);elGain.connect(h.in);elGain.disconnect(actx.destination);if(recDest){h.out.connect(recDest);elAn.disconnect(recDest)}herSound=h}catch(e){noteErr('sound',e)}
+ stepsWav.then(b=>actx.decodeAudioData(b)).then(b=>{const h=soundJs.makeSteps(actx,b,()=>hud?.steps?.(),{lag:outLag});h.on=stepsOn;h.out.connect(actx.destination);if(recDest)h.taken.connect(recDest);herSteps=h}).catch(e=>noteErr('steps',e))}
 let elGain=null,outBuf=null;
 // how loud her voice is in the speakers right now (0 when silent)
 function outLevel(){if(!elAn)return 0;outBuf=outBuf||new Float32Array(elAn.fftSize);elAn.getFloatTimeDomainData(outBuf);let a=0;for(let i=0;i<outBuf.length;i++)a+=outBuf[i]*outBuf[i];return Math.sqrt(a/outBuf.length)}
@@ -2547,12 +2551,13 @@ function onFrame(buf){
  const rms=Math.sqrt(sum/buf.length);
  const pcm=down(buf,sr);
  const herTurn=isSpeaking(),song=listener.state!=='off';
- const out=herTurn?outLevel():0;
+ const out=herTurn?outLevel()*(herSound?herSound.gain:1):0;
  if(echoG===null)echoG=S.echoG||0.5; // start cautious; it learns this device's speakers during her first reply and keeps it
  // while she talks: loud enough, and well above the echo of her own voice
  // her echo arrives a little late and in bursts, so compare against her loudest moment in the last ~0.4 s, and smooth the mic over ~0.1 s
  outHist.push(out);if(outHist.length>10)outHist.shift();const outRef=herTurn?Math.max(...outHist):0;
  micS=micS*0.5+rms*0.5;
+ const st=!LENS&&herSteps?herSteps.loud():0,ownStep=st>0&&rms<st*Math.min(0.5,Math.max(echoG,0.15)); // this may be her own footstep, not you: it neither starts nor holds up your turn
  // the phone's echo cancelling needs a few seconds of her voice to settle after the mic opens: be much stricter until then,
  // and never trust a learned echo level of zero (it hid her voice leaking back at the start of calls)
  if(herTurn)herWarmMs+=ms;
@@ -2560,7 +2565,7 @@ function onFrame(buf){
  const thr=herTurn?Math.max(0.016,floor*4,eg*outRef*3):Math.max(0.012,floor*3.2);
  if(herTurn&&outRef>0.02&&!overMs){const r=Math.min(micS/outRef,2);echoG=r>echoG?(r<Math.max(echoG,0.03)*3?echoG*0.92+r*0.08:echoG*0.99+r*0.01):echoG*0.96+r*0.04;S.echoG=echoG} // tracks the loud end of her echo // learn how much of her leaks in, from frames that aren't you
  if(herTurn&&S.micWhileTalking!==false){
-  if(rms>thr&&micS>thr*0.7){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
+  if(rms>thr&&micS>thr*0.7&&!ownStep){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
   talkP=overMs?Math.max(talkP,micS):0;
   if(overMs>=130&&!ducked&&!faint(talkP)){ducked=true;duck(true)} // drop her volume as soon as you start
   if(overMs>=280&&(!youP||talkP>=youP*CLEAR)&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=0;ducked=false;barged=true;interrupt();
@@ -2573,7 +2578,7 @@ function onFrame(buf){
  if(!inSpeech){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
-  loud=rms>thr?loud+1:0;
+  loud=ownStep?loud:rms>thr?loud+1:0;
   if(loud>=3){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();if(song){listener.begin();ear.reset();songSeen=false;pre.forEach(c=>ear.feed(c))}pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;uttP=micS;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
   return;
  }
@@ -2581,7 +2586,7 @@ function onFrame(buf){
  if(faint(uttP)&&!speakGate.open&&speechMs>=450&&!utt?.freed){if(utt)utt.freed=true;armGate(150)} // steady noise doesn't hold her answer back
  if(phase==='thinking'&&speechMs>=300&&!herTurn&&!(youP&&uttP<youP*CLEAR)){interrupt();owed=true}
  else if(sttOn()&&speechMs>=300&&!utt&&herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}
- if(rms>Math.max(thr*0.6,uttP*0.25)){silentMs=0;speechMs+=ms}else silentMs+=ms; // you've stopped once it falls to a quarter of your voice, even if traffic goes on
+ if(rms>Math.max(thr*0.6,uttP*0.25)&&!ownStep){silentMs=0;speechMs+=ms}else silentMs+=ms; // you've stopped once it falls to a quarter of your voice, even if traffic goes on
  if(utt){utt.peak=Math.max(utt.peak,uttP);utt.ms=speechMs}
  // cut her off once you've clearly been talking for a moment
  if(!utt&&!barged&&!faint(uttP)&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
@@ -2623,9 +2628,9 @@ function recStart(){
  try{
   if(LENS||!window.MediaRecorder||!actx||!micStream||(rec&&rec.state==='recording'))return;
   recId=curSess().id;
-  if(!recDest){recDest=actx.createMediaStreamDestination();recMicSrc=actx.createMediaStreamSource(micStream);recMicG=actx.createGain();recMicSrc.connect(recMicG);recMicG.connect(recDest);voiceOut().connect(recDest)} // your mic + her voice, mixed
+  if(!recDest){recDest=actx.createMediaStreamDestination();recMicSrc=actx.createMediaStreamSource(micStream);recMicG=actx.createGain();recMicSrc.connect(recMicG);recMicG.connect(recDest);const her=voiceOut();(herSound?herSound.out:her).connect(recDest);herSteps?.taken.connect(recDest)} // your mic + her voice, mixed
   const type=recType();
-  rec=new MediaRecorder(recDest.stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:32000});
+  rec=new MediaRecorder(recDest.stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:herSound?64000:32000});
   const id=recId;
   rec.ondataavailable=e=>{if(e.data&&e.data.size)idbPut({sess:id,at:Date.now(),type:rec?.mimeType||type,blob:e.data})};
   rec.start(10000);
@@ -2683,10 +2688,11 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
+ if(IN_ROOM)import('./sound.js?v=20261229023001').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
  import('./hud.js?v=20261229023001').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
-   sound0:ensureAudio,eyes:()=>openEyes().then(tourUI),
+   sound0:()=>{ensureAudio();if(IN_ROOM&&actx)voiceOut()},steps:on=>{if(on!==undefined){stepsOn=on;if(herSteps)herSteps.on=on;try{localStorage.setItem('reina.steps',on?'1':'0')}catch(e){}}return stepsOn},eyes:()=>openEyes().then(tourUI),
    light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229023001').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
