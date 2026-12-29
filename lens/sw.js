@@ -1,5 +1,4 @@
-// Keeps Reina on the glasses, so that opening her again downloads almost nothing. Every file but the page has the version in its
-// address, so a kept copy is never out of date; the page is shown from the kept copy at once and looked up again behind it.
+// Keeps every file (each has its version in its address), and the page too, which is looked up again behind the kept copy.
 const BOX = 'reina-lens';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
