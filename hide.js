@@ -4,10 +4,10 @@
 // pictures a second. But furniture doesn't move, so each answer becomes a thin skin over the room, standing where the room is, and
 // the tracking keeps it there while you move. Whatever of her lies behind that skin is wiped out of her picture.
 //
-// It looks after the phone by itself. It only looks again when you've moved, rests between looks, and measures its own cost: when
+// It's off until you switch it on, and then costs nothing: no worker, no model. It looks after the phone by itself. It only looks again when you've moved, rests between looks, and measures its own cost: when
 // the video gets choppier while it works, it rests longer, and if that doesn't help it stops for good. If the page ever dies while
 // it's on, it stays off on that phone for a week. It lets go of its memory while a finished take is read and shown.
-const W = 196, H = 350, TRIED = 'reina.space.hide', WEEK = 7 * 864e5, SLOW = 1800; // SLOW: ms for one look; beyond that it's of no use
+const W = 196, H = 350, ASKED = 'reina.space.hiding', TRIED = 'reina.space.hide', WEEK = 7 * 864e5, SLOW = 1800; // SLOW: ms for one look; beyond that it's of no use
 
 // Is it too much for this phone? Compares the time from one picture to the next while the model works with the time while it rests.
 export function makeCost() {
@@ -25,8 +25,8 @@ export function makeCost() {
 
 export function makeHide(note = () => {}) {
   let THREE = null, her = null, worker = null, state = 'off', why = '', asked = null, sheets = [], front = 0, cost = makeCost(), at = 0, lastMs = 0, looks = 0, missed = 0, from = null, openAt = 0; // state: off, opening, on, resting
-  let use = true; try { const was = JSON.parse(localStorage[TRIED] || 'null'); if (was?.no) use = false; else if (was && Date.now() - was.at < WEEK) { why = 'the page stopped while it was on'; } else if (was) localStorage.removeItem(TRIED); } catch (_) {}
-  const flag = (on) => { try { const was = JSON.parse(localStorage[TRIED] || 'null'); if (was?.no || why) return; if (on) localStorage[TRIED] = JSON.stringify({ at: Date.now() }); else localStorage.removeItem(TRIED); } catch (_) {} }; // while it's there, the page is alive and this is running
+  let use = false; try { use = localStorage[ASKED] === '1'; const was = JSON.parse(localStorage[TRIED] || 'null'); if (was?.at && Date.now() - was.at < WEEK) why = 'the page stopped while it was on'; else if (was) localStorage.removeItem(TRIED); } catch (_) {} // off until it's asked for (Shin, Dec 28 2026): it takes about 210 MB. Settings has the same switch
+  const flag = (on) => { try { if (why) return; if (on) localStorage[TRIED] = JSON.stringify({ at: Date.now() }); else localStorage.removeItem(TRIED); } catch (_) {} }; // while it's there, the page is alive and this is running
   addEventListener('pagehide', () => flag(false)); document.addEventListener('visibilitychange', () => { if (worker) flag(!document.hidden); });
 
   /* ---------- the skin ----------
@@ -48,7 +48,7 @@ export function makeHide(note = () => {}) {
   const call = (fn) => (...a) => { try { return fn(...a); } catch (e) { stop('hide', e); } };
   function open() {
     if (worker) return; state = 'opening'; openAt = performance.now(); flag(true);
-    worker = new Worker(new URL('./hide-worker.js?v=20261229040220', import.meta.url), { type: 'module' }); const mine = worker;
+    worker = new Worker(new URL('./hide-worker.js?v=20261229040800', import.meta.url), { type: 'module' }); const mine = worker;
     worker.onerror = (e) => mine === worker && stop('its worker didn’t start', e); worker.onmessage = call(({ data: m }) => {
       if (mine !== worker) return; if (m.error) return stop(m.error, new Error(m.error)); if (m.ready) { state = 'on'; return; }
       const a = asked; asked = null; at = performance.now(); lastMs = Math.round(m.ms); looks++; cost.took(m.ms); if (cost.over) return stop('too slow on this phone');
@@ -64,7 +64,7 @@ export function makeHide(note = () => {}) {
 
   return {
     wear(avatar) { her = avatar; THREE = avatar.THREE; }, forget, shut,
-    get on() { return use; }, set on(yes) { use = yes; why = ''; cost = makeCost(); state = 'off'; try { if (yes) localStorage.removeItem(TRIED); else localStorage[TRIED] = JSON.stringify({ no: 1 }); } catch (_) {} if (!yes) { shut(); state = 'off'; forget(); } },
+    get on() { return use && !why; }, set on(yes) { use = yes; why = ''; cost = makeCost(); state = 'off'; try { localStorage[ASKED] = yes ? '1' : '0'; localStorage.removeItem(TRIED); } catch (_) {} if (!yes) { shut(); state = 'off'; forget(); } },
     get log() { return { state: !use ? 'switched off' : state, why, ms: lastMs, looks, rest: cost.rest, fit: from }; },
     // Once for every picture, just before she's drawn. can: it makes sense now. dark: the lights are out, and what it saw before still stands. o: {feed, size, dark, points: () => [[u, v, metres ahead]]}
     step: call((dt, can, o) => {
