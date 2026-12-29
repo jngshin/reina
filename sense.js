@@ -47,7 +47,7 @@ export function makeSense() {
     { const k = Math.min(0.3, grey[3] / (w * h) * 1.5); if (grey[3]) white = white.map((x, j) => x + (grey[j] / grey[3] * 3 - x) * k); }
     // how much the camera turned itself up or down since: the middle one of all the places seen both times
     const same = []; for (let c = 0; c < N; c++) { const n = sum[c * 4 + 3]; if (n > 1 && sure[c] > 0.2 && burnt[c] < n * 0.3) { const now = lum(sum[c * 4], sum[c * 4 + 1], sum[c * 4 + 2]) / n, was = lum(seen[c * 3], seen[c * 3 + 1], seen[c * 3 + 2]); if (now > 0.002 && was > 0.0005) same.push(was / now); } }
-    if (same.length > 3) gain = clamp(same.sort((a, b) => a - b)[same.length >> 1], gain / 3, gain * 3);
+    if (same.length > 3) gain = clamp(same.sort((a, b) => a - b)[same.length >> 1], gain / 3, gain * 3) ** 0.9; // a little back toward 1 each time: walking about, small errors would add up and fade the lamps she has seen
     for (let c = 0; c < N; c++) { const n = sum[c * 4 + 3]; if (!n) continue;
       const k = sure[c] < 0.05 ? 1 : 0.45, hot = burnt[c] > n * 0.5; for (let j = 0; j < 3; j++) { const now = sum[c * 4 + j] / n * gain, was = seen[c * 3 + j]; seen[c * 3 + j] = hot && k < 1 ? Math.max(was, now) : was + (now - was) * k; } // a burnt out window only says "at least this bright"
       sure[c] = Math.max(sure[c], Math.min(1, 0.3 + n / 6));

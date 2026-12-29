@@ -2,7 +2,7 @@
 // short list with the time it should be over and what to ask. Reina is told what is on the list and when to ask; she never
 // has to keep track of it herself. Each thing is asked about once, only after it's over, and dropped if they already told
 // her, called it off or don't want to talk about it.
-import {planAsk} from './plans.js?v=20261229021729';
+import {planAsk} from './plans.js?v=20261229023929';
 const MIN=60e3,HOUR=3600e3,DAY=24*HOUR;
 const MAYBE=/\b(about to|going to|gonna|head(ed|ing)|off to|on my way|leaving|i have|i'?ve got|i got|got an?|taking|trying out|tomorrow|tonight|later|today|this (morning|afternoon|evening|weekend)|next week|(mon|tues|wednes|thurs|fri|satur|sun)day|in (an?|one|two|three|\d+|a few|half an?) (hours?|hrs?|min\w*|days?)|wish me luck|starts? (at|in)|appointment|interview|exam|midterm|finals?|test|quiz|race|run|game|match|party|wedding|date|audition|surgery|flight|presentation|recital|concert)\b/i;
 // something bad is happening to them right now: how the exam went can wait
