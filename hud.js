@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261229033847';
-import { makeSpace } from './space.js?v=20261229033847';
+import { makeFire } from './fire.js?v=20261229033952';
+import { makeSpace } from './space.js?v=20261229033952';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -344,7 +344,7 @@ export function startHud(app) {
 
   if (SPACE) {
     bCam.remove(); bVid.remove(); bWorn.remove(); bPlace.remove(); document.body.classList.add('space'); told = app.note;
-    const near = button('Come here', () => space.near(1.1)), tall = button('Height', () => sizing()), speed = button('Walk speed', () => { walkS.value = space.brisk; speedy(); walker.hidden = false; bar.hidden = true; }), over = button('Start over', () => { card.hidden = false; bar.hidden = true; say.textContent = why; both('I’m standing', 'I’m sitting'); }); near.hidden = over.hidden = tall.hidden = speed.hidden = true; for (const b of [near, tall, speed, over]) b.dataset.room = '1';
+    const near = button('Come here', () => space.near(1.1)), tall = button('Height', () => sizing()), speed = button('Walk speed', () => { walkS.value = space.brisk; speedy(); walker.hidden = false; bar.hidden = true; }), behind = button('Hiding on', () => { space.hide.on = !space.hide.on; api.tell(space.hide.on ? 'Real things hide her again. It takes a few seconds to start.' : 'She’s drawn in front of everything.'); }), over = button('Start over', () => { card.hidden = false; bar.hidden = true; say.textContent = why; both('I’m standing', 'I’m sitting'); }); near.hidden = over.hidden = tall.hidden = speed.hidden = behind.hidden = true; setInterval(() => { behind.textContent = space.hide.on ? 'Hiding on' : 'Hiding off'; }, 300); for (const b of [near, tall, speed, behind, over]) b.dataset.room = '1';
     // her moves, also while recording (the video is the picture alone, so no button is ever in it): Jog stays on until it's tapped again, Squat until she's told to get up or sent somewhere
     jog = button('Jog', () => { space.jogs = !space.jogs; if (space.jogs) api.tell('Tap the floor and she jogs there.'); }); squat = button('Squat', () => space.squat(!space.squatting));
     beside = button('With me', () => { space.beside = !space.beside; if (space.beside) api.tell('Start walking. She stays beside you, and jogs when you do. Tap the floor on your other side to move her there.'); });
@@ -445,7 +445,7 @@ export function startHud(app) {
     catch (e) { rec = null; if (SPACE) { out.width = W; out.height = H; } app.note('film', e); api.tell('Recording didn’t start. Reload the page and try again.'); return; }
     rec.ondataavailable = (e) => { if (!e.data.size) return; const i = parts.push(e.data) - 1; kept = kept.then(() => store.part(take.id, e.data)).then(() => { parts[i] = null; }).catch((x) => { app.note('takes', x); take.lost = true; }); }; // once it's stored, let go of it: a ten minute take is 400 MB, and holding all of that made the iPhone close the page
     rec.onerror = (e) => app.note('film', e.error || e);
-    rec.onstop = () => { app.step?.('recorded'); const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop());
+    rec.onstop = () => { app.step?.('recorded'); space?.taken(); const m = rec.mimeType || kind; rec = null; pic.getTracks().forEach((x) => x.stop());
       if (SPACE) { const s = (performance.now() - since) / 1000; if (s > 40) { past[how] = Math.round((space.frames - first) / s); if (how === 'full') past.at = Date.now(); try { localStorage[FAST] = JSON.stringify(past); } catch (_) {} } out.width = W; out.height = H; }
       take.type = m.split(';')[0]; if (!parts.length) { api.tell('Nothing was recorded. Try again.'); store.drop(take.id).then(count); return; }
       kept.then(() => store.put(take)).then(count).catch((x) => { app.note('takes', x); take.lost = true; }).then(() => (parts.includes(null) ? store.pieces(take) : [])).catch((x) => { app.note('takes', x); return []; }).then((had) => { app.step?.('take read'); let n = 0; done(take, new Blob(parts.map((p) => p || had[n++]).filter(Boolean), { type: take.type })); }); };
