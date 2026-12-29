@@ -8,16 +8,16 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261229233352';
-import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261229233352';
-import { makeHold } from './hold.js?v=20261229233352';
-import { findSeat, slide } from './seat.js?v=20261229233352';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261229233352';
-import { makeSense, lightOn } from './sense.js?v=20261229233352';
-import { makeDusk } from './feel.js?v=20261229233352';
-import { makeHide } from './hide.js?v=20261229233352';
-import { PLAIN_LIGHT } from './rooms.js?v=20261229233352';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261229233352';
+import { makeWalk } from './walk.js?v=20261229233804';
+import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261229233804';
+import { makeHold } from './hold.js?v=20261229233804';
+import { findSeat, slide } from './seat.js?v=20261229233804';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261229233804';
+import { makeSense, lightOn } from './sense.js?v=20261229233804';
+import { makeDusk } from './feel.js?v=20261229233804';
+import { makeHide } from './hide.js?v=20261229233804';
+import { PLAIN_LIGHT } from './rooms.js?v=20261229233804';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261229233804';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -44,7 +44,7 @@ export function makeSpace({ width, height, note }) {
   let steady = makeSteady(width, height), head = false; // head: the phone is strapped to your head
   const ruler = makeRuler(), ground = makeGround(), trust = makeTrust(); let floor = 0, toFloor = 0, base = 0, map = null, calm = null, byHand = false, sized = 0, toSize = 0, log = null, jogs = false, pace = null;
   let locked = false, level = null, standard = null, sane = []; // locked: her size is settled, and only you change it. level: the floor from then on. sane: where you were, over the last moment
-  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (pace && Number.isFinite(a?.x)) { bearing.shook(now() / 1000, [a.x, a.y, a.z]); const g = e.accelerationIncludingGravity, d = g && [g.x - a.x, g.y - a.y, g.z - a.z], l = d && Math.hypot(...d); if (l > 5) legs.shook(now() / 1000, (a.x * d[0] + a.y * d[1] + a.z * d[2]) / l); } if (pin && Number.isFinite(a?.x)) pin.shook(now() / 1000, [a.x, a.y, a.z]); if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
+  const feel = (e) => { const a = e.acceleration; if (seat) { if (seat.q && Number.isFinite(a?.x)) thrown(a, 1 / 60); return; } if (selfie) return; if (pace && Number.isFinite(a?.x)) { bearing.shook(now() / 1000, [a.x, a.y, a.z]); const g = e.accelerationIncludingGravity, d = g && [g.x - a.x, g.y - a.y, g.z - a.z], l = d && Math.hypot(...d); if (l > 5) legs.shook(now() / 1000, (a.x * d[0] + a.y * d[1] + a.z * d[2]) / l); } if (pin && Number.isFinite(a?.x)) pin.shook(now() / 1000, [a.x, a.y, a.z]); if (a && a.x !== null && raw.q && tracking === 'NORMAL') ruler.feel((Math.abs(e.timeStamp - now()) < 1000 ? e.timeStamp : now()) / 1000, [a.x, a.y, a.z], raw.q); };
   function measured(dt) {
     const t = now() / 1000; let y = ground.read(t, map, [raw.x, raw.y, raw.z], size);
     if (level) { settled(t, dt, y); return; } if (head) return;
@@ -92,11 +92,11 @@ export function makeSpace({ width, height, note }) {
      A phone's sensors feel the car, while the inside of it stands still in the picture, so room tracking loses its way in there.
      So she's fixed to the picture instead: the phone sits in a mount, and where she is in its picture is set once, while parked.
      u, v: where in the picture her chest is (0 to 1). d: metres from the phone. turn: degrees the phone is round toward her left from straight ahead of her. */
-  const SEATED = 'reina.space.seat', CHEST = 0.78; let seat = null, push = null;
-  const firstSeat = (side) => ({ side, u: 0.5, v: 0.5, d: 1.05, turn: side === 'left' ? -40 : 40 });
+  const CHEST = 0.78; let seat = null, push = null, selfie = false; const SEATED = () => 'reina.space.seat' + (selfie ? '.selfie' : ''); // selfie: the front camera, for a mount on the dash. It has a place for her of its own
+  const firstSeat = (side) => (selfie ? { side, u: side === 'left' ? 0.7 : 0.3, v: 0.62, d: 1.1, turn: side === 'left' ? 12 : -12 } : { side, u: 0.5, v: 0.5, d: 1.05, turn: side === 'left' ? -40 : 40 }); // the front camera looks back at her, so she's nearly face on
   function ride(side = '') { // side: which side of the car she sits on; left out: as it was last time. restart() ends it
-    beside(false); hide.shut(); hide.forget(); let old = null; try { old = JSON.parse(localStorage[SEATED] || 'null'); } catch (_) {}
-    seat = side ? { ...firstSeat(side), ...(seat && { d: seat.d, u: seat.u, v: seat.v }) } : old && ['u', 'v', 'd', 'turn'].every((k) => Number.isFinite(old[k])) ? old : firstSeat('right'); push = { side: 0, ahead: 0 }; seat.on = false; sense.reset(); seatAt({});
+    beside(false); hide.shut(); hide.forget(); let old = null; try { old = JSON.parse(localStorage[SEATED()] || 'null'); } catch (_) {}
+    seat = side ? { ...firstSeat(side), ...(seat && !selfie && { d: seat.d, u: seat.u, v: seat.v }) } : old && ['u', 'v', 'd', 'turn'].every((k) => Number.isFinite(old[k])) ? old : firstSeat('right'); push = { side: 0, ahead: 0 }; seat.on = false; sense.reset(); seatAt({});
   }
   // Locked in (hold.js): she stays on the real seat when the phone moves, not on the same spot of the screen, and nothing on the screen moves her
   let small = null, odd = 0;
@@ -115,7 +115,7 @@ export function makeSpace({ width, height, note }) {
     if (fw && odd++ % 2) { const k = Math.max(width / fw, height / fh); small.drawImage(feed, (fw - width / k) / 2, (fh - height / k) / 2, width / k, height / k, 0, 0, w, h); const px = small.getImageData(0, 0, w, h).data; grey = new Float32Array(w * h); for (let i = 0; i < grey.length; i++) grey[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.6 + px[i * 4 + 2] * 0.1; }
     seat.look.set(...seat.hold.step(now() / 1000, [felt.x, felt.y, felt.z, felt.w], grey, seat.q.toArray()));
   }
-  function seatAt(p) { if (!seat || seat.hold) return; const in01 = (x) => Math.max(0.05, Math.min(0.95, x)); Object.assign(seat, p); seat.u = in01(seat.u); seat.v = in01(seat.v); seat.d = Math.max(0.45, Math.min(2.6, seat.d)); try { localStorage[SEATED] = JSON.stringify({ side: seat.side, u: seat.u, v: seat.v, d: seat.d, turn: seat.turn }); } catch (_) {} }
+  function seatAt(p) { if (!seat || seat.hold) return; const in01 = (x) => Math.max(0.05, Math.min(0.95, x)); Object.assign(seat, p); seat.u = in01(seat.u); seat.v = in01(seat.v); seat.d = Math.max(0.45, Math.min(2.6, seat.d)); try { localStorage[SEATED()] = JSON.stringify({ side: seat.side, u: seat.u, v: seat.v, d: seat.d, turn: seat.turn }); } catch (_) {} }
   function seated() { // the camera around her, instead of her in the room
     const c = her.camera; if (!seat.q) { if (!eye.q || tracking !== 'NORMAL' && now() - started < 4000 || now() - started < 1200) return false; seat.q = eye.q.clone(); }
     if (!seat.on) { if (!her.ride?.({ x: 0, z: 0, h: 0, side: seat.side, pull: () => push })) return false; seat.on = true; if (!placed) { placed = true; onState(); } }
@@ -306,16 +306,24 @@ export function makeSpace({ width, height, note }) {
     const e1 = { x: sx * cy * cz + cx * sy * sz, y: cx * sy * cz - sx * cy * sz, z: cx * cy * sz - sx * sy * cz, w: cx * cy * cz + sx * sy * sz };
     return m(m(e1, { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }), { x: 0, y: 0, z: Math.sin(o), w: Math.cos(o) });
   }
-  async function turning() {
-    const v = document.createElement('video'), stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  // The other camera, while she's in the passenger seat. Room tracking only works on the back one, and in a car it isn't needed
+  let flipping = null;
+  function flip(front = !selfie) {
+    if (flipping || session || !kind || front === selfie) return flipping || Promise.resolve(selfie);
+    const swap = async (to) => { stop(); selfie = to; eye.q = raw.q = null; tracking = ''; drawn = ''; if (to) { kind = 'turning'; await turning(true); } else { kind = 'phone'; await phone(); } };
+    return flipping = (async () => { try { await swap(front); } catch (e) { note('room', e); await swap(!front); } started = now(); if (seat) ride(); return selfie; })().finally(() => { flipping = null; });
+  }
+  async function turning(front = false) {
+    const v = document.createElement('video'), stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: front ? 'user' : 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     v.playsInline = v.muted = true; v.srcObject = stream; await v.play(); feed = v;
-    let q = { x: 0, y: 0, z: 0, w: 1 }, zero = null;
-    const felt = (e) => { needle(e); const p = angles(e); if (p) { q = p; zero = true; } };
-    window.addEventListener('deviceorientation', felt);
-    let on = true; const f = 1 / Math.tan(31 * Math.PI / 180), a = width / height; // most phones' main camera, cut to this shape: about 62 degrees from top to bottom
+    nap = again = () => {}; let q = { x: 0, y: 0, z: 0, w: 1 }, zero = null;
+    const turned = (e) => { if (!front) needle(e); const p = angles(e); if (p) { q = felt = front ? { x: -p.z, y: p.w, z: p.x, w: -p.y } : p; zero = true; } }; // the front camera looks the other way: half a turn around the picture's upright
+    const back = () => { if (!document.hidden) v.play().catch(() => {}); }; document.addEventListener('visibilitychange', back);
+    window.addEventListener('deviceorientation', turned); window.addEventListener('devicemotion', feel);
+    let on = true; const f = 1 / Math.tan((width > height ? 21 : front ? 34 : 31) * Math.PI / 180), a = width / height; // most phones' main camera, cut to this shape: about 62 degrees along its long side, and the front one a little more
     const m = [f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, (FAR + NEAR) / (NEAR - FAR), -1, 0, 0, 2 * FAR * NEAR / (NEAR - FAR), 0];
     const loop = () => { if (!on) return; requestAnimationFrame(loop); if (document.hidden) return; tracking = zero ? 'NORMAL' : ''; pose(0, EYE, 0, q); if (her) lens(m); picture(); }; loop();
-    stop = () => { on = false; window.removeEventListener('deviceorientation', felt); stream.getTracks().forEach((t) => t.stop()); feed = null; };
+    stop = () => { on = false; document.removeEventListener('visibilitychange', back); window.removeEventListener('deviceorientation', turned); window.removeEventListener('devicemotion', feel); stream.getTracks().forEach((t) => t.stop()); feed = null; };
   }
 
   /* ---------- headset: WebXR ---------- */
@@ -360,7 +368,7 @@ export function makeSpace({ width, height, note }) {
   function holding() { // how the phone is held just now, for knowing when it sits on your head: degrees up or down, degrees tilted to a side, and how fast it turns
     if (!felt) return null; const q = felt, up = Math.asin(Math.max(-1, Math.min(1, -2 * (q.y * q.z - q.w * q.x)))) * 57.3, tilt = Math.atan2(2 * (q.x * q.y + q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z)) * 57.3; return { up, tilt, turning: turning0 };
   }
-  function restart(how) { hide.forget(); head = how === 'head'; wentBlind = 0; if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = locked = false; level = standard = slid = null; sane = []; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); bearing.reset(); trust.reset(); sense.reset(); dusk.reset(); was = plain = seenNow = null; dimmed = 1; lostAt = -1e9; pin = pinned = null; floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); }
+  function restart(how) { hide.forget(); head = how === 'head'; wentBlind = 0; if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = locked = false; level = standard = slid = null; sane = []; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); bearing.reset(); trust.reset(); sense.reset(); dusk.reset(); was = plain = seenNow = null; dimmed = 1; lostAt = -1e9; pin = pinned = null; floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); if (selfie && how !== 'ride') flip(false); }
 
   return {
     view, wear, begin, load, touch, go, near, light, where, steps, hasHeadset,
@@ -368,7 +376,7 @@ export function makeSpace({ width, height, note }) {
     get brisk() { return brisk; }, set brisk(k) { brisk = k; if (her) her.brisk = k; try { localStorage[BRISK] = k; } catch (_) {} }, // how fast she walks where she's sent: 1 is her usual walk
     get beside() { return !!pace; }, set beside(on) { beside(on); }, 
     sitAt, sitDown, nudge, get chair() { return her?.chair || null; }, get sitting() { return !!her?.sitting; }, get seating() { return !!her?.seating; }, getUp() { her?.standUp(); },
-    ride, seatAt, buckle, get seat() { return seat; }, get canRide() { return !!her?.ride; },
+    ride, seatAt, buckle, flip, get selfie() { return selfie; }, get seat() { return seat; }, get canRide() { return !!her?.ride; },
     get canSquat() { return !!her?.squat; }, get squatting() { return !!her?.squatting; }, squat(on) { if (on) beside(false); return !!her?.squat?.(on); }, // half down, to look closely at the floor in front of her
     faster() { easy.again(); }, hide, taken() { shown = now() + 5000; hide.shut(); }, // taken: a take has just ended, and reading it needs the memory
     get feed() { return feed; }, get kind() { return kind; }, get placed() { return placed; }, get steady() { return tracking === 'NORMAL'; }, get size() { return size; },
@@ -379,7 +387,7 @@ export function makeSpace({ width, height, note }) {
     takeSize, get frames() { return frames; }, rest(on) { if (kind !== 'phone' || resting === on) return; resting = on; nap(); }, // on: the camera and the tracking stop, as if you had switched apps
     grow(k) { if (!placed || seat || kind === 'headset') return false; const was = locked; locked = false; byHand = true; resize(size * k); keep(); if (was) lock(true); return true; }, // told to be bigger or smaller: a step, and it stays locked if it was
     get lost() { return trust.lost && !(pin && !pin.up) && now() / 1000 - trust.since > 1.2; }, get wasLost() { return now() / 1000 - lostAt < 60 ? Math.round(lostFor) : 0; }, // lost: right now. wasLost: for how many seconds, within the last minute
-    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, posture, locked, slips, fixes, ref: standard?.ref && +standard.ref.toFixed(2), now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn), locked: seat.hold?.log || null }, beside: !!pace, head, steps: legs.log, blind: Math.round(wentBlind), feel: her?.felt, light: seenNow && { ...sense.log, outs: dusk.outs, ons: dusk.ons, side: +seenNow.side.toFixed(2), sun: +seenNow.sun.toFixed(2), sure: seenNow.sure, from: seenNow.from.map((x) => +x.toFixed(2)) }, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting, held: pin?.times, up: pin?.up }, brisk: her?.brisk, hide: hide.log, frames, behind, byHand, fine: easy.fine, all: Math.round(whole * 1000), fps: took ? Math.round(1 / took) : 0, ms: Math.round(spent * 1000) }; },
+    get calm() { return kind === 'headset' ? null : calm; }, get log() { return kind && { ...log, m: undefined, posture, locked, slips, fixes, ref: standard?.ref && +standard.ref.toFixed(2), now: +((base || EYE) / size).toFixed(2), floor: +(floor / size).toFixed(2), high: +((eye.y - floor) / size).toFixed(2), points: map?.length || 0, seat: seat && { side: seat.side, u: +seat.u.toFixed(2), v: +seat.v.toFixed(2), d: +seat.d.toFixed(2), turn: Math.round(seat.turn), locked: seat.hold?.log || null, selfie }, beside: !!pace, head, steps: legs.log, blind: Math.round(wentBlind), feel: her?.felt, light: seenNow && { ...sense.log, outs: dusk.outs, ons: dusk.ons, side: +seenNow.side.toFixed(2), sun: +seenNow.sun.toFixed(2), sure: seenNow.sure, from: seenNow.from.map((x) => +x.toFixed(2)) }, lost: { now: trust.lost, last: +lostFor.toFixed(1) }, chair: her?.chair && { height: +her.chair.height.toFixed(2), on: her.sitting, held: pin?.times, up: pin?.up }, brisk: her?.brisk, hide: hide.log, frames, behind, byHand, fine: easy.fine, all: Math.round(whole * 1000), fps: took ? Math.round(1 / took) : 0, ms: Math.round(spent * 1000) }; },
     restart, shape, strapped, holding, get wide() { return width > height; }, get head() { return head; }, side(s) { if (!pace) return false; pace.side(s, her.spot); return true; }, // s: 1 your right, -1 your left, 0 the other one
     on(o) { if (o.frame) onFrame = o.frame; if (o.state) onState = o.state; if (o.tap) tap = o.tap; },
     // what the camera sees without her, for when they ask her to look at something
