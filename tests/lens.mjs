@@ -56,6 +56,7 @@ async function games() { // their code is only fetched when one is played
   const has = (n) => p.got.some((x) => x[0].endsWith(n)); ok(!has('minigames.bin') && !has('mystery.bin'), 'no game code before a game');
   ok(!has('sums.bin'), 'no arithmetic before a sum'); await say(p, 'Can you spell necessary?'); await phase(p, 'speaking'); ok(has('sums.bin') && /N-E-C-E-S-S-A-R-Y/.test(JSON.stringify(p.asked.at(-1))), 'arithmetic and spelling are fetched when they come up'); await phase(p, 'listening');
   await say(p, 'Tell me a joke'); await phase(p, 'speaking'); ok(/They want a joke\. Tell this one/.test(JSON.stringify(p.asked.at(-1))), 'and so are the jokes'); await phase(p, 'listening');
+  await say(p, "We're driving in the car"); await phase(p, 'speaking'); ok(/like \\"Oh, where are we going/.test(JSON.stringify(p.asked.at(-1))), 'told about a drive, she asks where to'); await phase(p, 'listening');
   await say(p, "Let's play rock paper scissors"); await phase(p, 'speaking'); ok(has('minigames.bin') && await brain(p).evaluate(() => /"kind":"rps"/.test(localStorage['reina.v1'])), 'rock paper scissors starts'); await phase(p, 'listening');
   await say(p, "Never mind, let's play a murder mystery"); await phase(p, 'speaking'); ok(has('mystery.bin') && await brain(p).evaluate(() => !!JSON.parse(localStorage['reina.v1']).mystery), 'the murder mystery starts'); ok(!p.errs.length, 'no errors', p.errs.join(' | ')); await p.context().close();
 }
