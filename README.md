@@ -46,7 +46,7 @@ They sing and she listens. "Listening mode", "karaoke mode", "can I sing you som
 Any real question, on any subject, gets her answer first and then the reason that decides it; hellos and small talk stay short. A product shown to the camera or asked about by name is searched once (ingredients, reviews, price) before she judges it, and follow-ups keep her first verdict. On the filming pages every recording starts its own chat. `node tests/insight.mjs` checks the rules.
 
 ## In the car, with the radio on
-While you ride with her (Passenger seat, or you said you're driving), `radio.js` keeps the car's speakers apart from you. It measures how loud the radio is; only a voice clearly louder than that can stop her. A finished line that might be the radio goes to a small Haiku call with her last line, which says who it was for and picks your words out if lyrics are mixed in. What is dropped is in the session log under `heard`, as "radio" or "other". Test: `node tests/radio.mjs`.
+While you ride with her (Passenger seat, or you said you're driving or in the car), `radio.js` keeps the car's speakers apart from you. It measures how loud the radio is; only a voice clearly louder than that can stop her. A finished line that might be the radio goes to a small Haiku call with her last line, which says who it was for and picks your words out if lyrics are mixed in. What is dropped is in the session log under `heard`, as "radio" or "other". Test: `node tests/radio.mjs`.
 
 ## Tour guide
 
