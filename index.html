@@ -382,24 +382,24 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261229023001';
-import {lips,timedReader} from './lipsync.js?v=20261229023001';
-import {fetchBook} from './phones.js?v=20261229023001';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261229023001';
-import {createMystery,wantsMystery} from './mystery.js?v=20261229023001';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261229023001';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261229023001';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261229023001';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261229023001';
-const APP_VERSION='20261229023001';
-import {createFollowups,HEAVY} from './followups.js?v=20261229023001';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261229023001';
-import {jokeNote} from './jokes.js?v=20261229023001';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261229023001';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261229023001';
-import {unswear} from './swear.js?v=20261229023001';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261229023001';
-import {createPlaces,placeNote,within} from './places.js?v=20261229023001';
+import Anthropic from './anthropic-sdk.js?v=20261229033424';
+import {lips,timedReader} from './lipsync.js?v=20261229033424';
+import {fetchBook} from './phones.js?v=20261229033424';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261229033424';
+import {createMystery,wantsMystery} from './mystery.js?v=20261229033424';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261229033424';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261229033424';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone} from './modes.js?v=20261229033424';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261229033424';
+const APP_VERSION='20261229033424';
+import {createFollowups,HEAVY} from './followups.js?v=20261229033424';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261229033424';
+import {jokeNote} from './jokes.js?v=20261229033424';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261229033424';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261229033424';
+import {unswear} from './swear.js?v=20261229033424';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261229033424';
+import {createPlaces,placeNote,within} from './places.js?v=20261229033424';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1062,7 +1062,7 @@ const COME=/\b(come|walk|get|step|move|stand)\b[^.?!]{0,14}\b(here|closer|over h
 const ALONG=/\b((walk|jog|run|stroll|come along|come|go) (along )?with me|(walk|jog|run|stay|keep) (right )?(next to|beside|alongside|by) me|keep up with me|follow me|by my side)\b/i,SITS=/(?:^|[.!?])\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to|no|yeah|yes|oh|um|uh|here|fine|well|right|sure|actually|come on)\W+)*(sit(\W*$| (down|there|here|on|over|next|beside|with|in|please|for)\b)|(have|take|grab) a seat\b)/i,RISE=/(?:^|[.!?])\W*((reina|ok|okay|hey|so|now|please|can you|could you|will you|would you|why don.t you|you can|you should|you wanna|wanna|want to|just|and|then|alright|go ahead and|go|come|try to|no|yeah|yes|oh|um|uh|here|fine|well|right|sure|actually|come on)\W+)*((get|stand) up\b(?! (early|at|to|on|for|with|and|from bed|comedy|comic|act|show))|get off (the|that|my) (couch|sofa|chair|bed|seat)\b)/i,STAY=/\b(stop following|stop walking|stay (here|there|right there|put)|wait (here|there|right there))\b/i;
 function roomMove(t){if(!IN_ROOM||!hud?.near)return '';if(RISE.test(t)&&hud.getUp?.())return ' They asked you to get up, and you are getting up right now. A few words at most, in your own way.';const big=/\b(don.t|didn.t|did you|when|why)\b/i.test(t)?null:/\b(shrink|(?<=you.{0,14})too (?:big|tall|small|short)|(?:get|be|go|make (?:yourself|her)|become|grow) (?:(?:a|tiny|little|bit|lot|much|way|slightly) )*(?:smaller|shorter|bigger|taller))\b/i.exec(t);if(big&&hud.grow){const up=/big|tall|grow/i.test(big[1])!==/^too /i.test(big[1]);return hud.grow(up?1.1:0.9)?` They want you ${up?'taller':'smaller'}, and you just became a bit ${up?'taller':'smaller'}. A few words at most, in your own way: no argument about your height.`:' They want your size changed, but you can\'t right now. Say so in a few words.'}const sat=SITS.test(t)&&hud.sit?.(/\b(there|here|over)\b/i.test(t)?'there':/\bon (the|that|this|my|your)\b/i.test(t)?'on':'');if(sat)return sat==='which'?' They asked you to sit down, but you can\'t tell yet which seat they mean. Ask them, in a few words, to tap the spot on their screen.':sat==='there'?' They asked you to sit down, but you are already sitting. Say so in a few words.':' They asked you to sit down, and you are going over to sit right now. A few words at most, in your own way.';if(STAY.test(t)&&hud.beside(false))return ' They asked you to stay where you are, and you are stopping right there. A few words at most, in your own way.';if(!/\b(don.t|stop|quit)\b/i.test(t)&&ALONG.test(t)&&hud.beside(true))return ' They asked you to go along with them. You are doing it right now, at their side and at their speed. A few words at most, in your own way.';const d=BACK.test(t)?2.6:COME.test(t)?1.1:0;if(!d)return '';
  return hud.near(d)?` They asked you to ${d>2?'back up':'come closer'}, and you are walking there right now. A few words at most, in your own way.`:` They asked you to ${d>2?'back up':'come closer'}, but you are already there. Say so in a few words.`}
-const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} right there with them, life-size, as they see it through their phone. That can be a room, a street, a shop, anywhere: never say or guess where it is unless they told you or you saw it, and then you are there too, not back in their room. You can walk around, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do. They see you there and you can't see yourself: if they say you look too big or too small, float, flicker or stand in the wrong spot, they are right. Say so with a shrug, and never blame them, their phone, the angle or the connection. When they send you somewhere, a word or two will do; never say what you are standing next to.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}`:'';
+const roomNote=()=>IN_ROOM&&hud?.riding?' Right now you are riding along in their car, in the passenger seat with your seat belt on, and they are driving. Be good company on the drive. Everything has to work by ear alone: never ask them to look at, read, tap or find anything, and if traffic needs them, let them be. You see the inside of the car, not the road, so never claim to see what is ahead. Don\'t bring any of this up unless they do.':IN_ROOM?` Right now you are ${hud?.sitting?'sitting on a seat':'standing'} right there with them, life-size, as they see it through their phone. That can be a room, a street, a shop, anywhere: never say or guess where it is unless they told you or you saw it, and then you are there too, not back in their room. You can walk around, come closer, step back, turn to them, and walk or jog along at their side. You can sit on a chair or couch there once they show you which one. You can't touch or carry anything. Don't bring any of this up unless they do. They see you there and you can't see yourself: if they say you look too big or too small, float, flicker or stand in the wrong spot, they are right. Say so with a shrug, and never blame them, their phone, the angle or the connection. When they send you somewhere, a word or two will do; never say what you are standing next to.${hud?.wasLost?` For about ${hud.wasLost} seconds just now, the phone lost track of the room, so they may have seen you vanish, freeze or float. If they say something disappeared or looks off, they mean you. Own it and shrug it off in your own way.`:''}${darkNote()}`:'';
 function bodyNote(){const m=(avatar?.moves||[]).filter(x=>Date.now()-x.at<5*60e3).slice(-3);return m.length?` Your recent body moves on their screen (yours, so own them if asked): ${m.map(x=>(MOVES[x.name]||[])[x.take]||x.name).join('; ')}.`:''}
 function memoryBlock(){
  const nws=(S.news?.day===dayKey()&&S.news.stories.length)?`\nToday's headlines you've seen (background: talk about them if the user brings up the news; don't raise them yourself): `+S.news.stories.map(x=>x.h+' ('+x.w+')').join(' / '):'';
@@ -1128,7 +1128,7 @@ let elOff=false,elAbort=new AbortController();
 let elAn=null,elBuf=null;
 function voiceOut(){if(!elAn){elAn=actx.createAnalyser();elAn.fftSize=512;elBuf=new Float32Array(elAn.fftSize);elGain=actx.createGain();elAn.connect(elGain);elGain.connect(actx.destination);if(!LENS)placeVoice()}return elAn}
 // on the Camera page her voice comes from where she stands (sound.js); if that fails, she sounds as on the other pages
-let herSound=null,herSteps=null,soundJs=null,stepsWav=null,stepsOn=true;try{stepsOn=localStorage.getItem('reina.steps')!=='0'}catch(e){}
+let herSound=null,herSteps=null,soundJs=null,stepsWav=null,stepsOn=true;if(!LENS)try{stepsOn=localStorage.getItem('reina.steps')!=='0'}catch(e){}
 function placeVoice(){if(LENS||!soundJs||!elGain||herSound)return;try{const h=soundJs.makeHerSound(actx,()=>hud?.where?.());h.out.connect(actx.destination);elGain.connect(h.in);elGain.disconnect(actx.destination);if(recDest){h.out.connect(recDest);elAn.disconnect(recDest)}herSound=h}catch(e){noteErr('sound',e)}
  stepsWav.then(b=>actx.decodeAudioData(b)).then(b=>{const h=soundJs.makeSteps(actx,b,()=>hud?.steps?.(),{lag:outLag});h.on=stepsOn;h.out.connect(actx.destination);if(recDest)h.taken.connect(recDest);herSteps=h}).catch(e=>noteErr('steps',e))}
 let elGain=null,outBuf=null;
@@ -1335,7 +1335,7 @@ async function loadCues(){
  if(cueBusy||!elReady()||!S.voice)return;cueBusy=true;
  try{
   const box=await window.caches?.open('reina-cues').catch(()=>null);
-  for(const t of [...THINK,...HUH,...SETUP_LINES.look,...SETUP_LINES.lookup]){
+  for(const t of [...THINK,...HUH,...SETUP_LINES.look,...SETUP_LINES.lookup,...(IN_ROOM?DARK:[])]){
    if(cueBufs.has(t))continue;if(!elReady())break;
    const key='https://cue.invalid/'+EL_VOICE+(LENS?'/mp3/':'/')+encodeURIComponent(t);let b=await box?.match(key).then(r=>r&&r.arrayBuffer()).catch(()=>null);
    if(!b){const r=await elFetch('/stream',t);if(!r.ok)throw new Error('el '+r.status);b=await r.arrayBuffer();use.ttsChars+=t.length;if(b.byteLength>(LENS?900:4000))await box?.put(key,new Response(b.slice(0))).catch(()=>{})}
@@ -1355,6 +1355,11 @@ function playCue(t){
  elSources.push(src);elT=at+ab.duration;spoken+=' '+t;said.push({at:Date.now(),t});speakingCount++;if(!S.micWhileTalking)pauseMic();
  hud?.say(t);face.classList.add('talk');elAt(elT,()=>{if(gen===elGen)elFinishOne()});return true;
 }
+// the lights went out on her (feel.js): a word about it, unless someone is talking or she said one a moment ago
+const DARK=['Really?','Seriously?','Very funny.'];let darkAt=0,darkSaid='';
+if(!LENS)window.reinaDark=()=>{const quiet=Date.now()-darkAt>45e3;darkAt=Date.now();if(!quiet||!live||phase!=='listening'||inSpeech||isSpeaking()||liveEl||sceneCalm||modeOn()==='listen')return;
+ const t=pickOne(DARK.filter(x=>x!==darkSaid&&cueBufs.has(x)));if(t&&playCue(t)){darkSaid=t;logCue({kind:'dark',text:t})}};
+const darkNote=()=>Date.now()-darkAt<60e3?` The lights around you went out a moment ago${Date.now()-said.reduce((a,x)=>DARK.includes(x.t)?x.at:a,0)<60e3?` and you said "${darkSaid}"`:''}. Only bring it up if they do.`:'';
 let lastThink='',thinkAt=-9; // at most one "hmm" every four replies
 function thinkCue(){const a=THINK.filter(t=>t!==lastThink&&cueBufs.has(t)),t=a.length?pickOne(a):'';return t&&playCue(t)?lastThink=t:''}
 // hellos, thanks and quick remarks get a quick answer, not a "hmm"
@@ -2551,13 +2556,13 @@ function onFrame(buf){
  const rms=Math.sqrt(sum/buf.length);
  const pcm=down(buf,sr);
  const herTurn=isSpeaking(),song=listener.state!=='off';
- const out=herTurn?outLevel()*(herSound?herSound.gain:1):0;
+ const out=herTurn?outLevel()*(LENS||!herSound?1:herSound.gain):0;
  if(echoG===null)echoG=S.echoG||0.5; // start cautious; it learns this device's speakers during her first reply and keeps it
  // while she talks: loud enough, and well above the echo of her own voice
  // her echo arrives a little late and in bursts, so compare against her loudest moment in the last ~0.4 s, and smooth the mic over ~0.1 s
  outHist.push(out);if(outHist.length>10)outHist.shift();const outRef=herTurn?Math.max(...outHist):0;
  micS=micS*0.5+rms*0.5;
- const st=!LENS&&herSteps?herSteps.loud():0,ownStep=st>0&&rms<st*Math.min(0.5,Math.max(echoG,0.15)); // this may be her own footstep, not you: it neither starts nor holds up your turn
+ const st=LENS||!herSteps?0:herSteps.loud(),ownStep=!LENS&&st>0&&rms<st*Math.min(0.5,Math.max(echoG,0.15)); // this may be her own footstep, not you: it neither starts nor holds up your turn
  // the phone's echo cancelling needs a few seconds of her voice to settle after the mic opens: be much stricter until then,
  // and never trust a learned echo level of zero (it hid her voice leaking back at the start of calls)
  if(herTurn)herWarmMs+=ms;
@@ -2565,7 +2570,7 @@ function onFrame(buf){
  const thr=herTurn?Math.max(0.016,floor*4,eg*outRef*3):Math.max(0.012,floor*3.2);
  if(herTurn&&outRef>0.02&&!overMs){const r=Math.min(micS/outRef,2);echoG=r>echoG?(r<Math.max(echoG,0.03)*3?echoG*0.92+r*0.08:echoG*0.99+r*0.01):echoG*0.96+r*0.04;S.echoG=echoG} // tracks the loud end of her echo // learn how much of her leaks in, from frames that aren't you
  if(herTurn&&S.micWhileTalking!==false){
-  if(rms>thr&&micS>thr*0.7&&!ownStep){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
+  if(rms>thr&&micS>thr*0.7&&(LENS||!ownStep)){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
   talkP=overMs?Math.max(talkP,micS):0;
   if(overMs>=130&&!ducked&&!faint(talkP)){ducked=true;duck(true)} // drop her volume as soon as you start
   if(overMs>=280&&(!youP||talkP>=youP*CLEAR)&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=0;ducked=false;barged=true;interrupt();
@@ -2578,7 +2583,7 @@ function onFrame(buf){
  if(!inSpeech){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
   pre.push(pcm);if(pre.length>8)pre.shift();
-  loud=ownStep?loud:rms>thr?loud+1:0;
+  loud=!LENS&&ownStep?loud:rms>thr?loud+1:0;
   if(loud>=3){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();if(song){listener.begin();ear.reset();songSeen=false;pre.forEach(c=>ear.feed(c))}pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;uttP=micS;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
   return;
  }
@@ -2586,7 +2591,7 @@ function onFrame(buf){
  if(faint(uttP)&&!speakGate.open&&speechMs>=450&&!utt?.freed){if(utt)utt.freed=true;armGate(150)} // steady noise doesn't hold her answer back
  if(phase==='thinking'&&speechMs>=300&&!herTurn&&!(youP&&uttP<youP*CLEAR)){interrupt();owed=true}
  else if(sttOn()&&speechMs>=300&&!utt&&herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}
- if(rms>Math.max(thr*0.6,uttP*0.25)&&!ownStep){silentMs=0;speechMs+=ms}else silentMs+=ms; // you've stopped once it falls to a quarter of your voice, even if traffic goes on
+ if(rms>Math.max(thr*0.6,uttP*0.25)&&(LENS||!ownStep)){silentMs=0;speechMs+=ms}else silentMs+=ms; // you've stopped once it falls to a quarter of your voice, even if traffic goes on
  if(utt){utt.peak=Math.max(utt.peak,uttP);utt.ms=speechMs}
  // cut her off once you've clearly been talking for a moment
  if(!utt&&!barged&&!faint(uttP)&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
@@ -2688,12 +2693,12 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- if(IN_ROOM)import('./sound.js?v=20261229023001').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
- import('./hud.js?v=20261229023001').then(({startHud})=>{
+ if(IN_ROOM)import('./sound.js?v=20261229033424').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
+ import('./hud.js?v=20261229033424').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
    sound0:()=>{ensureAudio();if(IN_ROOM&&actx)voiceOut()},steps:on=>{if(on!==undefined){stepsOn=on;if(herSteps)herSteps.on=on;try{localStorage.setItem('reina.steps',on?'1':'0')}catch(e){}}return stepsOn},eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229023001').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229033424').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -2815,7 +2820,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261229023001')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261229033424')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -2833,8 +2838,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261229023001'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261229023001'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261229023001'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261229033424'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261229033424'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261229033424'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -2843,7 +2848,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261229023001').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261229033424').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
