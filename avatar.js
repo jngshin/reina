@@ -3,23 +3,23 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261229034330';
-import { makeHabits } from './habits.js?v=20261229034330';
-import { makeHands, makeTalk } from './hands.js?v=20261229034330';
-import { makeCreases } from './creases.js?v=20261229034330';
-import { makeMouth, EXTRA } from './mouth.js?v=20261229034330';
-import { makeLayers } from './layers.js?v=20261229034330';
-import { makeRoomLight } from './roomlight.js?v=20261229034330';
-import { makeHair } from './hair.js?v=20261229034330';
-import { makeTie } from './tie.js?v=20261229034330';
-import { makeStance, STAND } from './stance.js?v=20261229034330';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229034330';
-import { makeGait, JOG } from './gait.js?v=20261229034330';
-import { makeEyes } from './eyes.js?v=20261229034330';
-import { makeReactions } from './reactions.js?v=20261229034330';
-import { makeFeel } from './feel.js?v=20261229034330';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261229034330';
-import { PLAIN_LIGHT } from './rooms.js?v=20261229034330';
+import { SHAPES } from './lipsync.js?v=20261229035021';
+import { makeHabits } from './habits.js?v=20261229035021';
+import { makeHands, makeTalk } from './hands.js?v=20261229035021';
+import { makeCreases } from './creases.js?v=20261229035021';
+import { makeMouth, EXTRA } from './mouth.js?v=20261229035021';
+import { makeLayers } from './layers.js?v=20261229035021';
+import { makeRoomLight } from './roomlight.js?v=20261229035021';
+import { makeHair } from './hair.js?v=20261229035021';
+import { makeTie } from './tie.js?v=20261229035021';
+import { makeStance, STAND } from './stance.js?v=20261229035021';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229035021';
+import { makeGait, JOG } from './gait.js?v=20261229035021';
+import { makeEyes } from './eyes.js?v=20261229035021';
+import { makeReactions } from './reactions.js?v=20261229035021';
+import { makeFeel } from './feel.js?v=20261229035021';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261229035021';
+import { PLAIN_LIGHT } from './rooms.js?v=20261229035021';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
