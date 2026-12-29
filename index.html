@@ -387,27 +387,28 @@ Reina: Cigarettes... Sure. Grab water while you're at it. You're low, and I'm no
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"}}</script>
 <script type="module">
-import Anthropic from './anthropic-sdk.js?v=20261229231532';
-import {lips,timedReader} from './lipsync.js?v=20261229231532';
-import {fetchBook} from './phones.js?v=20261229231532';
-import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261229231532';
-import {createMystery,wantsMystery} from './mystery.js?v=20261229231532';
-import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261229231532';
-import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261229231532';
-import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone,readSwitch} from './modes.js?v=20261229231532';
-import {createRain,asksRain,tellsRain} from './rain.js?v=20261229231532';
-import {whereNote} from './drive.js?v=20261229231532';
-import {createCook,cookDone,overLine} from './cook.js?v=20261229231532';
-import {BACKUP_CASES} from './mystery-cases.js?v=20261229231532';
-const APP_VERSION='20261229231532';
-import {createFollowups,HEAVY} from './followups.js?v=20261229231532';
-import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261229231532';
-import {jokeNote} from './jokes.js?v=20261229231532';
-import {sumNote,dateNote,spellNote} from './sums.js?v=20261229231532';
-import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261229231532';
-import {unswear} from './swear.js?v=20261229231532';
-import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261229231532';
-import {createPlaces,placeNote,within} from './places.js?v=20261229231532';
+import Anthropic from './anthropic-sdk.js?v=20261229233056';
+import {lips,timedReader} from './lipsync.js?v=20261229233056';
+import {fetchBook} from './phones.js?v=20261229233056';
+import {PROMPT as REACTIONS,findTags,keepTag} from './reactions.js?v=20261229233056';
+import {createMystery,wantsMystery} from './mystery.js?v=20261229233056';
+import {createTour,phoneSource,asksToLook,toldToLook,asksAround} from './tour.js?v=20261229233056';
+import {makeEar,makeListener,accepts,singDone,songNote,TITLE} from './listen.js?v=20261229233056';
+import {makeRadio,whoFor,WHO,guess,picked} from './radio.js?v=20261229233056';
+import {MODES,MODE_LIST,MODE_FACT,modeLine,askSwitch,restOf,wantsPlay,playDone,OFFERED,tourEnd,tourDone,readSwitch} from './modes.js?v=20261229233056';
+import {createRain,asksRain,tellsRain} from './rain.js?v=20261229233056';
+import {whereNote,saysDriving} from './drive.js?v=20261229233056';
+import {createCook,cookDone,overLine} from './cook.js?v=20261229233056';
+import {BACKUP_CASES} from './mystery-cases.js?v=20261229233056';
+const APP_VERSION='20261229233056';
+import {createFollowups,HEAVY} from './followups.js?v=20261229233056';
+import {createMini,wantsMore,NO_MORE,ABOUT_LAST} from './minigames.js?v=20261229233056';
+import {jokeNote} from './jokes.js?v=20261229233056';
+import {sumNote,dateNote,spellNote} from './sums.js?v=20261229233056';
+import {RANKS,GRUNT,CROSS,mayNeedCheck,mayNeedLook,wantsTake,saidLoads,unrepeat,figuresSaid,needsCheck,trailedOff,doubted,tidy,wantsInsight,insightNote} from './lookups.js?v=20261229233056';
+import {unswear} from './swear.js?v=20261229233056';
+import {asksTaste,tasteFor,tasteLine,holdLine,borrowed,strayed,recheck,toldBefore} from './tastes.js?v=20261229233056';
+import {createPlaces,placeNote,within} from './places.js?v=20261229233056';
 // GitHub Pages and phone browsers cache pages; if a newer version is online, reload into it
 const LENS=window.LENS||null; // set when the light glasses page (lens/) draws her and this page only does the thinking
 async function checkVersion(){if(LENS){try{const {v}=await(await fetch('./version.json?t='+Date.now(),{cache:'no-store'})).json();if(v&&v!==APP_VERSION&&!live)LENS.outdated(v)}catch(e){}return}if(hud?.busy())return;try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {v}=await r.json();if(v&&v!==APP_VERSION){if(hud?.busy())return;if(typeof live!=='undefined'&&live){const t=document.getElementById('verTag');if(t){t.textContent='v'+APP_VERSION+' · update ready, tap to update';t.style.color='var(--gold)';t.style.opacity=1;t.onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.href)}}return}const u=new URL(location.href);if(u.searchParams.get('v')!==v){u.searchParams.set('v',v);location.replace(u.href)}}}catch(e){}}
@@ -1135,7 +1136,7 @@ const SY=window.speechSynthesis||null;
 let voices=[],voiceObj=null,spoken='',speakingCount=0,lastSpeakEnd=0;
 
 /* ---------- ElevenLabs voice (falls back to the phone voice) ---------- */
-import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261229231532';
+import {Ears,Mouth,makeResampler,pcmToB64} from './voice.js?v=20261229233056';
 const EKEY='reina.elkey';
 let elKey='';try{elKey=localStorage.getItem(EKEY)||''}catch(e){}
 let elOff=false,elAbort=new AbortController();
@@ -2527,7 +2528,7 @@ let sttOff=false;
 function sttOn(){return !!elKey&&!sttOff}
 function sttDisable(why,e){if(sttOff)return;sttOff=true;noteErr('ears',e||{message:why});logVoice('ears',e||{message:why},true);sys(NO_EARS?why.replace(' Using the weaker on-phone listener for now.',IN_ROOM?' She can’t hear you on this page until that’s fixed.':''):why);loadEars()}
 function sttBegin(){
- const u={q:[],ws:null,open:false,ending:false,done:false,audio:[],timer:0,at:uttAt,peak:0,ms:0,hers:phase==='thinking'||phase==='speaking'||isSpeaking()};
+ const u={q:[],ws:null,open:false,ending:false,done:false,audio:[],lv:[],sent:0,timer:0,at:uttAt,peak:0,ms:0,hers:phase==='thinking'||phase==='speaking'||isSpeaking()};
  (async()=>{
   try{
    const r=await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',{method:'POST',headers:{'xi-api-key':elKey}});
@@ -2540,6 +2541,7 @@ function sttBegin(){
     const t=m.message_type;
     if(t==='partial_transcript'){if(!u.done&&m.text)sttPartial(u,m.text)}
     else if(t==='committed_transcript_with_timestamps'){if(!u.done){u.done=true;clearTimeout(u.timer);clearTimeout(u.wait);try{ws.close()}catch(x){}
+      if(inCar())u.words=m.words;
       const ws_=(m.words||[]).filter(w=>w.type==='word'&&typeof w.logprob==='number');const conf=ws_.length?ws_.reduce((a,w)=>a+w.logprob,0)/ws_.length:0;
       // mumbled or noise-made words come back with low confidence: drop short ones
       if(ws_.length&&ws_.length<=4&&conf<-1.0){onTranscript(m.text||'',u,conf);return}
@@ -2554,6 +2556,7 @@ function sttBegin(){
  return u;
 }
 function sttPartial(u,text){
+ if(inCar()&&faint(u.peak)&&!/\breina\b/i.test(fixName(text)))return; // most likely the radio: it's judged once the line is over
  if(u.hers&&faint(u.peak)&&(phase==='thinking'||phase==='speaking'||isSpeaking()))return; // background talk while it's her turn
  if(herRecent()){
   const nw=novelWords(text),all=words(text);
@@ -2567,7 +2570,7 @@ function sttSend(u,pcm,commit){
  const m=JSON.stringify({message_type:'input_audio_chunk',audio_base_64:pcmToB64(pcm),commit:!!commit,sample_rate:16000});
  if(u.open&&u.ws.readyState===1)u.ws.send(m);else u.q.push(m);
 }
-function sttPush(u,pcm){u.audio.push(pcm);use.sttMs+=pcm.length/16;sttSend(u,pcm,false)}
+function sttPush(u,pcm){u.audio.push(pcm);if(inCar()){let e=0;for(const x of pcm)e+=x*x;u.lv.push([(u.sent+=pcm.length)/16000,Math.sqrt(e/pcm.length)])}use.sttMs+=pcm.length/16;sttSend(u,pcm,false)}
 function sttEnd(u,keep){
  if(!keep){u.done=true;try{u.ws&&u.ws.close()}catch(x){}return}
  u.ending=true;sttSend(u,new Float32Array(1600),true); // 100 ms of silence carries the commit
@@ -2604,12 +2607,20 @@ async function turnDone(t){
  }catch(e){return unfinished(t)?'incomplete':'unsure'}
 }
 let gateTimer=0,lastDecision='';
+/* ---------- in the car: the radio is on (radio.js) ---------- */
+const radio=makeRadio();let carLine=Promise.resolve(),carAt=0,carOn=false;
+// the passenger seat, or they said they're driving. Looked up once a second: the microphone asks 25 times a second
+function inCar(){if(LENS)return false;const n=Date.now();if(n-carAt>1000){carAt=n;carOn=IN_ROOM&&!!hud?.riding||S.msgs.slice(-12).some(m=>m.role==='user'&&(DRIVING.test(m.content)||saysDriving(m.content)))}return carOn}
+async function whoSaid(t,u){const g=guess(!faint(u.peak),radio.trim(u.words||[],t,u.lv));
+ const talk=S.msgs.slice(-6).map(m=>(m.role==='user'?'Driver: ':'Reina: ')+parse(m.content).text.slice(0,240)).join('\n');
+ try{const j=await Promise.race([quickJSON(whoFor({text:t,peak:u.peak,you:youP,talk,lines:radio.lines}),WHO),new Promise(ok=>setTimeout(()=>ok(null),1800))]);return j?.to?j:g}catch(e){noteErr('radio',e);return g}}
 function armGate(ms){clearTimeout(gateTimer);gateTimer=setTimeout(()=>{if(!inSpeech||faint(uttP))openGate();else armGate(400)},ms)}
 const ECHO_MS=500; // her voice comes back through the speaker within about 0.2 s; anything that starts later is you
 const NOISE=/^\s*(\[[^\]]*\]|\([^)]*\)|thanks for watching[.!]?|\.+)\s*$/i;
 const HUH=['Hm? Say that again?','Sorry, what was that?','Wait, say that one more time?'];let huhAt=0;
 // she heard you but no words came through: she says so instead of sitting there
 function huh(){
+ if(inCar()&&(radio.playing||radio.bed>0.03))return; // the radio, most likely
  if(modeOn()==='cook')return; // chopping and sizzling, most likely
  if(!live||!S.voice||!elReady()||phase!=='listening'||isSpeaking()||inSpeech||Date.now()-(S.last||0)>90e3||Date.now()-huhAt<12e3||S.msgs[S.msgs.length-1]?.role==='user'&&Date.now()-(S.last||0)<40e3/* she is still working on an answer */)return;
  huhAt=Date.now();const l=pickOne(HUH);bubble('r',l);note('r',l);if(playCue(l))setPhase('speaking');else say(l);
@@ -2623,7 +2634,10 @@ function onTranscript(t,u,unclear){
   listener.heard(w,heard,u?.at||uttAt).then(song=>{if(song){owed=false;return}if(!w){if(!speakGate.open)armGate(300);payOwed();return}own.talk=true;onTranscript(t,u,unclear)});return}
  // clearly you: close to the mic, and started once her voice had died away. Then little is thrown out, and never in silence
  const at=u?.at||uttAt,you=!!u&&u.peak>=0.03&&!isSpeaking()&&at-lastSpeakEnd>ECHO_MS,raw=t;let why='';
- if(unclear&&!(you&&unclear>-2.2))why='unclear '+unclear.toFixed(2);else if(t&&straySound(t))why='stray';else if((you?NOISE:HALLU).test(t))why='noise';else if(t&&!byYou(u)&&isEcho(t,at))why='echo';else if(t&&u&&u.hers&&faint(u.peak)){why='background';youP*=0.85}else if(!t)why='empty';
+ if(unclear&&!(you&&unclear>-2.2))why='unclear '+unclear.toFixed(2);else if(t&&straySound(t))why='stray';else if((you?NOISE:HALLU).test(t))why='noise';else if(t&&!byYou(u)&&isEcho(t,at))why='echo';else if(t&&u&&u.hers&&!inCar()&&faint(u.peak)){why='background';youP*=0.85}else if(!t)why='empty';
+ if(t&&!why&&u?.not)why=u.not;
+ // in the car: said to her, or was that the radio? One line after the other, so they stay in order
+ if(t&&!why&&u&&inCar()&&!u.judged&&!radio.sure(fixName(t),u.peak,youP,u.ms)){liveEl?.remove();liveEl=null;carLine=carLine.then(()=>whoSaid(t,u)).then(j=>{u.judged=j;if(j.to!=='reina'){u.not=j.to;radio.drop(t,u.peak,j.to)}const mine=u.not?t:picked(j.words,t);if(mine!==t)radio.both();onTranscript(mine,u,unclear)}).catch(e=>noteErr('radio',e));return}
  if(why){if(raw)ignored(why+' "'+raw+'"');t=''}
  if(u)try{const x=curSess();(x.heard=x.heard||[]).push({at:new Date(at).toISOString(),ms:Math.round(u.ms),peak:+u.peak.toFixed(3),after:lastSpeakEnd?at-lastSpeakEnd:null,...(youP?{you:+youP.toFixed(3)}:{}),...(why?{dropped:why,text:raw.slice(0,80)}:{})});if(x.heard.length>80)x.heard.shift();saveSess()}catch(e){}
  if(t&&you)learnYou(u.peak);
@@ -2633,7 +2647,7 @@ function onTranscript(t,u,unclear){
   if(phase==='thinking'||phase==='speaking')interrupt();
   closeGate();send(t,true);
   const all=(S.msgs[S.msgs.length-1]||{}).content||t;const t0=Date.now();
-  turnDone(all).then(d=>{lastDecision=d;const left=(d==='complete'?150:d==='incomplete'?2400:700)-(Date.now()-t0);armGate(Math.max(0,left))});
+  (u?.judged?Promise.resolve(u.judged.done):turnDone(all)).then(d=>{lastDecision=d;const left=(d==='complete'?150:d==='incomplete'?2400:700)-(Date.now()-t0);armGate(Math.max(0,left))});
   return;
  }
  if(!t){if(!speakGate.open)armGate(300);if(!pendingT){liveEl?.remove();liveEl=null;payOwed()}else flushPending();if(you&&u.ms>=350&&why!=='stray'&&why!=='noise')huh();return}
@@ -2649,7 +2663,7 @@ function onTranscript(t,u,unclear){
    The phone only decides when to send sound. The model hears the whole turn and decides when you're done. */
 let ears=null,earsOff=false,earOpen=false,earText='',earQuiet=0,earMs=0,earAsked=0,earPre=[],earLoud=0,earBarged=false,earClear=false,earPeak=0,earVoiced=0,earHers=false,heldSeg='',draft=null;
 // Listening mode tells singing from talking on the older path, so she hears songs there. Whatever has already started is heard out where it began.
-function earsNew(){return !LENS&&!!elKey&&!sttOff&&!earsOff&&(earOpen||listener.state==='off'&&!inSpeech)}
+function earsNew(){return !LENS&&!!elKey&&!sttOff&&!earsOff&&(earOpen||listener.state==='off'&&!inSpeech&&!inCar())} // songs and the car radio are told apart on the earlier path
 // her body reacts to you talking: same signals, from this listening path
 {const scene=window.reinaScene;window.reinaScene=()=>{const x=scene();if(earsNew()){x.you=live&&!micPaused&&earOpen&&!isSpeaking();x.youMs=earMs;x.quietMs=earQuiet}return x}}
 function earsStart(){
@@ -2670,7 +2684,7 @@ function earBegin(){
 function earFrame(pcm,rms,ms,thr,step){ // step: this may be her own footstep
  if(!earOpen){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
-  earPre.push(pcm);while(earPre.length*ms>700)earPre.shift(); // keep the start of your first word
+  pre=[];earPre.push(pcm);while(earPre.length*ms>700)earPre.shift(); // keep the start of your first word
   earLoud=step?earLoud:rms>thr?earLoud+1:0;
   if(earLoud>=(isSpeaking()?3:2))earBegin();
   return;
@@ -2823,7 +2837,7 @@ const WARM_MS=8000;let uttAt=0,herWarmMs=0,echoG=null,micS=0,outHist=[],overMs=0
 // someone else talking) must not stop her. 0 = not known yet, and then any voice cuts in, as before.
 let youP=0,talkP=0;
 const FAINT=0.35,CLEAR=0.6; // share of your usual level: under FAINT it's background; over CLEAR it's you at once; between, she waits for real words
-const faint=p=>youP>0&&p<youP*FAINT;
+const faint=p=>inCar()?!radio.strong(p,youP):youP>0&&p<youP*FAINT; // in the car, anything that isn't clearly louder than the radio
 function learnYou(p){if(p>=0.03)youP=youP?youP+(p-youP)*(p>youP?0.4:0.15):p}
 function logCut(how,extra){
  const rec=Object.assign({at:new Date().toISOString(),how,stopMs:bargeT0?Date.now()-bargeT0:null,phase,micWhileTalking:S.micWhileTalking},extra||{});
@@ -2831,7 +2845,7 @@ function logCut(how,extra){
  try{const x=curSess();(x.cutIns=x.cutIns||[]).push(rec);saveSess()}catch(e){}
  bargeT0=0;
 }
-function bargeReset(){overMs=0;quietMs=0;if(ducked){ducked=false;duck(false)}bargeT0=0}
+function bargeReset(){overMs=talkP=0;quietMs=0;if(ducked){ducked=false;duck(false)}bargeT0=0}
 let uttP=0,floor=0.004,inSpeech=false,loud=0,silentMs=0,speechMs=0,chunks=[],pre=[],barged=false,utt=null;
 let micRs=null;
 let songSeen=false,earSaid=null; // what the last stretch of sound was, while she listens for a song
@@ -2860,7 +2874,7 @@ function onFrame(buf){
   if(rms>thr&&micS>thr*0.7&&(LENS||!ownStep)){if(!bargeT0)bargeT0=Date.now();overMs+=ms;quietMs=0}else{quietMs+=ms;overMs=Math.max(0,overMs-ms*0.6);if(!overMs)bargeT0=0}
   talkP=overMs?Math.max(talkP,micS):0;
   if(overMs>=130&&!ducked&&!faint(talkP)){ducked=true;duck(true)} // drop her volume as soon as you start
-  if(overMs>=280&&(!youP||talkP>=youP*CLEAR)&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=0;ducked=false;barged=true;const waiting=phase==='thinking'&&!draft;if(draft)dropDraft();else interrupt();
+  if(overMs>=280&&(!youP||talkP>=youP*CLEAR)&&!faint(talkP)&&(phase==='speaking'||phase==='thinking'||isSpeaking())){const lv=+micS.toFixed(3),ov=+outRef.toFixed(3);overMs=talkP=0;ducked=false;barged=true;const waiting=phase==='thinking'&&!draft;if(draft)dropDraft();else interrupt();
    if(earsNew()){if(!earOpen)earBegin();earBarged=true;if(waiting)owed=true;showLive()}else{
    // she's quiet now: make sure what you're saying is being transcribed, from the start of it
    if(!inSpeech){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();if(song){listener.begin();ear.reset();songSeen=false;pre.forEach(c=>ear.feed(c))}pre=[];silentMs=0;loud=3}
@@ -2869,23 +2883,27 @@ function onFrame(buf){
   else if(ducked&&quietMs>=250){bargeReset()} // a cough or a bump: back to normal
  }else if(overMs||ducked)bargeReset();
  if(earsNew()){earFrame(pcm,rms,ms,herTurn?thr:Math.max(0.007,floor*2.2),ownStep);return} // the model can hear quieter speech than the older path
+ earPre=[];
+ const car=inCar();if(car&&!herTurn&&(chunks.length*ms>8000&&inSpeech||!(inSpeech&&!faint(uttP))&&!(youP&&micS>=youP*CLEAR)))radio.feed(micS,ms);
  if(!inSpeech){
   floor=rms<floor?floor*0.9+rms*0.1:floor*0.995+rms*0.005;
-  pre.push(pcm);if(pre.length>8)pre.shift();
+  pre.push(pcm);if(pre.length>(car?24:8))pre.shift(); // in the car a second of it: a soft start is under the radio, and lyrics are cut off later
   loud=!LENS&&ownStep?loud:rms>thr?loud+1:0;
   if(loud>=3){inSpeech=true;uttAt=Date.now();holdPending();clearTimeout(gateTimer);chunks=pre.slice();if(song){listener.begin();ear.reset();songSeen=false;pre.forEach(c=>ear.feed(c))}pre=[];silentMs=0;speechMs=loud*ms;barged=false;utt=null;uttP=micS;if(sttOn()&&!herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}if(!herTurn||!sttOn())showLive()}
   return;
  }
+ // you start talking over a song: a new line from here on, with the last second and a half in case you began softly
+ if(car&&!herTurn&&speechMs>1500&&faint(uttP)&&!faint(micS)){if(utt)sttEnd(utt,false);utt=null;chunks=chunks.slice(-Math.ceil(1500/ms));uttAt=Date.now();uttP=micS;speechMs=ms;silentMs=0;if(sttOn()){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}}
  chunks.push(pcm);if(utt)sttPush(utt,pcm);if(song){ear.feed(pcm);if(!songSeen&&!herTurn&&ear.singing()){songSeen=true;setStatus('Listening to you sing…')}}uttP=Math.max(uttP,micS);
  if(faint(uttP)&&!speakGate.open&&speechMs>=450&&!utt?.freed){if(utt)utt.freed=true;armGate(150)} // steady noise doesn't hold her answer back
- if(phase==='thinking'&&speechMs>=300&&!herTurn&&!(youP&&uttP<youP*CLEAR)){interrupt();owed=true}
+ if(phase==='thinking'&&speechMs>=300&&!herTurn&&!(youP&&uttP<youP*CLEAR)&&!faint(uttP)){interrupt();owed=true}
  else if(sttOn()&&speechMs>=300&&!utt&&herTurn){utt=sttBegin();chunks.forEach(c=>sttPush(utt,c))}
- if(rms>Math.max(thr*0.6,uttP*0.25)&&(LENS||!ownStep)){silentMs=0;speechMs+=ms}else silentMs+=ms; // you've stopped once it falls to a quarter of your voice, even if traffic goes on
+ if(rms>Math.max(thr*0.6,car?radio.under(uttP):uttP*0.25)&&(LENS||!ownStep)){silentMs=0;speechMs+=ms}else silentMs+=ms; // you've stopped once it falls to a quarter of your voice, even if traffic goes on
  if(utt){utt.peak=Math.max(utt.peak,uttP);utt.ms=speechMs}
  // cut her off once you've clearly been talking for a moment
  if(!utt&&!barged&&!faint(uttP)&&speechMs>=(herTurn?350:250)&&(phase==='speaking'||phase==='thinking')){barged=true;interrupt()}
  const total=chunks.length*ms;
- if(silentMs>=600||total>=20000){
+ if(silentMs>=(car&&radio.over(uttP)?900:600)||total>=(car&&radio.playing?10000:20000)){
   inSpeech=false;loud=0;if(song){earSaid=ear.verdict();listener.ended(earSaid);if(utt)utt.ear=earSaid}
   if(utt){const u=utt;utt=null;sttEnd(u,speechMs>=300);if(speechMs<300){if(!speakGate.open)armGate(250);if(pendingT)flushPending();else{liveEl?.remove();liveEl=null;payOwed()}}chunks=[];return}
   if(speechMs>=300){
@@ -2998,13 +3016,13 @@ if(LENS){
  const o=LENS.join({win:window,phase:()=>phase,live:()=>live,talk:()=>{ensureAudio();call.click()},interrupt:()=>{ensureAudio();interrupt()},look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},note:noteErr});
  hud=o.hud;avatar=o.avatar;avatar.setIntensity?.(0.55+(S.emo||7)*0.07);endTakes();
 }else if(document.body.classList.contains('hud')){
- if(IN_ROOM)import('./sound.js?v=20261229231532').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
- import('./hud.js?v=20261229231532').then(({startHud})=>{
+ if(IN_ROOM)import('./sound.js?v=20261229233056').then(m=>{soundJs=m;stepsWav=fetch('sounds/steps.wav?v='+APP_VERSION).then(r=>{if(!r.ok)throw new Error('steps '+r.status);return r.arrayBuffer()});stepsWav.catch(()=>{});placeVoice()}).catch(e=>noteErr('sound',e));
+ import('./hud.js?v=20261229233056').then(({startHud})=>{
   const cut=()=>{ensureAudio();interrupt()};
   hud=startHud({canvas:$('vrm'),video:$('tourView'),phase:()=>phase,live:()=>live,ready:()=>document.body.classList.contains('vrm'),step:roomStep,talk:()=>call.click(),interrupt:cut,sound:()=>live&&recDest?recDest.stream:null,note:noteErr,send:sendTake,sent:sentTakes,
    beep:(hz,n)=>{try{ensureAudio();for(let i=0;i<n;i++){const o=actx.createOscillator(),v=actx.createGain(),at=actx.currentTime+0.05+i*0.38;o.frequency.value=hz;v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(0.25,at+0.01);v.gain.setValueAtTime(0.25,at+0.16);v.gain.linearRampToValueAtTime(0,at+0.2);o.connect(v);v.connect(actx.destination);o.start(at);o.stop(at+0.22)}}catch(e){}},
    sound0:()=>{ensureAudio();if(IN_ROOM&&actx)voiceOut()},steps:on=>{if(on!==undefined){stepsOn=on;if(herSteps)herSteps.on=on;try{localStorage.setItem('reina.steps',on?'1':'0')}catch(e){}}return stepsOn},umbrella:on=>{if(on!==undefined)modeGo(on?'umbrella':'','tap');return modeOn()==='umbrella'},eyes:()=>openEyes().then(tourUI),
-   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229231532').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
+   light:l=>{rooms={light:l,move(){}};avatar?.setLight(l)},rooms:()=>import('./rooms.js?v=20261229233056').then(m=>{const list=m.ROOMS.map(r=>m.forFilm(r));return{list,now:list.find(r=>r.id===m.savedRoom().id)}}),
    look:()=>{if(tour.on)$('tourAsk').click();else cameraTap()},
    camera:async f=>{if(tour.on){endTour();if(!f)return}filmed=f;if(client||!f)cameraTap();else openSetup()},
    fresh:()=>{if(live)endLive();freshTake()},
@@ -3126,7 +3144,7 @@ window.reinaTalking=()=>face.classList.contains('talk');
     b.addEventListener('click',()=>{if(o.id===now)return;S.outfit=o.id;save();hush();const u=new URL(location.href);u.hash='';u.searchParams.set('v',APP_VERSION);u.searchParams.set('fit',o.id+'-'+Date.now().toString(36));location.replace(u.href)});
     grid.append(b);
    });
-   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261229231532')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
+   try{const u=URL.createObjectURL(new Blob([await unlock('./models/wardrobe.jpg.enc?v=20261229233056')],{type:'image/jpeg'}));grid.style.setProperty('--fits',`url(${u})`)}catch(e){console.warn('wardrobe pictures failed',e)}
   });
  }
  if(!LENS&&mk&&window.crypto?.subtle){
@@ -3144,8 +3162,8 @@ function spinLine(){
 // loaded separately so the chat keeps working even if the 3D part can't load
   let modelHash='';
   const wearSpace=()=>{if(hud?.wear&&avatar)hud.wear(avatar);else setTimeout(wearSpace,100)}; // her model and the page around her load side by side
-  fetchBook('./pronounce.txt?v=20261229231532'); // how words sound, for her lips
-  Promise.all([import('./avatar.js?v=20261229231532'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261229231532'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
+  fetchBook('./pronounce.txt?v=20261229233056'); // how words sound, for her lips
+  Promise.all([import('./avatar.js?v=20261229233056'),loadModel(),document.body.classList.contains('hud')?import('./hud.js?v=20261229233056'):{}]).then(async([{startAvatar},data,{view}])=>{try{modelHash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}avatar=startAvatar({canvas:$('vrm'),data,onSpin:spinLine,view,onFrame:(yaw,zoom,t)=>{rooms?.move(yaw,zoom,t);hud?.draw()},
    onReady:()=>{if(IN_ROOM)wearSpace();umbrellaSync();if(rooms?.light)avatar?.setLight(rooms.light);vl.hidden=true;document.body.classList.add('vrm');roomStep('model in');avatar?.setMood(face.dataset.mood||'neutral');info('on');try{avatar.setIntensity?.(0.55+(S.emo||7)*0.07)}catch(e){}try{const ht=avatar.height?.();if(ht>0.5&&ht<2.5&&ht!==S.height){S.height=ht;save()}}catch(e){}if(!IN_ROOM)learnLook(modelHash)},
    onFail:e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D model failed',e);info('failed ('+(e?.message||e)+')')}})}).catch(e=>{vMsg('Reina’s model couldn’t load. Reload to try again.');console.warn('3D unavailable',e);info('failed ('+(e?.message||e)+')');if(e?.name==='OperationError')sys('Reina’s 3D model wouldn’t unlock. Open the unlock link again.')});
  }
@@ -3154,7 +3172,7 @@ function spinLine(){
 
 /* ---------- her background ----------
    loaded on its own, so the chat and her model work even if the pictures don't */
-if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261229231532').then(({ROOMS,thumb,savedRoom,startRooms})=>{
+if(!LENS&&!document.body.classList.contains('hud'))import('./rooms.js?v=20261229233056').then(({ROOMS,thumb,savedRoom,startRooms})=>{
  const box=$('roomBox'),grid=$('roomTiles');
  rooms=startRooms($('rooms'),{air:$('roomsAir'),onLight:l=>{rooms.light=l;avatar?.setLight(l)},onFail:(r,e)=>{console.warn('background failed',r.id,e);if(box.open)sys('That background couldn’t load. Check your connection and try again.')}});
  const mark=()=>{for(const b of grid.children)b.setAttribute('aria-pressed',b.dataset.room===(rooms.id||'plain'))};
