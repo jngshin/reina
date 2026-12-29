@@ -3,8 +3,8 @@
 //   makeBearing() keeps your heading true while you walk and film sideways.
 //   makeStroll() walks her there without an end: each step is planned about a second ahead, and she speeds up, breaks into
 //                a jog, slows and stops with you. Her steps get longer and quicker with her speed, so her feet never slide.
-import { WALK, JOG, hipsAt } from './gait.js?v=20261229033806';
-import { wrap } from './walk.js?v=20261229033806';
+import { WALK, JOG, hipsAt } from './gait.js?v=20261229034330';
+import { wrap } from './walk.js?v=20261229034330';
 const DEG = Math.PI / 180, RATE = 60, mix = (a, b, k) => a + (b - a) * k, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const ss = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); };
 
@@ -136,5 +136,5 @@ export function makeStroll({ foot, resting, passing, turned, seen, cycleOf, size
     for (let n = 0; n < 6 && length === Infinity && (!all.length || all.at(-1).t < now + gaitOf(all.at(-1).run).time / 2 + 0.14); n++) next(now);
   }
   function scale(k) { for (const l of [plants.left, plants.right]) for (const f of l) { f.x *= k; f.z *= k; } p.x *= k; p.z *= k; for (const s of track.values()) { s.x *= k; s.z *= k; } } // all shares its entries with left and right
-  return { steer, at, scale, halt() { leaving = true; }, get length() { return length; }, get to() { return { ...p }; }, get rate() { return rate; }, get run() { return run; } };
+  return { steer, at, scale, all, halt() { leaving = true; }, get length() { return length; }, get to() { return { ...p }; }, get rate() { return rate; }, get run() { return run; } };
 }
