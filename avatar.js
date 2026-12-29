@@ -3,24 +3,24 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261229084214';
-import { makeHabits } from './habits.js?v=20261229084214';
-import { makeHands, makeTalk } from './hands.js?v=20261229084214';
-import { makeCreases } from './creases.js?v=20261229084214';
-import { makeMouth, EXTRA } from './mouth.js?v=20261229084214';
-import { makeLayers } from './layers.js?v=20261229084214';
-import { makeRoomLight } from './roomlight.js?v=20261229084214';
-import { makeHair } from './hair.js?v=20261229084214';
-import { makeTie } from './tie.js?v=20261229084214';
-import { makeStance, STAND } from './stance.js?v=20261229084214';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229084214';
-import { makeGait, JOG } from './gait.js?v=20261229084214';
-import { makeEyes } from './eyes.js?v=20261229084214';
-import { makeReactions } from './reactions.js?v=20261229084214';
-import { makeFeel } from './feel.js?v=20261229084214';
-import { makeUmbrella } from './umbrella.js?v=20261229084214';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261229084214';
-import { PLAIN_LIGHT } from './rooms.js?v=20261229084214';
+import { SHAPES } from './lipsync.js?v=20261229084926';
+import { makeHabits } from './habits.js?v=20261229084926';
+import { makeHands, makeTalk } from './hands.js?v=20261229084926';
+import { makeCreases } from './creases.js?v=20261229084926';
+import { makeMouth, EXTRA } from './mouth.js?v=20261229084926';
+import { makeLayers } from './layers.js?v=20261229084926';
+import { makeRoomLight } from './roomlight.js?v=20261229084926';
+import { makeHair } from './hair.js?v=20261229084926';
+import { makeTie } from './tie.js?v=20261229084926';
+import { makeStance, STAND } from './stance.js?v=20261229084926';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229084926';
+import { makeGait, JOG } from './gait.js?v=20261229084926';
+import { makeEyes } from './eyes.js?v=20261229084926';
+import { makeReactions } from './reactions.js?v=20261229084926';
+import { makeFeel } from './feel.js?v=20261229084926';
+import { makeUmbrella } from './umbrella.js?v=20261229084926';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261229084926';
+import { PLAIN_LIGHT } from './rooms.js?v=20261229084926';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -66,7 +66,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
   shine(lit, 1);
 
-  let umbrella = null, holds = 0; // her umbrella (umbrella.js), and how far that arm is up
+  let umbrella = null, holds = 0, brolly = null; // her umbrella (umbrella.js), and how far that arm is up
   let intensity = 1, hasTie = false;
   let vrm = null, hair = null, tie = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
@@ -271,6 +271,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     idle = habits.update(dt, { free: habitsFree(), night: h >= 23 || h < 5, mood: scene_.day || '', noTie: !hasTie, small: scene_.small || holds > 0 });
     move = reactions.update(dt, { on: talks, words: voice?.next || null, thinking: scene_.phase === 'thinking', stop: scene_.you, calm: scene_.calm });
     if (space) moveFeel(dt);
+    if (umbrella) lookAtUmbrella();
     while (movesSeen < reactions.log.length) { const e = reactions.log[movesSeen++]; movesAt.push({ name: e[1], take: e[2], at: Date.now() }); if (movesAt.length > 8) movesAt.shift(); } // what she just did, so she can talk about it
   }
   // what the real room does to her: lamps going out, sun in her eyes, a phone in her face (feel.js). It comes on top of everything else
@@ -415,10 +416,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
 
   // Her right hand has the umbrella, so whatever she does with her hands goes to the left one. No big stretch with it either.
   function carryUmbrella(dt, arms) {
-    holds = umbrella.update(dt, !!sit?.now.ride); if (holds < 0.001) return;
+    const u = umbrella.update(dt, !!sit?.now.ride); holds = u.w; brolly = u; if (holds < 0.001) return;
     if (arms.right && arms.right.name !== 'stretch' && !(arms.left?.w > arms.right.w)) arms.left = arms.right;
-    arms.right = { name: 'umbrella', w: holds, dy: Math.sin(t * 0.8) * 0.003, dx: Math.sin(t * 0.53 + 1) * 0.003, bend: Math.sin(t * 0.61) * 0.012 };
+    arms.right = { name: u.name, w: holds, dy: u.dy + Math.sin(t * 0.8) * 0.003, dx: Math.sin(t * 0.53 + 1) * 0.003, bend: Math.sin(t * 0.61) * 0.012 };
   }
+  // while she takes it out she looks down at it, and up as it opens
+  function lookAtUmbrella() { const k = brolly?.look || 0; if (k < 0.01 || move.on) return; const h = brolly.high, m = move = { ...move }; m.pitch += k * (8 - 15 * h); m.turn -= k * (9 - 5 * h); if (k > 0.5) m.gaze = h > 0.5 ? [-4, 4] : [-7, -7]; }
 
   // Eyes jump and then hold, the way real ones do. eyes.js decides where; the numbers are degrees away from you.
   // Seen from above, her upper lids cover her irises and only the whites show. So as the view tilts up she lifts her
