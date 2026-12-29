@@ -1,28 +1,30 @@
 // Where Reina's sounds come from on the Camera page (?space=1): from where she stands in the room, seen from the phone.
-// Quieter when she's far, toward your left or right ear when she's to that side. The browser's own 3D sound does the ears.
+// Quieter when she's far, toward your left or right ear when she's to that side. The far ear gets it a touch later, softer and duller, as real ears do.
+// (The browser's own 3D sound does the same with recorded ears, but holding those took 55 MB, too much for this page on a phone.)
 //   where(): {right, ahead} in metres from the phone, or null while she isn't anywhere yet (then she sounds as on the other pages)
 const NEAR = 1.2, LEAST = 0.35; // metres from which on she gets quieter; how quiet she can get at most, so that she can be understood across a big room
 const WIDE = 1.7; // a phone sees a narrow slice of the room, so an honest angle is hard to hear: it is widened (Shin liked it in the sample of Dec 28 2026)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// how loud she is, how bright, how much the room answers, and the direction she's in, as the ears should have it
+// how loud she is, how bright, and the direction she's in, as the ears should have it
 export function from({ right, ahead }) {
   const far = Math.hypot(right, ahead), a = far > 0.15 ? Math.atan2(right, ahead) : 0, off = Math.abs(a);
   const side = off > 2.2 ? 1.5 * (Math.PI - off) / (Math.PI - 2.2) : Math.min(1.5, off * WIDE); // right behind you she's in the middle again
-  return { gain: clamp((NEAR / Math.max(NEAR, far)) ** 0.65, LEAST, 1), bright: clamp(45000 / Math.max(1, far), 5000, 18000), echo: 0.03 * Math.min(1.6, far / 3), angle: Math.sign(a) * side };
+  return { gain: clamp((NEAR / Math.max(NEAR, far)) ** 0.65, LEAST, 1), bright: clamp(45000 / Math.max(1, far), 5000, 18000), angle: Math.sign(a) * side };
 }
 
+// what one ear gets (0 left, 1 right) of a voice at this angle: how much, how much less of its high end in dB, how many seconds later
+export function ear(angle, i) { const away = Math.max(0, Math.sin(angle) * (i ? -1 : 1)); return { gain: 1 - 0.42 * away, high: -10 * away, late: 0.00066 * away }; }
+
 export function makeHerSound(ctx, where, every = 80) {
-  const into = ctx.createBiquadFilter(), near = ctx.createGain(), pan = ctx.createPanner(), out = ctx.createGain();
-  into.type = 'lowpass'; into.Q.value = 0; into.frequency.value = 18000; pan.panningModel = 'HRTF'; pan.rolloffFactor = 0; pan.positionZ.value = -1;
-  const room = ctx.createConvolver(), wet = ctx.createGain(), dull = ctx.createBiquadFilter(), tail = ctx.createBuffer(2, Math.round(0.4 * ctx.sampleRate), ctx.sampleRate);
-  for (let c = 0, z = 5; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < d.length; i++) { z = z * 16807 % 2147483647; d[i] = (z / 1073741824 - 1) * Math.exp(-i / ctx.sampleRate / 0.09); } }
-  room.buffer = tail; wet.gain.value = 0; dull.frequency.value = 3200;
-  into.connect(near); near.connect(pan); pan.connect(out); into.connect(dull); dull.connect(room); room.connect(wet); wet.connect(out);
+  const into = ctx.createBiquadFilter(), near = ctx.createGain(), both = ctx.createChannelMerger(2), out = ctx.createGain();
+  into.type = 'lowpass'; into.Q.value = 0; into.frequency.value = 18000; into.channelCount = 1; into.channelCountMode = 'explicit';
+  const ears = [0, 1].map((i) => { const late = ctx.createDelay(0.01), dim = ctx.createBiquadFilter(), g = ctx.createGain(); dim.type = 'highshelf'; dim.frequency.value = 1800; near.connect(late); late.connect(dim); dim.connect(g); g.connect(both, 0, i); return { late, dim, g }; }); // left, right
+  into.connect(near); both.connect(out);
   let gain = 1; const to = (p, x) => p.setTargetAtTime(x, ctx.currentTime, 0.07); // glides, so that it never clicks
   function look() {
-    let w = null; try { w = where(); } catch (_) {} const s = w && Number.isFinite(w.right + w.ahead) ? from(w) : { gain: 1, bright: 18000, echo: 0, angle: 0 };
-    gain = s.gain; to(near.gain, gain); to(into.frequency, Math.min(s.bright, ctx.sampleRate * 0.45)); to(wet.gain, s.echo); to(pan.positionX, Math.sin(s.angle)); to(pan.positionZ, -Math.cos(s.angle));
+    let w = null; try { w = where(); } catch (_) {} const s = w && Number.isFinite(w.right + w.ahead) ? from(w) : { gain: 1, bright: 18000, angle: 0 };
+    gain = s.gain; to(near.gain, gain); to(into.frequency, Math.min(s.bright, ctx.sampleRate * 0.45)); ears.forEach((e, i) => { const x = ear(s.angle, i); to(e.g.gain, x.gain); to(e.dim.gain, x.high); to(e.late.delayTime, x.late); });
   }
   look(); const timer = every && setInterval(look, every);
   return { in: into, out, look, get gain() { return gain; }, stop() { clearInterval(timer); } }; // gain: how much of her voice reaches the speakers, for telling its echo from you

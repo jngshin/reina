@@ -57,7 +57,7 @@ On the Camera page her light comes from the room itself. `sense.js` reads the ca
 
 She also feels that room (`feel.js`). A lamp going out makes her stop, look up and then at you, with a "Really?" if nobody is talking; she gets darker with the room. Sun in her face makes her squint. A phone closer than about half a metre to her face makes her lean back and give you a look (`NEAR`). None of it happens while she rides in a car. `node tests/feel.mjs` checks it.
 
-On the Camera page her voice comes from where she stands and her shoes are heard on the floor. `sound.js` does both with the browser's 3D sound: quieter when she's far, to the left or right in earbuds, in a take too. Footsteps come from the landings `walk.js` and `beside.js` plan, so each lands with her foot; the Footsteps button turns them off. `onFrame()` in `index.html` knows when one is sounding, so the microphone doesn't take it for you. The step sounds (`sounds/steps.wav`) are made from recordings by Kenney (kenney.nl, CC0). `node tests/sound.mjs` checks where and when.
+On the Camera page her voice comes from where she stands and her shoes are heard on the floor. `sound.js` does both: quieter when she's far, to the left or right in earbuds, in a take too. Footsteps come from the landings `walk.js` and `beside.js` plan, so each lands with her foot; the Footsteps button turns them off. `onFrame()` in `index.html` knows when one is sounding, so the microphone doesn't take it for you. The step sounds (`sounds/steps.wav`) are made from recordings by Kenney (kenney.nl, CC0). `node tests/sound.mjs` checks where and when.
 
 ## Light glasses page
 
