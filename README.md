@@ -55,6 +55,8 @@ The switch at the top (`.views` in `index.html`) goes between the chat page, `?s
 
 On the Camera page her light comes from the room itself. `sense.js` reads the camera's picture about once a second, remembers how bright each direction was, and from that sets where her light comes from, its colour, how bright she is and how her shadow falls. In sunshine the sun's place comes from the time, the position (only if already allowed) and the iPhone's compass; whether she stands in it, from the ground at her feet beside the sky. `node tests/sense.mjs` checks it in pretend rooms. What it found is in the session log under `room.light`.
 
+She also feels that room (`feel.js`). A lamp going out makes her stop, look up and then at you, with a "Really?" if nobody is talking; she gets darker with the room. Sun in her face makes her squint. A phone closer than about half a metre to her face makes her lean back and give you a look (`NEAR`). None of it happens while she rides in a car. `node tests/feel.mjs` checks it.
+
 ## Light glasses page
 
 `lens/` is the version meant for the real Meta Ray-Ban Display, where the 3D model is far too heavy. She is drawn from small pictures filmed from that model: `node tools/glasses/render.mjs` makes them (its top comment says how; run it again whenever her look changes) and `lens/figure.js` puts them together, with her mouth following her words. `figure.js` and the pictures know nothing about web pages or glasses, so an iPhone app could use them too. Only her navy outfit is filmed.
