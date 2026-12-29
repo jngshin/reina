@@ -90,8 +90,8 @@ function build(sha){return builds[sha]=builds[sha]||(async()=>{
  let html=await raw('index.html');const mods=[...new Set([...html.matchAll(/^import .* from '\.\/([a-z-]+\.js)\?v=\d+';?$/gm)].map(m=>m[1]))];
  for(const f of mods){const url=f==='anthropic-sdk.js'?new URL('./'+f,location.href).href:URL.createObjectURL(new Blob([await raw(f)],{type:'text/javascript'}));
   html=html.replace(new RegExp("from '\\./"+f.replace('.','\\.')+"\\?v=\\d+'"),()=>"from '"+url+"'")}
- const end='if(!client)openSetup();else loadEars();',bill='function bill(model,u){';
- if(html.split(end).length!==2||html.split(bill).length!==2)throw new Error('app layout changed');
+ const end=(html.match(/^if\(!client\)openSetup\(\);else .*loadEars\(\);/m)||[''])[0],bill='function bill(model,u){';
+ if(!end||html.split(end).length!==2||html.split(bill).length!==2)throw new Error('app layout changed');
  html=html.replace(bill,()=>bill+'window.__bill(model,u);').replace(end,()=>`window.__app={get S(){return S},send,parse,save,get cue(){return gameCue},get err(){return lastErr},get hint(){return turnHint}};window.__ready();`);
  const shim=`<script>(${String(function(){
   const P=parent.__practice[window.name];let off=0;const D=Date;
