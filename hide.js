@@ -48,7 +48,7 @@ export function makeHide(note = () => {}) {
   const call = (fn) => (...a) => { try { return fn(...a); } catch (e) { stop('hide', e); } };
   function open() {
     if (worker) return; state = 'opening'; openAt = performance.now(); flag(true);
-    worker = new Worker(new URL('./hide-worker.js?v=20261229032757', import.meta.url), { type: 'module' }); const mine = worker;
+    worker = new Worker(new URL('./hide-worker.js?v=20261229033443', import.meta.url), { type: 'module' }); const mine = worker;
     worker.onerror = (e) => mine === worker && stop('its worker didn’t start', e); worker.onmessage = call(({ data: m }) => {
       if (mine !== worker) return; if (m.error) return stop(m.error, new Error(m.error)); if (m.ready) { state = 'on'; return; }
       const a = asked; asked = null; at = performance.now(); lastMs = Math.round(m.ms); looks++; cost.took(m.ms); if (cost.over) return stop('too slow on this phone');
@@ -66,14 +66,14 @@ export function makeHide(note = () => {}) {
     wear(avatar) { her = avatar; THREE = avatar.THREE; }, forget, shut,
     get on() { return use; }, set on(yes) { use = yes; why = ''; cost = makeCost(); state = 'off'; try { if (yes) localStorage.removeItem(TRIED); else localStorage[TRIED] = JSON.stringify({ no: 1 }); } catch (_) {} if (!yes) { shut(); state = 'off'; forget(); } },
     get log() { return { state: !use ? 'switched off' : state, why, ms: lastMs, looks, rest: cost.rest, fit: from }; },
-    // Once for every picture, just before she's drawn. can: it makes sense now. o: {feed, size, points: () => [[u, v, metres ahead]]}
+    // Once for every picture, just before she's drawn. can: it makes sense now. dark: the lights are out, and what it saw before still stands. o: {feed, size, dark, points: () => [[u, v, metres ahead]]}
     step: call((dt, can, o) => {
       const t = performance.now(), c = her.camera, m = c.matrixWorld.elements; if (use && !why) { if (can && !worker && t - at > 1500) open(); if (state === 'on') cost.step(dt, !!asked); }
       for (const s of sheets) { // over the last look, or away
         const u = s.u; u.on.value += Math.sign(s.to - u.on.value) * Math.min(Math.abs(s.to - u.on.value), dt / 0.3); s.o.visible = can && u.on.value > 0.01; if (!s.eye) continue;
         u.size.value = s.size / o.size; const way = Math.hypot(...s.eye.at.map((x, i) => x * u.size.value - c.position.getComponent(i))); u.moved.value = Math.min(1, way / 0.12); const ch = her.sitting || her.seating ? her.chair : null; u.gap.value = ch ? 0.45 : 0.28; u.seat.value.set(ch?.x || 0, ch?.z || 0, ch ? 1 : 0);
       }
-      if (!can || state !== 'on' || asked || t - at < Math.max(350, lastMs * 0.8) * cost.rest) return;
+      if (!can || o.dark || state !== 'on' || asked || t - at < Math.max(350, lastMs * 0.8) * cost.rest) return;
       const s = sheets[front], e = s?.eye; if (e && s.to && t - e.t < 2500 && Math.hypot(...e.at.map((x, i) => x * s.size / o.size - c.position.getComponent(i))) < 0.06 && m[8] * e.m[8] + m[9] * e.m[9] + m[10] * e.m[10] > 0.9986) return; // still the same view, within 3 degrees
       const f = o.feed, w = f.videoWidth || f.width, h = f.videoHeight || f.height, k = Math.min(w / W, h / H), p = c.projectionMatrix.elements; if (!w) return;
       const q = c.position, a = asked = { t, size: o.size, at: [q.x, q.y, q.z], m: [...m], turn: [0, 4, 8, 1, 5, 9, 2, 6, 10].map((i) => m[i]), p: [p[0], p[5], p[8], p[9]] };
