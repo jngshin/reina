@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261229040800';
-import { makeSpace } from './space.js?v=20261229040800';
+import { makeFire } from './fire.js?v=20261229054923';
+import { makeSpace } from './space.js?v=20261229054923';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -38,7 +38,7 @@ const PLACE = ROOM ? 'reina.studio.place' : 'reina.film.place';
 // x: her middle; y: where she ends at the bottom; u: size, as pixels per 0.65 m of her; body: as view.zoom. All in the 1080 x 1920 film.
 // In her room y is where her picture starts at the top, and she always reaches the bottom of the frame.
 const START = ROOM ? { x: 540, y: 0, u: 1920, body: 1 } : { x: 715, y: 1680, u: 640, body: 1.2 }, CHEST = { x: 743, y: 1460, u: 528, body: 0.8 }; // Shin picked waist up as the start
-const SAFE = { bottom: 1580, left: 56, right: 950 }; // what TikTok, Reels and Shorts leave uncovered, roughly
+const SAFE = { bottom: 1248, left: 56, right: 888 }; // what TikTok, Reels and Shorts leave uncovered, by their own ad templates: the description covers the bottom 35%, the buttons the right 192
 const place = { ...START };
 const FEET = 2.55; // the body value that reaches her shoes
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -183,11 +183,11 @@ export function startHud(app) {
     if (worn) { const m = INLENS.s / BOX.s, h0 = u * m * body; k *= m; u *= m; x = INLENS.x + (x - BOX.x) * m; y = INLENS.y + (y - BOX.y) * m; // the same spot, seen inside the lens
       const f = Math.min(1, (LENS.h - 90) / h0); u *= f; x = clamp(x, LENS.x + 0.3 * u, LENS.x + LENS.w - 0.5 * u); y = clamp(y, LENS.y + 60 + u * body, LENS.y + LENS.h - 24); }
     const h = u * body, w = u * WIDE, top = y - h, half = u * (body > 1 ? 0.35 : 0.3), L = worn ? LENS.x + 70 : SAFE.left, R = worn ? LENS.x + LENS.w - 60 : SAFE.right, gap = 26 * k / 1.6;
-    const left = x - half - gap - L, right = R - (x + half + gap), full = WORDS.width * k, need = 210 * k, rows = WORDS.max * WORDS.line * k;
+    const left = x - half - gap - L, right = R - (x + half + gap), full = WORDS.width * k, need = 180 * k, wide = Math.min(full * 1.5, R - L), rows = WORDS.max * WORDS.line * k;
     // beside her where there's room, below where she raises a hand; else under her, else over her head
     const words = Math.max(left, right) >= need ? (left >= right || left >= full
-      ? { align: 'right', x: x - half - gap, width: Math.min(full, left) } : { align: 'left', x: x + half + gap, width: Math.min(full, right) }) : { align: 'center', x: clamp(x, L + full / 2, R - full / 2), width: Math.min(full * 1.5, R - L) };
-    words.y = words.align !== 'center' ? Math.min(top + Math.max(u * clamp(body - 0.16, 0.5, 1.1), rows + 10 * k), (worn ? LENS.y + LENS.h - 60 : SAFE.bottom)) : y + rows + 20 < (worn ? LENS.y + LENS.h - 40 : SAFE.bottom) ? y + rows : top - 14 * k;
+      ? { align: 'right', x: x - half - gap, width: Math.min(full, left) } : { align: 'left', x: x + half + gap, width: Math.min(full, right) }) : { align: 'center', x: clamp(x, L + wide / 2, R - wide / 2), width: wide };
+    words.y = words.align !== 'center' ? Math.min(top + Math.max(u * clamp(body - 0.16, 0.5, 1.1), rows + 10 * k), (worn ? LENS.y + LENS.h - 60 : SAFE.bottom)) : y + rows + 20 < (worn ? LENS.y + LENS.h - 40 : SAFE.bottom) ? y + rows : Math.min(top - 14 * k, worn ? LENS.y + LENS.h - 60 : SAFE.bottom);
     words.over = words.align === 'center';
     return { x: x - w / 2, y: top, w, h, k, light: [x + u * 0.27, top + u * 0.03], words };
   }
