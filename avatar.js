@@ -3,22 +3,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261228021456';
-import { makeHabits } from './habits.js?v=20261228021456';
-import { makeHands, makeTalk } from './hands.js?v=20261228021456';
-import { makeCreases } from './creases.js?v=20261228021456';
-import { makeMouth, EXTRA } from './mouth.js?v=20261228021456';
-import { makeLayers } from './layers.js?v=20261228021456';
-import { makeRoomLight } from './roomlight.js?v=20261228021456';
-import { makeHair } from './hair.js?v=20261228021456';
-import { makeTie } from './tie.js?v=20261228021456';
-import { makeStance, STAND } from './stance.js?v=20261228021456';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261228021456';
-import { makeGait, JOG } from './gait.js?v=20261228021456';
-import { makeEyes } from './eyes.js?v=20261228021456';
-import { makeReactions } from './reactions.js?v=20261228021456';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261228021456';
-import { PLAIN_LIGHT } from './rooms.js?v=20261228021456';
+import { SHAPES } from './lipsync.js?v=20261229021729';
+import { makeHabits } from './habits.js?v=20261229021729';
+import { makeHands, makeTalk } from './hands.js?v=20261229021729';
+import { makeCreases } from './creases.js?v=20261229021729';
+import { makeMouth, EXTRA } from './mouth.js?v=20261229021729';
+import { makeLayers } from './layers.js?v=20261229021729';
+import { makeRoomLight } from './roomlight.js?v=20261229021729';
+import { makeHair } from './hair.js?v=20261229021729';
+import { makeTie } from './tie.js?v=20261229021729';
+import { makeStance, STAND } from './stance.js?v=20261229021729';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261229021729';
+import { makeGait, JOG } from './gait.js?v=20261229021729';
+import { makeEyes } from './eyes.js?v=20261229021729';
+import { makeReactions } from './reactions.js?v=20261229021729';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261229021729';
+import { PLAIN_LIGHT } from './rooms.js?v=20261229021729';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -55,10 +55,12 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   let lit = PLAIN_LIGHT, litFor = 0;
   const hue = new THREE.Color(), spot = new THREE.Vector3();
   const roomLight = makeRoomLight(THREE);
+  let sun = null; const cast = { from: new THREE.Vector3(0.05, 1, 0.07).normalize(), dark: 0.3, soft: 1 }; // her shadow in a real room: where its light comes from, how dark, how soft (sense.js)
   function shine(l, k) {
     roomLight.shine(l.fall, k);
     for (const n in lamps) { const [c, power, at] = l[n], o = lamps[n]; o.color.lerp(hue.set(c), k); o.intensity += (power - o.intensity) * k; o.position.lerp(spot.set(...at), k); }
     const [up, down, power] = l.hemi; sky.color.lerp(hue.set(up), k); sky.groundColor.lerp(hue.set(down), k); sky.intensity += (power - sky.intensity) * k;
+    if (sun && l.cast) { const c = l.cast; cast.from.lerp(spot.set(...c.from), k).normalize(); cast.dark += (c.dark - cast.dark) * k; cast.soft += (c.soft - cast.soft) * k; }
   }
   shine(lit, 1);
 
@@ -577,7 +579,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
      She always stays at the middle of her own scene, where her hair, light and hands are worked out, and the camera moves
      around her instead: rig holds the camera, shifted by where she stands. Only her turning is real turning. */
   const spotNow = { x: 0, z: 0, h: 0 }, rig = new THREE.Object3D(), you = new THREE.Vector3(), aside = new THREE.Vector3();
-  let sun = null, floor = null, feetDark = [], onSeat = null, underLegs = null;
+  let floor = null, feetDark = [], onSeat = null, underLegs = null;
   // Once the graphics chip has her pictures, the unpacked copies beside them are only weight.
   function freePictures() {
     const all = new Set(), add = (t) => { if (t?.isTexture && t.image instanceof HTMLImageElement) all.add(t); };
@@ -585,15 +587,26 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     for (const t of all) renderer.initTexture(t);
     for (const t of all) t.source.data = null;
   }
+  // a soft light's shadow is darkest at her feet and fades along its way; the sun's stays dark to the end
+  const fades = { value: 1 };
+  function fadeShadow(m) {
+    m.onBeforeCompile = (s) => { s.uniforms.fades = fades; s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 onFloor;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  onFloor = ( modelMatrix * vec4( position, 1.0 ) ).xz;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 onFloor; uniform float fades;\nvoid main() {').replace(/}\s*$/, '  gl_FragColor.a *= 1.0 - fades * 0.85 * smoothstep( 0.25, 1.5, length( onFloor ) );\n}'); };
+  }
+  function castShadow() {
+    const f = cast.from, up = Math.max(0.24, f.y), long = Math.min(4, 1.7 * Math.hypot(f.x, f.z) / up), way = Math.atan2(-f.x, -f.z), side = 2.2 + long; // long: from her feet to its end
+    sun.target.position.set(0, 0.8, 0); sun.position.set(f.x, up, f.z).normalize().multiplyScalar(3).add(sun.target.position); sun.shadow.radius = 2 + 5 * cast.soft + 2 * cast.soft * Math.min(1, long); fades.value = cast.soft;
+    floor.position.set(Math.sin(way) * long / 2, 0, Math.cos(way) * long / 2); floor.scale.set(side, side, 1);
+  }
   function enterSpace() {
     freePictures();
     scene.add(rig); rig.add(camera); walker = space.makeWalk(stance.rest()); jogger = space.makeWalk(stance.rest(), JOG); findSkirt();
-    // her shadow on the real floor: a soft one from a ceiling light, and a dark touch under each shoe
+    // her shadow on the real floor, from wherever the room's light comes (a ceiling light, until that's known), and a dark touch under each shoe
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
-    sun = new THREE.DirectionalLight(0xffffff, 0); sun.position.set(0.16, 3, 0.2); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.radius = 7; sun.shadow.blurSamples = 12; sun.shadow.bias = -0.004;
-    Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.3, bottom: -1.1, near: 0.5, far: 5 }); scene.add(sun, sun.target);
+    sun = new THREE.DirectionalLight(0xffffff, 0); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.radius = 7; sun.shadow.blurSamples = 12; sun.shadow.bias = -0.004;
+    Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.1, near: 0.5, far: 9 }); scene.add(sun, sun.target);
     vrm.scene.traverse((o) => { if (o.isMesh && !/face/i.test([].concat(o.material)[0]?.name || '')) o.castShadow = true; });
-    floor = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.renderOrder = -2; scene.add(floor);
+    floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false })); fadeShadow(floor.material); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.renderOrder = -2; scene.add(floor);
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; const f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(0.45, 'rgba(0,0,0,.55)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
     const dark = new THREE.CanvasTexture(c), patch = (w, h, o) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: dark, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2; m.renderOrder = -1; m.position.y = 0.002; scene.add(m); return m; };
     feetDark = ['left', 'right'].map((s) => [bone(s + 'Foot'), patch(0.17, 0.36, 0.6), 0.6]); onSeat = patch(0.56, 0.62, 0); underLegs = patch(0.55, 0.6, 0);
@@ -707,9 +720,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   function frame(dt) {
     if (!vrm) return;
     if (after && !trip && !sit) { const next = after; after = null; walkTo(...next); }
-    lastDt = Math.min(dt, 0.1); step(lastDt); roomLight.live(t);
+    lastDt = Math.min(dt, 0.1); step(lastDt); roomLight.live(t, camera); castShadow();
     // on a seat her shadow falls on that, and only a soft one from her legs reaches the floor: the ceiling light's own would lie across the front of a couch
-    const on = sit && chair && !sit.now.squat && !sit.now.ride ? smooth01(sit.now.low * 1.4) : 0, sx = Math.sin(spotNow.h), sz = Math.cos(spotNow.h); floor.material.opacity = 0.3 * (1 - on); onSeat.visible = underLegs.visible = on > 0.02;
+    const on = sit && chair && !sit.now.squat && !sit.now.ride ? smooth01(sit.now.low * 1.4) : 0, sx = Math.sin(spotNow.h), sz = Math.cos(spotNow.h); floor.material.opacity = cast.dark * (1 - on); onSeat.visible = underLegs.visible = on > 0.02;
     if (on > 0.02) { onSeat.position.set(-sx * 0.33, sit.now.height + 0.004, -sz * 0.33); underLegs.position.set(sx * 0.02, 0.003, sz * 0.02); onSeat.rotation.y = underLegs.rotation.y = spotNow.h; onSeat.material.opacity = 0.6 * on; underLegs.material.opacity = 0.34 * on; }
     floor.visible = !sit?.now.ride; feetDark.forEach(([b, m, o]) => { m.visible = floor.visible;  b.getWorldPosition(you); b.getWorldDirection(lookWay); const high = Math.max(0, you.y - 0.09); m.rotation.y = Math.atan2(lookWay.x, lookWay.z); m.position.x = you.x + Math.sin(m.rotation.y) * 0.045; m.position.z = you.z + Math.cos(m.rotation.y) * 0.045; m.material.opacity = o * Math.max(0, 1 - high * 9); });
     renderer.render(scene, camera);
