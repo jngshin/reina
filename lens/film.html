@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reina: record a video</title>
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="description" content="Records what you see through the glasses, with Reina in it and both voices.">
+<meta name="mrbd-web-app-capable" content="yes">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font:500 24px/1.35 Inter,system-ui,sans-serif}
+#her,#sheet{position:fixed;inset:0;margin:auto;width:min(100vw,600px);height:min(100vh,600px);border:0;box-sizing:border-box}
+#mark{position:fixed;z-index:1;top:max(14px,50vh - 286px);left:0;right:0;margin:auto;width:min(100vw,600px);box-sizing:border-box;padding:0 26px;pointer-events:none;color:#ffab9c}
+#sheet{z-index:2;background:#000;padding:34px 30px}#sheet[hidden]{display:none}#sheet h1{font-size:32px;margin:0 0 10px}#sheet p{margin:0 0 20px;color:#d8d2ca}
+#sheet button{display:block;width:100%;min-height:62px;margin:0 0 12px;font:600 25px Inter,system-ui,sans-serif;color:#ffd68c;background:#000;border:2px solid #7a6540;border-radius:14px}#sheet button:focus{outline:0;border-color:#fff;color:#fff;background:#3a2f1c}
+</style>
+</head>
+<body>
+<iframe id="her" src="./" title="Reina" allow="camera; microphone; geolocation; autoplay; screen-wake-lock"></iframe>
+<div id="mark" role="status"></div>
+<section id="sheet" hidden role="dialog" aria-labelledby="head"><h1 id="head"></h1><p id="say" aria-live="polite"></p><div id="row"></div></section>
+<script type="module" src="film.js?v=20261230030619"></script>
+</body>
+</html>
