@@ -1,8 +1,9 @@
 // Reina's umbrella: clear vinyl, so that her face and hair still show from above and she stays lit. It hangs on the bone of her
 // right hand, which avatar.js holds still in the GRIP pose, and unfolds by itself once the hand is up.
-import { POSES } from './hands.js?v=20261230031203';
+import { POSES } from './hands.js?v=20261230032030';
 
 const RIBS = 8, STEPS = 9, PART = 4; // points along a rib, and between two ribs
+const BEND = 1.12; // how far a rib turns from the middle to its tip, in radians
 const R = 0.5, DROP = 0.2, POLE = 0.76, SHORT = 0.25, HANDLE = 0.05; // metres: half its width, how deep it is, the pole above her hand, drawn out and pushed together, and what is below it
 const GRIP = { in: 0.02, out: -0.01 }, THICK = 0.0098; // where the handle runs in her closed hand, from the knuckles, and how thick it is
 const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -50,7 +51,7 @@ export function makeUmbrella(THREE, vrm) {
   const skin = new THREE.Mesh(cover, vinyl); rain = new THREE.Mesh(cover, drops); skin.renderOrder = 8; rain.renderOrder = 9; rain.visible = false; skin.userData.clear = rain.userData.clear = true; top.add(skin, rain); // clear: throws no shadow
   const ribs = Array.from({ length: RIBS }, () => { const g = new THREE.BufferGeometry(), p = new Float32Array((STEPS + 1) * 3 * 3), ix = []; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); for (let i = 0; i < STEPS; i++) for (let j = 0; j < 3; j++) { const a = i * 3 + j, b = i * 3 + (j + 1) % 3; ix.push(a, b, a + 3, b, b + 3, a + 3); } g.setIndex(ix); const m = new THREE.Mesh(g, white); top.add(m); return g; });
   // out: 0 folded to 1 open
-  const BEND = 1.12, ribLong = R * 1.12; // BEND: how far a rib turns from the middle to its tip, in radians
+  const ribLong = R * 1.12;
   function rib(i, out, L) { const u = i / STEPS, a = u * BEND, r = R * Math.sin(a) / Math.sin(BEND), y = -DROP * (1 - Math.cos(a)) / (1 - Math.cos(BEND)); return [0.006 + (r - 0.006) * out + 0.012 * u * (1 - out), y * out - u * L * (1 - out)]; }
   let shape = -1, size = 0;
   unfold = (out, len) => {
@@ -67,9 +68,11 @@ export function makeUmbrella(THREE, vrm) {
   /* taking it out: her hand brings it from behind her back, folded short, to the front; a little dip; then the pole shoots out,
      the cover springs open a touch too far, and she lowers it to where she holds it. Putting it away is the same, calmer, backwards.
      Each runs to its end before the next one starts. */
-  const OPEN = 2.7, SHUT = 2.3; let on = false, up = false, t = 9, wet = 0, rainy = false; const now = { w: 0, name: 'umbrella', dy: 0, look: 0, high: 0 };
+  const OPEN = 2.7, SHUT = 2.3; let on = false, up = false, t = 9, wet = 0, rainy = false, spread = false; const now = { w: 0, name: 'umbrella', dy: 0, look: 0, high: 0 };
   return {
     set(v) { on = !!v; if (on && !unfold) build(); }, rain(v) { rainy = !!v; }, get on() { return on; },
+    // where it keeps the rain off, while it's open (shower.js)
+    get cover() { if (!spread || !all.visible) return null; top.updateWorldMatrix(true, false); return { m: top.matrixWorld, r: R, top: (r) => -DROP * (1 - Math.cos(Math.asin(Math.min(1, r / R) * Math.sin(BEND)))) / (1 - Math.cos(BEND)) }; },
     // hide: no room for it right now (in the car). Gives what her arm does: how far up it is (w), its pose, a dip (dy), and how much
     // she looks at the umbrella (look), or up at it (high).
     update(dt, hide) {
@@ -84,7 +87,7 @@ export function makeUmbrella(THREE, vrm) {
         out = 1 - smooth(0.2, 0.7, t); len = POLE - (POLE - SHORT) * smooth(0.7, 1.05, t); now.look = smooth(0.1, 0.4, t) * (1 - smooth(1.3, 1.7, t)); now.high = 1 - smooth(0.45, 0.8, t);
       }
       const there = up ? smooth(0.02, 0.2, t) : 1 - smooth(2.05, 2.25, t); all.visible = there > 0.02; if (!all.visible) return now; // it comes and goes behind her back
-      pole.scale.setScalar(there); top.scale.setScalar(there); long.scale.y = len + HANDLE; long.position.y = (len - HANDLE) / 2; top.position.y = len * there; unfold(out, len);
+      pole.scale.setScalar(there); top.scale.setScalar(there); long.scale.y = len + HANDLE; long.position.y = (len - HANDLE) / 2; top.position.y = len * there; unfold(out, len); spread = out > 0.85;
       wet += ((rainy && out > 0.9 ? 1 : 0) - wet) * (1 - Math.exp(-dt / (out > 0.9 ? 2.5 : 0.15))); drops.opacity = wet; rain.visible = wet > 0.02;
       return now;
     },
