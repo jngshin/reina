@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261230063553';
-import { makeSpace } from './space.js?v=20261230063553';
+import { makeFire } from './fire.js?v=20261230063912';
+import { makeSpace } from './space.js?v=20261230063912';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
