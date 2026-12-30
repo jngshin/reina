@@ -7,7 +7,7 @@ export function openSettings(o) {
   at = 0; box = document.createElement('section'); box.id = 'settings'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Settings');
   box.style.cssText = 'position:fixed;z-index:3;top:max(0px,50vh - 300px);left:0;right:0;margin:auto;width:min(100vw,600px);box-sizing:border-box;padding:10px 20px 0;background:#000;color:#fff;font:500 25px/1.3 Inter,system-ui,sans-serif';
   document.body.append(box);
-  const loud = () => Math.round(Math.log2(+localStorage.getItem('reina.vol') || 1) * 2) + 5;
+  const loud = () => Math.round(Math.log2(+localStorage.getItem('reina.vol') || 2) * 2) + 5;
   const value = (k) => k === 'close' || k === 'film' ? '' : k === 'volume' ? '●'.repeat(loud()) + '○'.repeat(9 - loud()) : o.off[k] ? 'Off' : 'On';
   const draw = () => { box.replaceChildren(...ROWS.map(([k, name], i) => {
     const b = document.createElement('div'); b.dataset.k = k; b.setAttribute('role', 'button'); b.setAttribute('aria-current', i === at);
