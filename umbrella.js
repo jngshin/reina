@@ -1,6 +1,6 @@
 // Reina's umbrella: clear vinyl, so that her face and hair still show from above and she stays lit. It hangs on the bone of her
 // right hand, which avatar.js holds still in the GRIP pose, and unfolds by itself once the hand is up.
-import { POSES } from './hands.js?v=20261230025922';
+import { POSES } from './hands.js?v=20261230030942';
 
 const RIBS = 8, STEPS = 9, PART = 4; // points along a rib, and between two ribs
 const R = 0.5, DROP = 0.2, POLE = 0.76, SHORT = 0.25, HANDLE = 0.05; // metres: half its width, how deep it is, the pole above her hand, drawn out and pushed together, and what is below it

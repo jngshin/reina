@@ -60,7 +60,7 @@ export async function placesNear(at) {
 export async function addressOf(at) {
   const j = await getJSON(OSM + '?' + new URLSearchParams({ format: 'jsonv2', lat: at.lat, lon: at.lon, zoom: 17, 'accept-language': 'en' }));
   const a = j.address || {}, city = a.city || a.town || a.village || a.county || '';
-  return { street: a.road || a.pedestrian || '', area: a.neighbourhood || a.suburb || '', city, country: a.country || '' };
+  return { street: a.road || a.pedestrian || '', area: a.neighbourhood || a.suburb || '', city, country: a.country || '', zip: a.postcode || '' };
 }
 // The article with exactly this title (redirects count). A near match could be another place, so none is better.
 export async function article(title) {
