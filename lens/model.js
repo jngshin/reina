@@ -5,7 +5,7 @@ import { open } from './small/body.js';
 
 const LEAD = 0.16; // how much further the picture reaches on the left, where her raised hand goes; hud.js puts it in its place
 // size: points on the lens; she is drawn half as sharp again. voice(): what she is saying now, or null. scene(): {phase, you, ...}, as in index.html.
-export function makeModel({ size = 264, voice = () => null, scene = () => ({}) }) {
+export function makeModel({ size = 336, voice = () => null, scene = () => ({}) }) {
   const canvas = document.createElement('canvas'); canvas.lead = LEAD; canvas.height = size * 1.5; canvas.width = Math.round(size * 1.5 * (1 + LEAD)); document.createElement('div').append(canvas);
   window.reinaVoice = voice; window.reinaScene = scene;
   const api = { canvas, ready: false, avatar: null, async load(data, key) {
