@@ -19,6 +19,7 @@ export const UMBRELLA = {
 const ASKS = /\b(?:is|was|will|does|do|did|gonna|going to|think|know|see|look|hear|supposed to)\b[^.?!]*\b(?:rain\w*|pour(?:ing)?(?! (?:me|you|a|the|some|out|it|over|in))|drizzl\w*|storm\w*|shower(?:s|ing)(?! (?:me|you)))\b|\b(?:how'?s|what'?s|how is|what is|what about|check)\b[^.?!]*\b(?:weather|forecast|outside)\b|\b(?:need|bring|take|wear) (?:an |my |the |a )?(?:umbrella|rain ?coat|jacket)\b[^.!]*\?|\b(?:rain\w*|weather|forecast)\b[^.!]*\?/i;
 // they tell her it rains. "It's not raining" and "if it rains" don't
 const TELLS = /\b(?:it'?s|it is|it started|it'?s started|started|we'?re getting|look at (?:this|that|the|all)|love (?:this|the)|this) (?:\w+ ){0,3}(?:rain(?:ing)?|pouring|drizzl\w+|storm(?:ing)?|downpour)\b|\bstuck in the rain\b/i, NOT = /\b(?:not|never|isn'?t|stopped|if|when|tomorrow|yesterday|last|movie|song|used to|would|later)\b|\?/i, STOPPED = /\b(?:it'?s not|it isn'?t|it'?s stopped|it stopped|stopped|no longer|not even|not) (?:\w+ )?(?:rain|pour|drizzl)\w*/i;
+const HARD = /\b(?:pouring|downpour|heavy|hard|storm(?:ing)?|crazy|insane)\b/i;
 export const asksRain = (t) => ASKS.test(t || ''), tellsRain = (t) => (STOPPED.test(t || '') ? 'no' : TELLS.test(t || '') && !NOT.test(t || '') ? 'yes' : '');
 
 const WET = /\b(?:rain|drizzle|showers?|thunderstorms?|t-?storms?)\b/i, MIN = 60e3;
@@ -54,7 +55,7 @@ const alike = (a, b) => { const w = (s) => new Set(s.toLowerCase().match(/[a-z']
    eyes(), photo(), ask({sys, prompt, schema, photo}), live(), free(), quiet(), speak(text, mood): as in cook.js
    may()       whether this is a moment for a remark of her own; onRain(on): it started or stopped */
 export function createRain({ S, save, get, place, eyes, photo, ask, live, free, quiet, speak, may = () => true, onRain = () => {}, log = () => {}, err = () => {}, now = Date.now }) {
-  let sky = null, skyAt = 0, asking = null, seen = null, looking = null, looks = 0, nextLook = 0, told = null, lost = false, clock = 0, since = 0, held = null, saidAt = 0, count = 0, was = false; const said = [];
+  let sky = null, skyAt = 0, asking = null, seen = null, looking = null, looks = 0, nextLook = 0, told = null, lost = false, clock = 0, since = 0, held = null, saidAt = 0, count = 0, was = 'false 0', sure = 0, inside = 0; const said = [];
   const fresh = (x, ms) => (x && now() - x.at < ms ? x : null);
   // the area's own addresses are kept for half a day, so most checks are two small requests
   async function weather(force, may) {
@@ -74,7 +75,7 @@ export function createRain({ S, save, get, place, eyes, photo, ask, live, free, 
     looking = (async () => { const t0 = now(); try {
       const p = await photo(); if (!p) return null; looks++;
       const r = await ask({ sys: EYES, schema: LOOK, photo: p, prompt: `The weather service for the area says: ${sky?.station ? sky.station.text || 'no rain' : 'nothing known'}.\nReina said about the rain before: ${said.slice(-5).map((x) => `"${x}"`).join(' ') || 'nothing'}` });
-      seen = { at: t0, rain: r.rain, outside: r.outside, what: String(r.seen || '').slice(0, 120), say: r.rain === 'falling' ? String(r.say || '').trim().slice(0, 200) : '' }; if (r.outside && r.rain === 'none' && told?.rain && t0 - told.at > 3 * MIN) told = null; log({ at: new Date(t0).toISOString(), look: r.rain, outside: r.outside, seen: seen.what, ms: now() - t0 }); return seen;
+      seen = { at: t0, rain: r.rain, outside: r.outside, what: String(r.seen || '').slice(0, 120), say: r.rain === 'falling' ? String(r.say || '').trim().slice(0, 200) : '' }; if (r.outside && r.rain === 'none' && told?.rain && t0 - told.at > 3 * MIN) told = null; log({ at: new Date(t0).toISOString(), look: r.rain, outside: r.outside, seen: seen.what, ms: now() - t0 }); inside = r.outside ? 0 : inside + 1; if (r.rain === 'falling') sure = now(); else if (!(told?.at > t0) && (r.outside && r.rain === 'none' || inside > 1)) sure = 0; return seen;
     } catch (e) { err('rain look', e); return null; } finally { looking = null; } })(); return looking;
   }
   // how she knows it rains: 'seen', 'told', 'station' or ''. What they say wins, then her own eyes, then the station
@@ -82,7 +83,10 @@ export function createRain({ S, save, get, place, eyes, photo, ask, live, free, 
     const t = fresh(told, 30 * MIN), e = fresh(seen, 6 * MIN); if (t && (!e || t.at >= e.at || e.rain !== 'falling')) return t.rain ? e?.rain === 'falling' ? 'seen' : 'told' : '';
     if (e?.rain === 'falling') return 'seen'; if (e?.outside && e.rain === 'none') return ''; return fresh(sky, 40 * MIN)?.rain ? 'station' : '';
   }
-  const turn = () => { const on = !!how(); if (on !== was) { was = on; onRain(on); } return on; };
+  // How hard it falls right where they are, 0 for not: that's what is drawn in front of her, so a station a few miles off isn't enough.
+  // They said so or a photo showed it, in the last 45 minutes, and since then nobody said it stopped, no photo showed it dry, and no two in a row showed a room.
+  const falls = () => { const s = fresh(sky, 40 * MIN)?.station; return !sure || now() - sure > 45 * MIN && !s?.rain ? 0 : told?.hard || s?.hard ? 1.5 : s?.light ? 0.65 : 1; };
+  const turn = () => { const on = !!how(), f = falls(); if (on + ' ' + f !== was) { was = on + ' ' + f; onRain(on, f); } return on; };
   function tick() {
     turn(); if (!live()) { held = null; since = 0; return; } const t = now(); since ||= t; weather();
     const wet = sky?.rain || fresh(told, 30 * MIN)?.rain || sky?.hours?.wet; // no photo for nothing: only when rain is about, or when nobody could say
@@ -95,10 +99,10 @@ export function createRain({ S, save, get, place, eyes, photo, ask, live, free, 
   }
   const hour = (at) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric' });
   return {
-    start() { clock ||= setInterval(tick, 1000); }, stop() { clearInterval(clock); clock = 0; }, tick, weather, look, how, get on() { return !!how(); },
+    start() { clock ||= setInterval(tick, 1000); }, stop() { clearInterval(clock); clock = 0; }, tick, weather, look, how, get on() { return !!how(); }, get falls() { return falls(); },
     // one message from them, before she answers it
     async turn(t) {
-      const x = tellsRain(t); if (x) { told = { at: now(), rain: x === 'yes' }; saidAt = Math.max(saidAt, now() - AGAIN + 60e3); held = null; if (x === 'yes') nextLook = Math.min(nextLook, now() + 1500); turn(); }
+      const x = tellsRain(t); if (x) { told = { at: now(), rain: x === 'yes', hard: HARD.test(t) }; sure = x === 'yes' ? now() : 0; inside = 0; saidAt = Math.max(saidAt, now() - AGAIN + 60e3); held = null; if (x === 'yes') nextLook = Math.min(nextLook, now() + 1500); turn(); }
       if (!asksRain(t)) return; held = null; saidAt = now();
       await Promise.race([Promise.all([weather(true, true), looks < LOOKS + 6 && !fresh(seen, 25e3) && eyes() ? look() : null]), new Promise((r) => setTimeout(r, 6500))]); turn();
     },
