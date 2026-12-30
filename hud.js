@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261230064506';
-import { makeSpace } from './space.js?v=20261230064506';
+import { makeFire } from './fire.js?v=20261230203132';
+import { makeSpace } from './space.js?v=20261230203132';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -214,10 +214,11 @@ export function startHud(app) {
     for (const l of room.glow) if (l.air) { const d = l.size / 100 * w; g.globalAlpha = l.air * waver(l, s); g.drawImage(l.c, x + l.x / 100 * w - d / 2, y + l.y / 100 * h - d / 2, d, d); } g.globalAlpha = 1;
   }
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let marks = () => {}, shade = null;
+  const hers = (paint) => (api.stage ? api.stage.draw(g, paint, W, H) : paint()); // jumping to another device, or gone there (hop.js)
   function inRoom(t) { // nothing but her and the room: no words, no light
     studio(t);
     if (!app.ready()) { g.font = `500 40px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', W / 2, H / 2); return; }
-    const w = place.u * place.body * view.aspect; g.drawImage(app.canvas, place.x - w / 2, place.y, w, H - place.y); air(t);
+    const w = place.u * place.body * view.aspect; hers(() => g.drawImage(app.canvas, place.x - w / 2, place.y, w, H - place.y)); air(t);
     if (room?.img) { if (!shade) { shade = g.createLinearGradient(0, 0, 0, H * 0.24); shade.addColorStop(0, 'rgba(0,0,0,.467)'); shade.addColorStop(1, 'rgba(0,0,0,0)'); } g.globalAlpha = room.shade ?? 1; g.fillStyle = shade; g.fillRect(0, 0, W, H * 0.24); g.globalAlpha = 1; }
   }
   function light(t, [x, y], k) { // listening: a steady dot that breathes; thinking: a turning arc; speaking: three moving bars
@@ -236,7 +237,7 @@ export function startHud(app) {
     if (!app.ready()) { g.font = `500 ${22 * k}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', a.x + a.w / 2, a.y + a.h / 2); }
     light(t, a.light, k);
     const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking); if (app.off?.words) ls = [];
-    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina', app.off ? 'Swipe down for settings' : 'Swipe up for her camera']; if (app.eyes?.()) ls.pop(); see = 0.8; }
+    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina', app.off ? 'Swipe down for settings' : 'Swipe up for her camera']; if (app.eyes?.()) ls.pop(); ls = api.idle || ls; see = 0.8; }
     if (ls.length) { g.globalAlpha = see; g.font = `600 ${WORDS.size * k}px ${FONT}`; g.textAlign = at.align; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
       ls.forEach((l, i) => g.fillText(l, at.x, at.y - (ls.length - 1 - i) * WORDS.line * k)); g.globalAlpha = 1; }
     if (!FILM && hintTill > t && ls.length < 3) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; let l = '', y = 34; for (const w of hint.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > 560) { g.fillText(l, 20, y); y += 26; l = w; if (y > 90) break; } else l = n; } if (y <= 90) g.fillText(l, 20, y); }
@@ -267,7 +268,7 @@ export function startHud(app) {
     const c = space.calm; if (c) { g.translate(W / 2, H / 2); g.scale(c.zoom, c.zoom); g.translate(c.x, c.y); g.rotate(c.roll); g.translate(-W / 2, -H / 2); } // steadied: the room and her together
     const w = f.videoWidth || f.width, h = f.videoHeight || f.height, k = Math.max(W / w, H / h); if (w) g.drawImage(f, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
     const l = space.light(); if (l) app.light(l);
-    if (space.placed) g.drawImage(app.canvas, 0, 0, W, H);
+    if (space.placed) hers(() => g.drawImage(app.canvas, 0, 0, W, H));
   }
   function draw() {
     const t = drawn = performance.now(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -330,6 +331,7 @@ export function startHud(app) {
   pick.onchange = () => { const f = pick.files[0]; pick.value = ''; if (f) app.camera(f); };
   document.body.append(bar, note, pick, zones, panel);
   let bRoom = null;
+  if (ROOM) api.body = { body: () => ({ x: place.x, y: H, top: place.y + 0.04 * place.u }) };
   if (ROOM) { // no camera here; instead, a choice of her rooms
     bCam.remove(); bVid.remove(); bWorn.remove();
     const box = document.createElement('div'); box.className = 'filmPlace filmRooms'; box.hidden = true; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Rooms');
@@ -413,7 +415,7 @@ export function startHud(app) {
     };
     space.on({ frame: draw, state() { if (!space.kind) { card.hidden = false; bar.hidden = true; both('Step into the room'); } }, tap: (h) => { if (h?.on === 'her') { if (busy()) app.interrupt(); else app.talk(); } else if (h) space.go(h.x, h.z); } });
     // api.grow(1.1): a tenth taller, 0.9: a tenth shorter. False when that can't be done
-    api.wear = space.wear; api.photo = space.photo; api.where = space.where; api.steps = space.steps; api.near = space.near; api.grow = (k) => space.grow(k) && (range.value = Math.log2(space.size), true); api.sit = (where) => { const s = space.sitDown(where || (space.head ? 'there' : '')); if (s === 'going') api.tell('Once she sits, she’s locked there. Not quite on the seat? Tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); Object.defineProperty(api, 'wasLost', { get: () => space.wasLost });
+    api.body = { body: space.body, squat: space.squatNow, aloft: space.aloft, front: space.front }; api.ready = () => space.placed && app.ready(); api.wear = space.wear; api.photo = space.photo; api.where = space.where; api.steps = space.steps; api.near = space.near; api.grow = (k) => space.grow(k) && (range.value = Math.log2(space.size), true); api.sit = (where) => { const s = space.sitDown(where || (space.head ? 'there' : '')); if (s === 'going') api.tell('Once she sits, she’s locked there. Not quite on the seat? Tap Move her.'); if (s === 'which') pickSeat(true); return s; }; api.getUp = () => { if (space.squatting) space.squat(false); else if (space.sitting || space.seating) space.getUp(); else return false; return true; }; Object.defineProperty(api, 'sitting', { get: () => space.sitting }); Object.defineProperty(api, 'wasLost', { get: () => space.wasLost });
     let told0 = false; setInterval(() => { const l = space.placed && !space.seat && !space.beside && space.lost; if (l && !told0) api.tell('Lost track of the room. Slow down and point at something with detail on it.'); else if (!l && told0) api.tell(''); told0 = l; }, 300); api.beside = (on) => { if (space.kind !== 'phone' || !space.placed || space.beside === on) return false; space.beside = on; return true; }; // true: that changed something
     api.side = (s) => space.side(s); Object.defineProperty(api, 'onHead', { get: () => space.head }); api.film = (on) => { if (on === (!!rec || wanted)) return false; toggle(true); return true; }; // on: start or stop the recording, asked by voice
     api.room = () => space.log; Object.defineProperty(api, 'riding', { get: () => !!space.seat }); Object.defineProperty(api, 'selfie', { get: () => !!space.seat && space.selfie });
