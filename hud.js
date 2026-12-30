@@ -8,8 +8,8 @@
 //   ?space=1  the same page with her standing in the room the camera sees, life-size (space.js). Nothing of the glasses' look.
 //
 // The display can only add light, so everything here is drawn by adding: her dark parts let the world through.
-import { makeFire } from './fire.js?v=20261230024503';
-import { makeSpace } from './space.js?v=20261230024503';
+import { makeFire } from './fire.js?v=20261230025013';
+import { makeSpace } from './space.js?v=20261230025013';
 const q = new URLSearchParams(location.search);
 const ROOM = q.get('studio') === '1';
 const SPACE = q.get('space') === '1';
@@ -178,7 +178,7 @@ export function startHud(app) {
 
   // where everything goes: her picture, her words and the small light. The glasses page keeps the display's own 600 x 600 layout.
   function layout() {
-    if (!FILM) return { x: HER.x, y: HER.y, w: HER.s, h: HER.s, k: 1, light: [566, 284], words: { align: 'center', x: 300, y: 236, width: 560 } }; // low in the right corner, out of the middle of the view; her words over her head
+    if (!FILM) return { x: HER.x, y: HER.y, w: HER.s, h: HER.s, k: 1, light: [566, app.off?.her ? 566 : 284], words: { align: 'center', x: 300, y: app.off?.her ? 530 : 236, width: 560 } }; // low in the right corner, out of the middle of the view; her words over her head
     let { x, y, u, body } = place, k = BOX.s / D;
     if (worn) { const m = INLENS.s / BOX.s, h0 = u * m * body; k *= m; u *= m; x = INLENS.x + (x - BOX.x) * m; y = INLENS.y + (y - BOX.y) * m; // the same spot, seen inside the lens
       const f = Math.min(1, (LENS.h - 90) / h0); u *= f; x = clamp(x, LENS.x + 0.3 * u, LENS.x + LENS.w - 0.5 * u); y = clamp(y, LENS.y + 60 + u * body, LENS.y + LENS.h - 24); }
@@ -232,11 +232,11 @@ export function startHud(app) {
     const a = layout(), { words: at, k } = a; words.width(at.width / k); where = a;
     g.globalCompositeOperation = FILM ? 'source-over' : 'lighter'; // in the film her picture carries how solid she is
     const lead = a.h * (app.canvas.lead || 0); // the glasses' model (lens/model.js) has room for her hand on that side
-    if (worn) { g.save(); g.clip(holes); } g.drawImage(app.canvas, a.x - lead, a.y, a.w + lead, a.h); if (worn) g.restore(); if (!FILM) { const f = g.createLinearGradient(0, 510, 0, D); f.addColorStop(0, '#0000'); f.addColorStop(1, '#000'); g.globalCompositeOperation = 'source-over'; g.fillStyle = f; g.fillRect(a.x - lead, 510, D, 90); } g.globalCompositeOperation = 'lighter';
+    if (worn) { g.save(); g.clip(holes); } if (!app.off?.her) g.drawImage(app.canvas, a.x - lead, a.y, a.w + lead, a.h); if (worn) g.restore(); if (!FILM) { const f = g.createLinearGradient(0, 510, 0, D); f.addColorStop(0, '#0000'); f.addColorStop(1, '#000'); g.globalCompositeOperation = 'source-over'; g.fillStyle = f; g.fillRect(a.x - lead, 510, D, 90); } g.globalCompositeOperation = 'lighter';
     if (!app.ready()) { g.font = `500 ${22 * k}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', a.x + a.w / 2, a.y + a.h / 2); }
     light(t, a.light, k);
-    const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking);
-    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina', app.volume ? 'and ask about what you see' : 'Swipe up for her camera']; if (app.eyes?.()) ls.pop(); see = 0.8; }
+    const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking); if (app.off?.words) ls = [];
+    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina', app.off ? 'Swipe down for settings' : 'Swipe up for her camera']; if (app.eyes?.()) ls.pop(); see = 0.8; }
     if (ls.length) { g.globalAlpha = see; g.font = `600 ${WORDS.size * k}px ${FONT}`; g.textAlign = at.align; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
       ls.forEach((l, i) => g.fillText(l, at.x, at.y - (ls.length - 1 - i) * WORDS.line * k)); g.globalAlpha = 1; }
     if (!FILM && hintTill > t && ls.length < 3) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; let l = '', y = 34; for (const w of hint.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > 560) { g.fillText(l, 20, y); y += 26; l = w; if (y > 90) break; } else l = n; } if (y <= 90) g.fillText(l, 20, y); }
