@@ -19,7 +19,7 @@ const app = {
   get canvas() { return figure.canvas; }, video: document.createElement('video'), ready: () => true, note: (w, e) => (brain ? brain.note(w, e) : console.warn(w, e)),
   phase: () => brain?.phase() || 'idle', live: () => !!brain?.live(),
   talk() { if (linking) return linking.go(); if (brain) return brain.talk(); wanted = true; hud.tell('One second, she’s waking up…'); wake(); },
-  interrupt() { brain?.interrupt(); }, look() { if (brain && !linking) brain.look(); },
+  interrupt() { brain?.interrupt(); }, look() { if (brain && !linking) brain.look(); }, eyes: () => brain?.eyes(),
 };
 const hud = startHud(app); hud.draw(); document.querySelector('#shell').remove(); // hud.js shows the same from here on
 

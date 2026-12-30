@@ -21,7 +21,7 @@ const LOOK = { gain: 1, lift: 0.5, glow: 0.75, fade: 0.22 };
 // glasses can't block light, so she'd look fainter there in bright places; the glasses page stays at pure added light.
 const SOLID = 0.88;
 // Layout on the 600 x 600 display.
-const D = 600, HER = { x: 320, y: 336, s: 264 }, WORDS = { right: 306, bottom: 584, size: 25, line: 33, max: 4, width: 280 };
+const D = 600, HER = { x: 172, y: 180, s: 420 }, WORDS = { size: 25, line: 33, max: 4, width: 280 };
 // Where the display sits in the 1080 x 1920 film: clear of the buttons and captions TikTok and Instagram put on top.
 let W = 1080, H = 1920; const BOX = { x: 20, y: 500, s: 960 };
 const FONT = 'Inter, system-ui, sans-serif';
@@ -178,7 +178,7 @@ export function startHud(app) {
 
   // where everything goes: her picture, her words and the small light. The glasses page keeps the display's own 600 x 600 layout.
   function layout() {
-    if (!FILM) return { x: HER.x, y: HER.y, w: HER.s, h: HER.s, k: 1, light: [562, 352], words: { align: 'right', x: WORDS.right, y: WORDS.bottom - 60, width: WORDS.width } };
+    if (!FILM) return { x: HER.x, y: HER.y, w: HER.s, h: HER.s, k: 1, light: [557, 205], words: { align: 'center', x: 300, y: 150, width: 560 } }; // her words over her head
     let { x, y, u, body } = place, k = BOX.s / D;
     if (worn) { const m = INLENS.s / BOX.s, h0 = u * m * body; k *= m; u *= m; x = INLENS.x + (x - BOX.x) * m; y = INLENS.y + (y - BOX.y) * m; // the same spot, seen inside the lens
       const f = Math.min(1, (LENS.h - 90) / h0); u *= f; x = clamp(x, LENS.x + 0.3 * u, LENS.x + LENS.w - 0.5 * u); y = clamp(y, LENS.y + 60 + u * body, LENS.y + LENS.h - 24); }
@@ -236,10 +236,10 @@ export function startHud(app) {
     if (!app.ready()) { g.font = `500 ${22 * k}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9c9b8'; g.fillText('Loading Reina…', a.x + a.w / 2, a.y + a.h / 2); }
     light(t, a.light, k);
     const speaking = app.phase() === 'speaking'; let [ls, see] = words.now(speaking);
-    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina']; see = 0.8; }
+    if (!ls.length && !FILM && !app.live() && !speaking) { ls = ['Pinch to talk to Reina', 'Swipe up for her camera']; if (app.eyes?.()) ls.pop(); see = 0.8; }
     if (ls.length) { g.globalAlpha = see; g.font = `600 ${WORDS.size * k}px ${FONT}`; g.textAlign = at.align; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
       ls.forEach((l, i) => g.fillText(l, at.x, at.y - (ls.length - 1 - i) * WORDS.line * k)); g.globalAlpha = 1; }
-    if (!FILM && hintTill > t) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; let l = '', y = 34; for (const w of hint.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > 560) { g.fillText(l, 20, y); y += 26; l = w; if (y > 90) break; } else l = n; } if (y <= 90) g.fillText(l, 20, y); }
+    if (!FILM && hintTill > t && ls.length < 3) { g.font = `500 20px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgb(200,190,180)'; let l = '', y = 34; for (const w of hint.split(/\s+/)) { const n = l ? l + ' ' + w : w; if (l && g.measureText(n).width > 560) { g.fillText(l, 20, y); y += 26; l = w; if (y > 90) break; } else l = n; } if (y <= 90) g.fillText(l, 20, y); }
     g.globalCompositeOperation = 'source-over';
   }
   function world(t) { // the camera or video, filling the frame; the lens darkens bright places the way tinted lenses do
