@@ -3,25 +3,25 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261230031203';
-import { makeHabits } from './habits.js?v=20261230031203';
-import { makeHands, makeTalk } from './hands.js?v=20261230031203';
-import { makeCreases } from './creases.js?v=20261230031203';
-import { makeMouth, EXTRA } from './mouth.js?v=20261230031203';
-import { makeLayers } from './layers.js?v=20261230031203';
-import { makeRoomLight } from './roomlight.js?v=20261230031203';
-import { makeHair } from './hair.js?v=20261230031203';
-import { makeTie } from './tie.js?v=20261230031203';
-import { makeStance, STAND } from './stance.js?v=20261230031203';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261230031203';
-import { makeGait, JOG } from './gait.js?v=20261230031203';
-import { makeEyes } from './eyes.js?v=20261230031203';
-import { makeReactions } from './reactions.js?v=20261230031203';
-import { makeFeel } from './feel.js?v=20261230031203';
-import { makeUmbrella } from './umbrella.js?v=20261230031203';
-import { makeShower } from './shower.js?v=20261230031203';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261230031203';
-import { PLAIN_LIGHT } from './rooms.js?v=20261230031203';
+import { SHAPES } from './lipsync.js?v=20261230032030';
+import { makeHabits } from './habits.js?v=20261230032030';
+import { makeHands, makeTalk } from './hands.js?v=20261230032030';
+import { makeCreases } from './creases.js?v=20261230032030';
+import { makeMouth, EXTRA } from './mouth.js?v=20261230032030';
+import { makeLayers } from './layers.js?v=20261230032030';
+import { makeRoomLight } from './roomlight.js?v=20261230032030';
+import { makeHair } from './hair.js?v=20261230032030';
+import { makeTie } from './tie.js?v=20261230032030';
+import { makeStance, STAND } from './stance.js?v=20261230032030';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261230032030';
+import { makeGait, JOG } from './gait.js?v=20261230032030';
+import { makeEyes } from './eyes.js?v=20261230032030';
+import { makeReactions } from './reactions.js?v=20261230032030';
+import { makeFeel } from './feel.js?v=20261230032030';
+import { makeUmbrella } from './umbrella.js?v=20261230032030';
+import { makeShower } from './shower.js?v=20261230032030';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261230032030';
+import { PLAIN_LIGHT } from './rooms.js?v=20261230032030';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -399,7 +399,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const toYou = aimYaw * 0.82;
     if (head) head.rotation.set(x * 0.65 - aimPitch * 0.6, y * 0.6 + toYou * 0.6 - bodyTurn * 0.5, z * 0.65 - bodyTilt * 0.5);
     if (nk) nk.rotation.set(x * 0.35 - aimPitch * 0.4, y * 0.4 + toYou * 0.4 - bodyTurn * 0.5, z * 0.35 - bodyTilt * 0.5);
-    if (sit) for (const b of [head, nk]) if (b) { b.rotation.x -= sit.now.chest * DEG * (sit.now.squat ? 0.2 : 0.36); if (sit.now.squat) b.rotation.z += sit.now.tilt * DEG * 0.5; if (sit.now.ride) { b.rotation.x -= sit.now.tip * DEG * 0.2; b.rotation.z -= sit.now.roll * DEG * 0.3; } } // she keeps her eyes up, or on what she squats down to
+    if (sit) for (const b of [head, nk]) if (b) { b.rotation.x -= sit.now.chest * DEG * (sit.now.squat ? 0.2 : 0.36); if (sit.now.squat) b.rotation.z += sit.now.tilt * DEG * 0.5; if (sit.now.ride) { b.rotation.x -= sit.now.tip * DEG * sit.now.up; b.rotation.z -= sit.now.roll * DEG * 0.3; } } // she keeps her eyes up, or on what she squats down to
     if (felt?.lean) { if (nk) nk.rotation.x += felt.lean * 0.3 * DEG; if (head) head.rotation.x += felt.lean * 0.55 * DEG; } // her face stays level, chin in
     if (go && trip) for (const [n, b] of [['head', head], ['neck', nk]]) b?.quaternion.multiply(joint(trip.now.gait, n, trip.now.cycle, turned, true, trip.now.big * go)); // and her head stays level
 
@@ -410,8 +410,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (a?.name !== 'yawn') yawnHand = 0; else yawnHand ||= faceHand(a.side);
     if (a) { const side = (yawnHand || a.side) > 0 ? 'right' : 'left'; if (!arms[side]) arms[side] = { name: a.name, w: a.w, dx: a.wig * -0.008, dy: Math.abs(a.wig) * 0.006 }; }
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
+    if (sit?.now.ride) for (const side in handFree) { const m = sit.now.arms[side], busy = m?.w > 0.02; handFree[side] = busy ? 0 : Math.min(1, handFree[side] + dt / 0.5); if (busy || m && !arms[side]) arms[side] = m; else if (arms[side] && handFree[side] < 1) arms[side] = { ...arms[side], w: arms[side].w * handFree[side] ** 2 }; } // riding along: her chin on her hand, a knob on the dash
     if (umbrella) carryUmbrella(dt, arms);
-    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, sit && sit.now.lap > 0 ? (sit.now.squat ? { left: 'knee', right: 'knee' } : { left: 'under', right: 'lap' }) : STAND.arms, sit ? Math.max(sit.now.lap, sit.now.behind) : hung, trip?.now.gait.run > 0.5); vrm.scene.rotation.y = spin;
+    const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, sit && sit.now.lap > 0 ? (sit.now.squat ? { left: 'knee', right: 'knee' } : { left: 'under', right: 'lap', soft: sit.now.ride }) : STAND.arms, sit ? Math.max(sit.now.lap, sit.now.behind) : hung, trip?.now.gait.run > 0.5); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
 
@@ -434,7 +435,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     eyeX = e.x; eyeY = e.y; eyeGoalX = e.goalX; eyeGoalY = e.goalY;
     if (e.blink) { doBlink(); nextBlink = Math.max(nextBlink, rand(1.4, 3.6)); }
     const la = vrm.lookAt; if (!la) return;
-    if (space) { lookFrom(space.eyes(), eyeX, eyeY); if (sit?.now.squat) look.lerp(aside.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(SQUAT.look), sit.now.look); if (sit?.now.ride && !sit.now.you) { const w = yaw + sit.now.yaw * DEG; look.set(Math.sin(w) * 3, frameY + Math.tan(sit.now.pitch * DEG) * 3 - (STANDS - sit.now.height), Math.cos(w) * 3); } } else {
+    if (space) { lookFrom(sit?.now.ride && space.driver?.() ? youDrive(you, -SEAT.back * RIDE.back) : space.eyes(), eyeX, eyeY); if (sit?.now.squat) look.lerp(aside.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(SQUAT.look), sit.now.look); if (sit?.now.ride && !sit.now.you) { const w = yaw + sit.now.yaw * DEG; look.set(Math.sin(w) * 3, frameY + Math.tan(sit.now.pitch * DEG) * 3 - (STANDS - sit.now.height), Math.cos(w) * 3); } } else {
       const d = camera.position.z;
       look.set(Math.tan(eyeX * DEG) * d, camera.position.y + Math.tan(eyeY * DEG) * d, d); }
     la.lookAt(look);
@@ -682,7 +683,9 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const d = eyes.length() || 1; aside.set(eyes.z, 0, -eyes.x).normalize();
     look.copy(eyes).addScaledVector(aside, Math.tan(x * DEG) * d); look.y += Math.tan(y * DEG) * d;
   }
-  const lookWay = new THREE.Vector3();
+  const lookWay = new THREE.Vector3(), handFree = { left: 1, right: 1 }; // handFree: back from her chin or the dash, that hand eases into a gesture
+  // where the driver's eyes are: next to her, a little higher
+  function youDrive(v, ahead) { const x = -sit.out * 0.72, s = Math.sin(yaw), c = Math.cos(yaw); return v.set(x * c + ahead * s, frameY + 0.1 - (STANDS - sit.now.height), ahead * c - x * s); }
   function stepSpace(dt) {
     if (trip) {
       tripT += dt * hurry(); const p = trip.now = trip.at(tripT); spotNow.x = p.x; spotNow.z = p.z; spotNow.h = p.h; legsGo = p.go;
@@ -690,17 +693,18 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     }
     yaw = spotNow.h; rig.position.set(-spotNow.x, 0, -spotNow.z); rig.updateMatrixWorld(true);
     you.copy(space.eyes()); if (sit && !sit.now.squat && !sit.now.ride) { const b = SEAT.back * sit.now.low; you.x += Math.sin(yaw) * b; you.z += Math.cos(yaw) * b; } // on a seat her head is that far behind her feet, so someone right beside her is beside her, not behind
+    if (sit?.now.ride && space.driver?.()) youDrive(you, 0.04); // the phone looks back at you both, so you're beside her
     const flat = Math.hypot(you.x, you.z), off = Math.atan2(Math.sin(Math.atan2(you.x, you.z) - yaw), Math.cos(Math.atan2(you.x, you.z) - yaw)), seen = Math.abs(off) < (trip?.steer ? 2.1 : legsGo > 0.3 ? 1.35 : 2.2) && flat > 0.15 && (!trip?.steer || glance(dt));
     // her head follows you as far as a neck goes; when you walk around her, she steps round to face you
     const up = Math.atan2(you.y - frameY - 0.06 + (sit ? sit.now.low * (STANDS - sit.now.height) : 0), Math.max(0.3, flat));
     const free = seen && !(sit?.now.look > 0.2), away = sit?.now.ride && !sit.now.you; // away: riding along, she looks at the road or out of her window
-    aimYaw = ease(aimYaw, away ? sit.now.yaw * DEG * 0.65 : free ? Math.max(-1.15, Math.min(1.15, off)) : 0, 0.28, dt);
-    camTilt = ease(camTilt, free ? Math.max(-TILT, Math.min(TILT, up)) : 0, 0.3, dt); aimPitch = ease(aimPitch, free ? Math.max(-0.5, Math.min(0.6, up)) * 0.75 : 0, 0.3, dt);
+    aimYaw = ease(aimYaw, away ? sit.now.yaw * DEG * sit.now.head : free ? Math.max(-1.15, Math.min(1.15, off)) : 0, sit?.now.ride ? sit.now.slow : 0.28, dt);
+    camTilt = ease(camTilt, free ? Math.max(-TILT, Math.min(TILT, up)) : 0, 0.3, dt); aimPitch = ease(aimPitch, away ? sit.now.pitch * DEG * 0.6 : free ? Math.max(-0.5, Math.min(0.6, up)) * 0.75 : 0, 0.3, dt);
     turnWait = !trip && !sit && Math.abs(off) > 0.75 && flat > 0.35 ? turnWait + dt : 0;
     if (turnWait > 0.7) walkTo(spotNow.x, spotNow.z);
     hung = Math.min(seat ? hung : 1, 1 - (trip?.now.arms || 0)); // on her way to a seat her hands stay by her sides
     if (seat && !trip && !after && !sit) { sit = seat.squat ? makeSquat(hung) : makeSit(seat.height, hung); seat = null; }
-    if (sit) { sit.step(dt, talks || !!scene_.you || shown === 'thinking'); if (sit.over) sit = null; belt?.update(); }
+    if (sit) { sit.step(dt, { talks, hears: !!scene_.you, thinks: scene_.phase === 'thinking' }); if (sit.over) sit = null; belt?.update(); }
   }
   // Going along with you, she watches the way ahead. While you look at her she turns to you, and now and then back to the way.
   let glanceT = 0, glancing = false, watched = false;

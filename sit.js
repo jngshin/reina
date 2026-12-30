@@ -44,30 +44,65 @@ export function makeSquat(hands = 1) {
   return { step, now, stand() { if (!up) { up = true; from = soft((t / SQUAT.down - 0.08) / 0.92) || 0; t = 0; } }, get down() { return !up && t >= SQUAT.down; }, get over() { return up && t >= SQUAT.up + 0.65; }, get leaving() { return up; } };
 }
 
-// Riding in a car: she sits back in the seat, legs a little ahead, and the car moves her. She looks at the road, out of her
-// window and over at you. pull() gives how hard the car pushes her, in m/s²: side (toward her left) and ahead.
-export const RIDE = { height: 0.3, back: 1.2, hips: -17, chest: -15, lean: 1.7, nod: 1.1, most: 9 }; // back: part of SEAT.back that her hips are behind her ankles; hips, chest: how far she leans back (degrees); lean, nod: degrees she gives for each m/s²; most: degrees at most
-export function makeRide({ height = RIDE.height, side = 'right', pull = null } = {}, rnd = Math.random) {
+// Riding in a car: she sits back in the seat, legs a little ahead, and the car moves her. pull() gives how hard the car pushes
+// her, in m/s²: side (toward her left) and ahead. She's a passenger, not a statue: when it's quiet she watches the road and what
+// goes past her window, drifts off with her chin on her hand, plays with a knob on the dash, looks at her hands. When you two talk
+// she mostly looks at you, and now and then says a whole line to the window.
+export const RIDE = { height: 0.3, back: 1.2, hips: -17, chest: -15, lean: 1.7, nod: 1.1, most: 9 }; // back: part of SEAT.back that her hips are behind her ankles; hips, chest: how far she leans back (degrees); lean, nod: degrees she gives for each m/s²; most: and no further
+const SCENES = { // when nobody talks: how often, how long (seconds), and how long before it may come again
+  road: { p: 30, len: [3, 7] }, window: { p: 26, len: [5, 12] }, dream: { p: 15, len: [11, 22], gap: 35 }, // dream: chin on her hand, far away
+  you: { p: 9, len: [1.4, 2.8], gap: 9 }, knob: { p: 7, len: [4.5, 7], gap: 70 }, lap: { p: 8, len: [2.2, 4.5], gap: 20 }, mirror: { p: 5, len: [1.6, 2.8], gap: 25 },
+};
+export function makeRide({ height = RIDE.height, side = 'right', pull = null, only = null } = {}, rnd = Math.random) { // only: a list of [scene, seconds] instead of her own choice, for tests and clips
   const out = side === 'left' ? 1 : -1, R = (a, b) => a + rnd() * (b - a), clamp = (x, m) => Math.max(-m, Math.min(m, x)); // out: which way her window is, + is her left
-  let t = 0, at = 'road', left = 2.5, before = 'window';
-  const roll = { x: 0, v: 0 }, tip = { x: 0, v: 0 };
-  const spring = (s, to, dt) => { for (let n = Math.ceil(dt / 0.01), h = dt / n; n > 0; n--) { s.v += ((to - s.x) * 22 - s.v * 6.5) * h; s.x += s.v * h; } return s.x; }; // she gives way, then settles
-  const now = { height, low: 1, back: RIDE.back, hips: RIDE.hips, chest: RIDE.chest, behind: 0, lap: 1, ride: true, roll: 0, tip: 0, you: 0, yaw: 0, pitch: 0, bump: 0 };
-  function step(dt, chat = false) { // chat: you two are talking
+  let t = 0, at = 'road', left = R(2, 4), quiet = 0, line = '', chatting = false; const last = {}, log = [];
+  const roll = { x: 0, v: 0 }, tip = { x: 0, v: 0 }, chin = { x: 0, v: 0 }, reach = { x: 0, v: 0 }, eye = { yaw: 0, pitch: 0, hop: 0, slide: 0, to: 0 };
+  const spring = (s, to, dt, k = 22, c = 6.5) => { for (let n = Math.ceil(dt / 0.01), h = dt / n; n > 0; n--) { s.v += ((to - s.x) * k - s.v * c) * h; s.x += s.v * h; } return s.x; }; // she gives way, then settles
+  const now = { height, low: 1, back: RIDE.back, hips: RIDE.hips, chest: RIDE.chest, behind: 0, lap: 1, ride: true, roll: 0, tip: 0, you: 0, yaw: 0, pitch: 0, up: 0.2, head: 0.65, slow: 0.4, soft: 0, bump: 0, arms: {} }; // up: how much her neck makes up for a lean; head: how much of a look her head does; soft: her lids, far away
+  function to(next, len) { last[at] = t; at = next; left = len; eye.hop = 0; log.push([+t.toFixed(1), next]); if (next === 'you' || next === 'mirror') now.slow = 0.3; else now.slow = next === 'dream' || next === 'window' ? R(0.45, 0.7) : 0.42; }
+  function choose() { // nobody talks
+    if (only) { const n = only.shift(); only.push(n); return to(...n); }
+    let all = Object.entries(SCENES).filter(([n, s]) => n !== at && t - (last[n] ?? (s.gap ? -s.gap * rnd() : -99)) > (s.gap || 0) && (n !== 'dream' || quiet > 6) && (n !== 'knob' || quiet > 8)), x = rnd() * all.reduce((a, [, s]) => a + s.p, 0), n = all[0][0];
+    for (const [k, s] of all) if ((x -= s.p) <= 0) { n = k; break; }
+    to(n, R(...SCENES[n].len));
+  }
+  // c: {talks: she's speaking, hears: you are, thinks: she's working out an answer}
+  function step(dt, c = {}) {
     t += dt; let p = null; try { p = pull?.(); } catch (_) { p = null; }
-    const road = Math.sin(t * 0.53) * 0.5 + Math.sin(t * 0.91 + 1) * 0.35 + Math.sin(t * 2.3 + 2) * 0.12, s = Number.isFinite(p?.side) ? p.side : 0, f = Number.isFinite(p?.ahead) ? p.ahead : 0;
-    now.roll = spring(roll, clamp(s * RIDE.lean + road, RIDE.most), dt); now.tip = spring(tip, clamp(-f * RIDE.nod + Math.sin(t * 0.71) * 0.3, RIDE.most * 0.8), dt);
+    const road = Math.sin(t * 0.53) * 0.5 + Math.sin(t * 0.91 + 1) * 0.35 + Math.sin(t * 2.3 + 2) * 0.12, s = Number.isFinite(p?.side) ? p.side : 0, f = Number.isFinite(p?.ahead) ? p.ahead : 0, chat = c.talks ? 'talks' : c.thinks ? 'thinks' : c.hears ? 'hears' : '';
+    quiet = chat ? 0 : quiet + dt; left -= dt;
+    if (chat && !only) {
+      if (chat !== line) { // someone starts: most of the time she turns to you, but some lines go to the window or the road
+        const same = line === 'thinks' && chat === 'talks', away = at !== 'you' && at !== 'knob'; line = chat;
+        if (chat === 'talks') { if (rnd() < 0.27) { if (!away) to(rnd() < 0.6 ? 'window' : 'road', 60); else left = 60; chatting = 'away'; } else { chatting = 'you'; to('you', R(2.4, 5)); } }
+        else if (chat === 'hears') { if (at !== 'you') left = Math.min(left, R(0.25, 0.9)); chatting = 'you'; }
+        else if (!same) { left = Math.min(left, 0.2); chatting = 'think'; }
+      } else if (left <= 0) {
+        if (chat === 'thinks') to(at === 'road' ? 'window' : 'road', R(1, 2.2)); // people look away to think
+        else if (at === 'you') to(rnd() < 0.7 ? 'road' : 'window', chat === 'talks' ? R(0.9, 2.2) : R(1.5, 3.5)); else to('you', chat === 'talks' ? R(2.4, 5) : R(2, 4.5));
+      }
+    } else { if (line) { line = ''; if (at === 'you') left = Math.min(left, R(0.7, 2)); else left = Math.min(left, R(2, 5)); } if (left <= 0) choose(); } // she keeps looking at you a moment after the last word
+    // where she looks
+    const w = (a) => out * a; eye.hop -= dt; now.you = at === 'you' ? 1 : 0;
+    if (at === 'window' || at === 'dream') { // something goes by, her eyes go with it, then jump to the next thing. Now and then she just looks far away
+      if (eye.hop <= 0) { const far = rnd() < (at === 'dream' ? 0.7 : 0.35); eye.hop = far ? R(1.6, 4.2) : R(0.7, 2); eye.slide = far ? R(0, 1.5) : R(5, 13); eye.yaw = at === 'dream' ? R(62, 72) : R(48, 66); eye.pitch = far ? R(-3, 2) : R(-7, 0); }
+      eye.yaw += eye.slide * dt; now.yaw = w(eye.yaw); now.pitch = eye.pitch; now.head = at === 'dream' ? 0.58 : 0.62;
+    } else if (at === 'knob') { if (eye.hop <= 0) { eye.hop = R(1.2, 2.4); const up = rnd() < 0.25 && left < 3; eye.yaw = up ? 0 : R(-34, -29); eye.pitch = up ? -4 : R(-28, -23); } now.yaw = w(eye.yaw); now.pitch = eye.pitch; now.head = 0.6; }
+    else if (at === 'lap') { if (eye.hop <= 0) { eye.hop = R(0.8, 1.8); eye.yaw = R(-5, 5); eye.pitch = R(-46, -38); } now.yaw = eye.yaw; now.pitch = eye.pitch; now.head = 0.6; }
+    else if (at === 'mirror') { if (eye.hop <= 0) { eye.hop = R(0.7, 1.4); eye.yaw = R(44, 50); eye.pitch = R(-12, -8); } now.yaw = w(eye.yaw); now.pitch = eye.pitch; now.head = 0.5; } // the side mirror
+    else { if (eye.hop <= 0) { eye.hop = R(0.6, 2.4); eye.yaw = R(-16, 10); eye.pitch = R(-6, 1); } now.yaw = w(eye.yaw); now.pitch = eye.pitch; now.head = 0.55; }
+    // her arms: the one at her window for her chin, the other for the dash
+    const hold = at === 'dream' || at === 'window' && chin.x > 0.5 && chat === 'talks' && chatting === 'away' ? 1 : 0, dash = at === 'knob' && left > 0.9 ? 1 : 0;
+    const a = clamp(spring(chin, hold, dt, 9, 6), 1), b = clamp(spring(reach, dash, dt, 14, 7.5), 1), near = out < 0 ? 'left' : 'right', window_ = out < 0 ? 'right' : 'left', on = Math.max(0, (b - 0.85) / 0.15); now.arms = {};
+    if (a > 0.004) now.arms[window_] = { name: 'rest', w: Math.max(0, a) };
+    if (b > 0.004) now.arms[near] = { name: 'knob', w: Math.max(0, b), roll: on * (Math.sin(t * 2.6) * 0.3 + Math.sin(t * 1.1) * 0.22), dy: on * Math.sin(t * 0.8) * 0.006 };
+    now.soft += ((at === 'dream' ? 1 : 0) - now.soft) * (1 - Math.exp(-dt / 0.8));
+    now.roll = spring(roll, clamp(s * RIDE.lean + road, RIDE.most) + w(4.5) * a - w(3) * b, dt); now.tip = spring(tip, clamp(-f * RIDE.nod + Math.sin(t * 0.71) * 0.3, RIDE.most * 0.8) + 19 * b, dt);
+    now.up = 0.2 + 0.18 * Math.max(0, b); // leaning in for the dash she keeps her chin up
     now.bump = (Math.sin(t * 9.1) * Math.sin(t * 1.3) + Math.sin(t * 13.7) * Math.sin(t * 0.77 + 1)) * 0.0011;
-    if ((left -= dt) <= 0 || chat && at === 'window') {
-      const was = at; at = chat ? (was === 'you' ? 'road' : 'you') : was !== 'road' && rnd() < 0.6 ? 'road' : before === 'you' ? 'window' : rnd() < 0.75 ? 'you' : 'window';
-      if (at !== 'road') before = at;
-      left = at === 'you' ? (chat ? R(3, 6) : R(1.6, 3)) : at === 'window' ? R(3, 6.5) : chat ? R(0.8, 1.8) : R(1.5, 4);
-    }
-    // outside, her eyes follow something going by, then jump to the next thing
-    const by = (t * 0.8) % 1; now.you = at === 'you' ? 1 : 0; now.yaw = at === 'window' ? out * (58 + 9 * by) : out * Math.sin(t * 0.4) * 3; now.pitch = at === 'window' ? -4 : -3;
     return now;
   }
-  return { step, now, out, get at() { return at; }, stand() {}, down: true, over: false, leaving: false };
+  return { step, now, out, log, get at() { return at; }, stand() {}, down: true, over: false, leaving: false };
 }
 
 // The seat belt: over the shoulder at her window, across her chest to the hip nearer the driver, and over her lap. It's laid once
