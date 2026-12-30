@@ -57,7 +57,7 @@ export async function placesNear(at) {
     .map((p) => ({ title: p.title, what: p.description || '', m: metres(at, p.coordinates[0]) }))
     .sort((a, b) => a.m - b.m);
 }
-async function addressOf(at) {
+export async function addressOf(at) {
   const j = await getJSON(OSM + '?' + new URLSearchParams({ format: 'jsonv2', lat: at.lat, lon: at.lon, zoom: 17, 'accept-language': 'en' }));
   const a = j.address || {}, city = a.city || a.town || a.village || a.county || '';
   return { street: a.road || a.pedestrian || '', area: a.neighbourhood || a.suburb || '', city, country: a.country || '' };
@@ -96,7 +96,7 @@ export function bestShot(light) { // light: for a slow link, half the bytes, and
 export function phoneSource(video, light) {
   let stream = null, watch = null, here = null, on = false;
   async function open() {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, ...(light && { frameRate: { ideal: 10 } }) } });
     if (!on) { s.getTracks().forEach((t) => t.stop()); return; } // the tour ended while the permission question was up
     stream = s; video.srcObject = s; await video.play();
   }
