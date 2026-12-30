@@ -784,7 +784,7 @@ async function lookFirst(q){
  const camera=tour.on&&modeOn()!=='tour'&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content));
  if(!mayNeedCheck(q,last)&&!(camera&&mayNeedLook(q))){trailing=trailedOff(q)&&q.split(/\s+/).length>2;return}
  const had=lastDigest&&Date.now()-Math.max(S.lastResearchAt||0,S.lastNewsAt||0)<10*60e3?lastDigest:'';
- let j;try{j=await Promise.race([needsCheck({text:q,talk:(spots()?`(They are at or near ${spots()}.)\n`:'')+S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500),had,today:new Date().toDateString(),ask:quickJSON,camera}),new Promise(r=>setTimeout(()=>r(null),3500))])}catch(e){noteErr('check',e)}
+ let j;try{j=await Promise.race([needsCheck({text:q,talk:(spots()?`(They are at or near ${spots()}.)\n`:'')+S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text).join('\n').slice(-1500),had,today:new Date().toDateString(),ask:quickJSON,camera}),new Promise(r=>setTimeout(()=>r(null),LENS?2000:3500))])}catch(e){noteErr('check',e)}
  try{const x=curSess();(x.checks=x.checks||[]).push({at:new Date().toISOString(),q:q.slice(0,120),need:j?j.need:'none (no answer)',query:j?.query||''});if(x.checks.length>60)x.checks.shift();saveSess()}catch(e){}
  if(!j){tourForce=camera&&asksToLook(q);return} // no answer in time: go by their words alone
  if(j.need==='place'&&!named(j.query))j.need=camera?'look':'none';
@@ -1139,7 +1139,7 @@ let elOff=false,elAbort=new AbortController();
 let elAn=null,elBuf=null;
 function voiceOut(){if(!elAn){elAn=actx.createAnalyser();elAn.fftSize=512;elBuf=new Float32Array(elAn.fftSize);elGain=actx.createGain();elAn.connect(elGain);if(LENS){elVol=actx.createGain();elVol.gain.value=vol;const lim=actx.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=20;lim.attack.value=0.002;elGain.connect(elVol).connect(lim).connect(actx.destination)}else{elGain.connect(actx.destination);placeVoice()}}return elAn}
 // the glasses: the band's own volume gesture may not reach a web page, so a swipe left or right sets how loud she is
-let elVol=null,vol=LENS&&+localStorage.getItem('reina.vol')||1;
+let elVol=null,vol=LENS?+localStorage.getItem('reina.vol')||2:1;
 function volume(d){vol=Math.min(4,Math.max(0.25,vol*(d>0?1.41:0.71)));if(Math.abs(vol-1)<0.1)vol=1;try{localStorage.setItem('reina.vol',vol)}catch(e){}if(elVol)elVol.gain.value=vol;const n=Math.round(Math.log2(vol)*2)+5;hud?.tell('Volume '+'●'.repeat(n)+'○'.repeat(9-n))}
 // every line at about the same loudness: her voice comes back softer at times
 function even(ab){const c=ab.getChannelData(0);let s=0,n=0,k=1;for(const x of c)if(x>0.01||x<-0.01){s+=x*x;n++}if(n){const l=Math.sqrt(s/n);k=Math.min(3,Math.max(0.7,0.14/l));for(let i=0;i<c.length;i++)c[i]*=k;try{const x=curSess();x.vol=+vol.toFixed(2);(x.levels=x.levels||[]).push(+l.toFixed(3));if(x.levels.length>60)x.levels.shift()}catch(e){}}return ab}
@@ -2001,17 +2001,19 @@ const eyes=IN_ROOM?{start:async()=>{},photo:()=>hud?.photo?.()||null,where:()=>n
 // where they were in the last two hours: the room page gets no position, and "that ramen place" means the one there
 const spots=but=>(S.spots||[]).filter(x=>x.name!==but&&Date.now()-x.at<72e5).map(x=>x.name).concat(LENS&&area||[]).join(', ');
 /* the glasses: the iPhone tells where they are, but only when asked right as they pinch. Then the address and the forecast, ready before the question */
-let area='',street='',wx='',whereAt=0;const asksWx=q=>LENS&&wx&&/\b(weather|forecast|rain\w*|umbrella|storm\w*|temperature|degrees|(hot|cold|warm|sunny|windy|snow\w*) (out\w*|today|tomorrow|tonight|this|on))\b/i.test(q);
-function locate(){if(Date.now()-whereAt<18e5)return;const bad=e=>noteErr('where',e);navigator.geolocation?.getCurrentPosition(g=>{whereAt=Date.now();const {latitude:lat,longitude:lon}=g.coords;
- addressOf({lat,lon}).then(a=>{street=a.street;area=[a.area,a.city].filter(Boolean).join(', ')}).catch(bad);
+let area='',street='',zip='',noArea='',wx='',whereAt=0;const HERE=/\b(my|our|exact|specific|current) (\w+ )?(location|address)\b|\bzip ?codes?\b|\bwhat (street|city|neighborhood)\b/i;const asksWx=q=>LENS&&wx&&/\b(weather|forecast|rain\w*|umbrella|storm\w*|temperature|degrees|(hot|cold|warm|sunny|windy|snow\w*) (out\w*|today|tomorrow|tonight|this|on))\b/i.test(q);
+function locate(){if(Date.now()-whereAt<18e5)return;const got=t=>{noArea=t;curSess().where=t||'ok';saveSess()},bad=e=>{noteErr('where',e);if(!area)got(e.message||'no answer')};navigator.geolocation?.getCurrentPosition(g=>{whereAt=Date.now();const {latitude:lat,longitude:lon}=g.coords;
+ addressOf({lat,lon}).then(a=>{street=a.street;zip=a.zip;got('');area=[a.area,a.city].filter(Boolean).join(', ')}).catch(bad);
  readUrl(`https://api.weather.gov/points/${+lat.toFixed(2)},${+lon.toFixed(2)}`).then(p=>readUrl(p.properties.forecast)).then(f=>{wx=f.properties.periods.slice(0,9).map(x=>`${x.name}: ${x.shortForecast}, ${x.temperature}F, ${x.probabilityOfPrecipitation?.value||0}% rain`).join('; ')}).catch(bad)},bad,{timeout:15000,maximumAge:6e5})}
 // "hide yourself", "turn the captions back on", "open settings": done as they say it, and she answers knowing it
 let setCue='';async function setBy(t){setCue='';if(!LENS||t.split(/\s+/).length>12)return;const k=/\b(captions?|subtitles?)\b/i.test(t)?'words':/\b(yourself|your (picture|image|avatar|body))\b/i.test(t)?'her':'',no=/\b(hide|remove|stop|no)\b|\b(turn|switch)\b.*\boff\b/i.test(t);
+ if(HERE.test(t)){setCue=' ';return}
  if(/\b(don'?t|why|how)\b/i.test(t))return;
- if(/\bcamera\b/i.test(t)&&/\b(turn|switch|activate|deactivate|open|start|stop|close|disable|enable)\b/i.test(t)){const shut=/\b(off|deactivate|stop|close|disable)\b/i.test(t);let r='off';if(shut)endTour();else{r=await openEyes();tourUI()}setCue=` They asked for your camera to be ${shut?'off':'on'}: it is ${r==='on'?'on, and you can see what they see when they ask':shut?'off now':'NOT on, it would not start'}. Say so in a few words.`}
+ if(/\b(louder|quieter|volume|speak up|too (quiet|loud)|hear you)\b/i.test(t)){const d=/\b(quieter|down|lower|too loud)\b/i.test(t)?-1:1;volume(d);volume(d);setCue=` You just made yourself ${d>0?'louder':'quieter'}. Say so in a few words.`}
+ else if(/\bcamera\b/i.test(t)&&/\b(turn|switch|activate|deactivate|open|start|stop|close|disable|enable)\b/i.test(t)){const shut=/\b(off|deactivate|stop|close|disable)\b/i.test(t);let r='off';if(shut)endTour();else{r=await openEyes();tourUI()}setCue=` They asked for your camera to be ${shut?'off':'on'}: it is ${r==='on'?'on, and you can see what they see when they ask':shut?'off now':'NOT on, it would not start'}. Say so in a few words.`}
  else if(/\bsettings\b/i.test(t)&&/\b(open|show|go to)\b/i.test(t)){LENS.settings();setCue=' Their settings menu just opened, as they asked.'}
  else if(k&&(no||/\bshow\b|\b(turn|switch|bring|put)\b.*\b(on|back)\b/i.test(t))){LENS.flip(k,!no);setCue=` They asked, and ${k==='her'?'your picture':'the captions'} just went ${no?'off':'on'} in their glasses. Say so in a few words.`}}
-const hereNote=()=>setCue+(area?` Where they are right now, from their phone: ${[street,area].filter(Boolean).join(', ')}. Mention it only if it matters.`:'')+(asksWx(q0now())?` The forecast there, from the National Weather Service: ${wx}. Answer from it.`:'');
+const hereNote=()=>setCue+(area?` Where they are right now, from their phone: ${[street,area,zip].filter(Boolean).join(', ')}. Mention it only if it matters.`:HERE.test(q0now())?` Their phone hasn't told you where they are (${noArea||'no answer yet'}). Say so; never guess.`:'')+(asksWx(q0now())?` The forecast there, from the National Weather Service: ${wx}. Answer from it.`:'');
 const tour=createTour({light:!!LENS,source:eyes,talk:()=>{const w=spots(),t=S.msgs.slice(-7,-1).map(m=>(m.role==='user'?'Them: ':'Reina: ')+parse(m.content).text.slice(0,200)).join('\n');return(w?`Where they were a while ago: ${w}.\n`:'')+(t?`Said just before:\n${t}\n`:'')},company:()=>modeOn()!=='tour',onError:(w,e)=>noteErr('tour '+w,e),
  onPlace:t=>{const p=$('tourPlace');p.textContent=t;if(t){const c=document.createElement('small');c.textContent='© OpenStreetMap';p.append(c)}},
  ask:async({prompt,photo,shape})=>{
@@ -2247,7 +2249,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    if(placeAsk)researchTurn=claimTurn=false; // she has it already, or is about to
    else if(!gk&&!playing&&!newsTurn&&!researchTurn&&!contTurn&&!sentAsk&&!danger()&&!modeSaid&&modeOn()!=='game'&&modeOn()!=='cook'&&!songOver()&&!setCue&&!asksWx(q0)&&!(rain&&asksRain(q0))&&!(tour.on&&(tourForce||looksNow(q0)||modeOn()==='tour'&&asksAround(q0)))){await lookFirst(q0);if(my!==turn)return}
    const reuse=checkHave||researchTurn&&!checkFor&&FOLLOW_ASK.test(q0)&&lastDigest&&Date.now()-(S.lastResearchAt||0)<3*60e3;
-   const need=gk||modeSaid?'':ck?ck==='look'?'look':'lookup':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&modeOn()!=='cook'&&(tourForce||looksNow(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':placeAsk&&!places.known(placeAsk)?'lookup':'';
+   const need=gk||modeSaid||setCue?'':ck?ck==='look'?'look':'lookup':newsTurn||researchTurn?(reuse?'':'lookup'):tour.on&&modeOn()!=='cook'&&(tourForce||looksNow(q0)&&!(modeOn()==='tour'&&asksAround(q0)))&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))?'look':placeAsk&&!places.known(placeAsk)?'lookup':'';
    let wait='',more=0,t0=Date.now();const sure=!unfinished(q0);
    const begin=k=>{preLine=setupLine(k);const el=bubble('r',preLine);log.insertBefore(el,curEl);preEl=el;try{avatar?.react?.('ponder','')}catch(e){}
     const now=k===need&&sure&&playCue(preLine);if(!now)say(preLine);if(k===need){wait=k;logCue({kind:k,text:preLine,instant:now})} // a sentence that sounds finished gets it at once
@@ -2280,7 +2282,7 @@ bigTalk=bigTalk||newsTurn||(researchTurn&&!claimTurn)||!!sentAsk||LONG_ASK.test(
    if(rain&&!gameCue&&!modeOnly&&!newsTurn&&!researchTurn){await rain.turn(q0now());if(my!==turn)return}
    if(cook&&modeOn()==='cook'){if(!gameCue&&!modeOnly&&!newsTurn&&!researchTurn){const r=await cook.turn(q0now(),S.msgs.length-1);if(my!==turn)return;cookCue=r.cue;if(r.photo)tourNow={photo:r.photo,looked:true,note:''};
      if(r.kind==='recipe'||r.kind==='recall')bigTalk=true;if(r.kind||r.cue)turnHint=bigTalk?'long':'medium'}}
-   else if(tour.on&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
+   else if(tour.on&&!setCue&&!gameCue&&!newsTurn&&!researchTurn&&!S.msgs.slice(-12).some(m=>m.role==='user'&&DRIVING.test(m.content))){
     const t0=Date.now(),now=await tour.turn(q,force,modeOn()!=='tour');if(my!==turn)return;tourNow=now;if(now&&(now.around||now.known?.named)&&turnHint!=='long')turnHint='medium';
     if(now?.looked||now?.failed){if(now.looked)turnHint=insightCue||modeOn()==='tour'?'long':'medium';const x=curSess();(x.looks=x.looks||[]).push({at:new Date().toISOString(),name:now.known?.name||'',sure:now.known?.sure||'',article:now.known?.title||'',ms:Date.now()-t0,failed:now.failed});saveSess()}}}
   // she has just looked at another thing: what she knows about the one before is not about this one
