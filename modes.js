@@ -3,8 +3,8 @@
 // A mode is one entry in MODES. To add one: give it a name, the words people call it by, the lines she says, and a note, which she
 // gets with every message while it's on. What else it turns on (a camera, a list of games) is in index.html, under "modes".
 // In every mode her everyday habits (quirks, news, "how did the exam go?") wait until she's back to normal.
-import { COOK } from './cook.js?v=20261230025843';
-import { UMBRELLA } from './rain.js?v=20261230025843';
+import { COOK } from './cook.js?v=20261230025922';
+import { UMBRELLA } from './rain.js?v=20261230025922';
 export const MODES = {
   tour: {
     name: 'Tour guide mode', button: 'Tour guide', about: 'She sees what your camera sees.', mood: 'smug',
