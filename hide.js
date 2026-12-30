@@ -48,7 +48,7 @@ export function makeHide(note = () => {}) {
   const call = (fn) => (...a) => { try { return fn(...a); } catch (e) { stop('hide', e); } };
   function open() {
     if (worker) return; state = 'opening'; openAt = performance.now(); flag(true);
-    worker = new Worker(new URL('./hide-worker.js?v=20261230023625', import.meta.url), { type: 'module' }); const mine = worker;
+    worker = new Worker(new URL('./hide-worker.js?v=20261230024503', import.meta.url), { type: 'module' }); const mine = worker;
     worker.onerror = (e) => mine === worker && stop('its worker didn’t start', e); worker.onmessage = call(({ data: m }) => {
       if (mine !== worker) return; if (m.error) return stop(m.error, new Error(m.error)); if (m.ready) { state = 'on'; return; }
       const a = asked; asked = null; at = performance.now(); lastMs = Math.round(m.ms); looks++; cost.took(m.ms); if (cost.over) return stop('too slow on this phone');
