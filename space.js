@@ -8,16 +8,16 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261230031725';
-import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261230031725';
-import { makeHold } from './hold.js?v=20261230031725';
-import { findSeat, slide } from './seat.js?v=20261230031725';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261230031725';
-import { makeSense, lightOn } from './sense.js?v=20261230031725';
-import { makeDusk } from './feel.js?v=20261230031725';
-import { makeHide } from './hide.js?v=20261230031725';
-import { PLAIN_LIGHT } from './rooms.js?v=20261230031725';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261230031725';
+import { makeWalk } from './walk.js?v=20261230032359';
+import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261230032359';
+import { makeHold } from './hold.js?v=20261230032359';
+import { findSeat, slide } from './seat.js?v=20261230032359';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261230032359';
+import { makeSense, lightOn } from './sense.js?v=20261230032359';
+import { makeDusk } from './feel.js?v=20261230032359';
+import { makeHide } from './hide.js?v=20261230032359';
+import { PLAIN_LIGHT } from './rooms.js?v=20261230032359';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261230032359';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -31,7 +31,7 @@ export function makeSpace({ width, height, note }) {
   const now = () => performance.now();
 
   /* ---------- her side ---------- */
-  const view = { space: { makeWalk, makeStroll, eyes() { const T = vec.T; if (session) T.copy(vec.H).add(her.rig.position); else her.camera.getWorldPosition(T); return T; } } };
+  const view = { space: { makeWalk, makeStroll, driver: () => selfie, eyes() { const T = vec.T; if (session) T.copy(vec.H).add(her.rig.position); else her.camera.getWorldPosition(T); return T; } } };
   function wear(avatar) { // her model is in
     her = avatar; her.brisk = brisk; hide.wear(her); vec.T = her.camera.position.clone(); vec.D = her.camera.position.clone(); vec.O = her.camera.position.clone(); vec.H = her.camera.position.clone(); vec.V = her.camera.position.clone(); vec.Q = her.camera.quaternion.clone(); vec.M = her.camera.matrixWorld.clone(); // H: where a headset is, in the room's metres
     if (kind !== 'headset') { her.renderer.setPixelRatio(1); her.renderer.setSize(width * easy.fine, height * easy.fine, false); }
