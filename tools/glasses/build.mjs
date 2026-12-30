@@ -49,7 +49,8 @@ async function mind() {
   const later = { name: 'later', setup(b) { b.onResolve({ filter: /^\.\/(books|tastes|plans)\.js\?/ }, (a) => ({ path: path.join(root, 'lens/small', a.path.split('?')[0]) })); } }; // her books, her favorites and how plans are kept
   const r = await build({ stdin: { contents: code, resolveDir: root }, bundle: true, format: 'esm', minify: true, charset: 'utf8', write: false, plugins: [later, sdk], define: { IN_ROOM: 'false' }, target: 'es2022', legalComments: 'none', logLevel: 'error' });
   const body = /<body>([\s\S]*)<\/body>/.exec(page)[1].replace(/<details id="(wardrobe|recBox)">[\s\S]*?<\/details>/g, '').replace(/<label[^>]*><input[^>]* id="(steps|hide)Box">[^<]*<\/label>/g, '').replace(/<button[^>]* id="(keyBtn|elBtn|reset|forget|trDl|logSave|prefsDone)"[^>]*>[^<]*<\/button>/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/ (style|title|aria-[\w-]+|placeholder|auto\w+|spellcheck|role|rows)="[^"]*"/g, '').replace(/<(p|h1|h2|ol|summary|b)>[\s\S]*?<\/\1>/g, '').replace(/>[^<>]+(?=<\/(button|label|p|a)>)/g, '>').replace(/\n\s*/g, '\n'); // the phone's explanations and labels: nobody sees them there
-  return `${body}${persona}<script type="module">${r.outputFiles[0].text.replace(/<\/script/g, '<\\/script')}</script>`;
+  const used = body.replace(/<details id="(roomBox|costBox|recBox|wardrobe)">[\s\S]*?<\/details>/g, '').replace(/<div class="setup" id="\w+" hidden>[\s\S]*?<\/form>\n?<\/div>/g, (x) => /id="setup"/.test(x) ? '<div id="setup" hidden></div>' : '').replace(/<(p|div)[^>]* id="(elState|appInfo|lookInfo|diagFull|diag|roomsAir|vrmLoad)"[^>]*>[^<]*<\/\1>\n?/g, ''); // screens nothing opens there
+  return `${used}${persona}<script type="module">${r.outputFiles[0].text.replace(/<\/script/g, '<\\/script')}</script>`;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sizes = {}, put = (n, d) => { fs.writeFileSync(path.join(root, 'lens', n), d); sizes[n] = d.length; };

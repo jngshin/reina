@@ -2,8 +2,8 @@
 // her small 3D model (model.js) in the glasses layout (hud.js). Last, the phone app itself is opened out of sight (mind.bin, made
 // from ../index.html) to do the thinking, the memory, the listening and the voice. There is one Reina: nothing about how she thinks lives here.
 // tools/glasses/build.mjs packs this file and all it imports into her.bin, so run that after a change.
-import { startHud } from '../hud.js?v=20261230023637';
-import { makeModel } from './model.js?v=20261230023637';
+import { startHud } from '../hud.js?v=20261230024813';
+import { makeModel } from './model.js?v=20261230024813';
 
 const { base, V, body, text } = window.reinaStart, LOCK = 'reina.modelkey', KEYS = ['reina.apikey', 'reina.elkey'];
 const has = (k) => { try { return !!localStorage.getItem(k); } catch (_) { return false; } };
@@ -19,7 +19,7 @@ const app = {
   get canvas() { return figure.canvas; }, video: document.createElement('video'), ready: () => true, note: (w, e) => (brain ? brain.note(w, e) : console.warn(w, e)),
   phase: () => brain?.phase() || 'idle', live: () => !!brain?.live(),
   talk() { if (linking) return linking.go(); if (brain) return brain.talk(); wanted = true; hud.tell('One second, she’s waking up…'); wake(); },
-  interrupt() { brain?.interrupt(); }, look() { if (brain && !linking) brain.look(); }, eyes: () => brain?.eyes(),
+  interrupt() { brain?.interrupt(); }, look() { if (brain && !linking) brain.look(); }, eyes: () => brain?.eyes(), volume: (d) => brain?.volume(d),
 };
 const hud = startHud(app); hud.draw(); document.querySelector('#shell').remove(); // hud.js shows the same from here on
 
@@ -59,7 +59,7 @@ function link() {
 if (new URLSearchParams(location.search).has('link')) link(); // to hand over fresh keys or memory
 
 /* ---------- controls and clock ----------
-   hud.js handles the pinch (Enter) and the swipe up (camera). A swipe down opens the test page. */
+   hud.js handles the pinch (Enter) and the swipe up (camera) and sideways (volume). A swipe down opens the test page. */
 const pinch = document.querySelector('#pinch'); pinch.focus(); // a pinch may arrive as a click on what is focused instead of as Enter; Enter never becomes both
 pinch.addEventListener('click', () => { if (/thinking|speaking/.test(app.phase())) app.interrupt(); else app.talk(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && !e.repeat) { e.preventDefault(); location.href = 'check.html'; } });
