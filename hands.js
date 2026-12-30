@@ -27,6 +27,9 @@ export const POSES = {
   chin: { from: 'head', swing: 0.14, at: [-0.042, -0.089, 0.109], elbow: [-0.9, -1, 0.6], fingers: [0.532, 0.548, -0.145], palm: [0.901, 0.697, -0.735], shape: { curl: [0.6, 0.67, 0.78, 0.82], index: [1.116, 0.932, 0.728], fan: 0, thumb: [0, 0, 0], thumbAt: [-0.155, -0.346, 0.061, -0.045, -0.326] } }, // the curled index under her chin, the thumb on the front of it
   lips: { from: 'head', swing: 0.09, at: [-0.055, -0.092, 0.165], elbow: [-0.65, -1, 0.8], fingers: [0.5, 0.85, -0.2], palm: [0.1, 0, -1], shape: { curl: [0.09, 0.17, 0.25, 0.22], fan: 0.1, thumb: [0.2, 0.25, 0.2] } },
   idea: { at: [-0.170, 0.065, 0.120], elbow: [-0.35, -1, -0.15], fingers: [0.02, 1, 0.18], palm: [0.6, 0, 0.75], shape: POINT },
+  // riding along in a car (makeRide in sit.js)
+  rest: { from: 'head', face: true, lap: true, swing: 0.1, at: [-0.05, -0.085, 0.09], elbow: [-0.55, -0.9, 0.6], fingers: [0.62, 0.5, 0.1], palm: [0.55, 0.75, -0.5], shape: { curl: [0.72, 0.8, 0.88, 0.92], fan: 0, thumb: [0.3, 0.3, 0.3] } }, // her chin on her loose fist
+  knob: { lap: true, swing: 0.04, at: [-0.24, 0.06, 0.5], elbow: [-0.7, -1, -0.3], fingers: [0.1, -0.08, 1], palm: [0.55, -0.8, 0], shape: { curl: [0.42, 0.46, 0.6, 0.66], fan: 0, thumb: [0, 0, 0], thumbAt: [0.6, -0.1, 0.25, -0.2, -0.3] } },
   // while she talks
   offer: { at: [-0.170, -0.030, 0.150], elbow: [-0.45, -1, -0.3], fingers: [-0.3, 0.6, 0.65], palm: [0.3, 0.6, 0.45], shape: OPEN },
   beat: { at: [-0.125, -0.015, 0.190], elbow: [-0.7, -1, 0], fingers: [0.3, 0.8, 0.45], palm: [0.85, -0.25, 0.2], shape: { curl: [0.1, 0.24, 0.33, 0.26], fan: 0.15, thumb: [0.25, 0.2, 0.2] } },
@@ -107,6 +110,16 @@ export function makeHands(THREE, bone) {
     if (hd) hd.rotation.set(0.05 + Math.sin(t * 0.31 + phase[k]) * 0.03, s * 0.04, -s * (0.1 * w - 0.35 * (1 - w) + Math.sin(t * 0.43 + phase[k + 1]) * 0.03));
   }
 
+  // a sleeve turns about its arm at an easy pace, whatever pose comes next. The hand stays as it is
+  const rolled = { left: null, right: null };
+  function roll(side, dt) {
+    const lo = bone(side + 'LowerArm'), hd = bone(side + 'Hand'); if (!lo || !hd) return; lo.updateWorldMatrix(true, true);
+    const is = lo.getWorldQuaternion(Q()), hand = hd.getWorldQuaternion(Q()), was = rolled[side];
+    if (was) { const x = V(1, 0, 0); was.premultiply(Q().setFromUnitVectors(x.clone().applyQuaternion(was), x.applyQuaternion(is))).slerp(is, 1 - Math.exp(-dt / 0.14)); turn(lo, was, 1); lo.updateMatrixWorld(true); turn(hd, hand, 1); }
+    rolled[side] = was || is;
+  }
+  // half of a twist; a twist past a quarter turn counts for less and less, so that it never flips over to the other way round
+  function half(q) { const a = 2 * Math.atan2(q.x, q.w), phi = Math.atan2(Math.sin(a), Math.cos(a)); return q.setFromAxisAngle(V(1, 0, 0), phi / 2 * smooth((Math.PI - Math.abs(phi)) / 1.6)); }
   // call with the body facing forward (no spin) and its pose for this frame already set
   // p: {at, elbow, fingers, palm} as vectors in space, w: how far into the gesture
   function reach(root, side, p, w, free, swing = 0.05, back = false, round = 0) { // back: the shoulder goes back instead of forward. round: coming from behind her, how far out it passes her side
@@ -129,12 +142,13 @@ export function makeHands(THREE, bone) {
     const f = p.fingers.clone().normalize(), along = loX.clone().multiplyScalar(s).normalize(), off = f.angleTo(along);
     if (!free && off > BEND) f.lerp(along, 1 - Math.sin(BEND) / Math.max(Math.sin(off), 0.2) * 0.9).normalize();
     const qh = basis(f.multiplyScalar(s), p.palm.clone().negate()), mid = was.clone().slerp(qh, w ** 1.5);
-    const qu = basis(upX, V().crossVectors(fwd, upX)).multiply(Q().setFromAxisAngle(V(1, 0, 0), s * 0.3));
+    const bring = (node, x) => { const is = node.getWorldQuaternion(Q()); return Q().setFromUnitVectors(V(1, 0, 0).applyQuaternion(is), x.clone().normalize()).multiply(is); }; // from her lap an arm points ahead, where a sleeve worked out from "ahead" would flip over: it keeps the turn it had
+    const qu = p.lap ? bring(up, upX) : basis(upX, V().crossVectors(fwd, upX)).multiply(Q().setFromAxisAngle(V(1, 0, 0), s * 0.3));
     // the forearm takes half of the wrist's twist, as a real one does
-    const plain = basis(loX, V().crossVectors(fwd, loX)), twisted = basis(loX, V(0, 1, 0).applyQuaternion(mid));
-    const ql = plain.slerp(twisted, 0.5);
+    const plain = p.lap ? bring(lo, loX) : basis(loX, V().crossVectors(fwd, loX)), twisted = basis(loX, V(0, 1, 0).applyQuaternion(mid));
+    const ql = p.lap ? plain.multiply(half(plain.clone().invert().multiply(twisted))) : plain.slerp(twisted, 0.5);
     // the wrist turns a little after the arm has set off
-    const ease = smooth(w / 0.22), twist = smooth(w / 0.5);
+    const ease = smooth(w / (p.lap ? 0.5 : 0.22)), twist = smooth(w / 0.5);
     if (round) { // coming from behind her the hand keeps exactly to its way, and only the sleeves turn in later
       for (const [node, x, q] of [[up, upX, qu], [lo, loX, ql]]) {
         const is = node.getWorldQuaternion(Q()), dir = V(1, 0, 0).applyQuaternion(is);
@@ -158,7 +172,8 @@ export function makeHands(THREE, bone) {
   const KEYS = ['at', 'elbow', 'fingers', 'palm'], held = { left: null, right: null };
   function placed(side, pose) {
     const s = side === 'right' ? -1 : 1, from = bone(pose.from || 'upperChest') || bone(side + pose.from) || bone('chest'), mir = (a) => V(a[0] * -s, a[1], a[2]);
-    return { at: from.localToWorld(mir(pose.at)), elbow: mir(pose.elbow).normalize(), fingers: mir(pose.fingers).normalize(), palm: mir(pose.palm).normalize() };
+    const face = pose.face ? new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(...['x', 'z'].map((k) => V(0, 0, 1).transformDirection(from.matrixWorld)[k]))) : null, mir2 = (a) => (face ? mir(a).applyQuaternion(face) : mir(a)); // face: the hand turns with her face
+    return { at: from.localToWorld(mir(pose.at)), elbow: mir(pose.elbow).normalize(), fingers: mir2(pose.fingers).normalize(), palm: mir2(pose.palm).normalize(), lap: pose.lap };
   }
   function aim(side, pose, dt, slide) {
     const goal = placed(side, pose);
@@ -182,22 +197,24 @@ export function makeHands(THREE, bone) {
       const keep = (pose?.free ? 1 - a.w : 1) * much; // where this arm rests; a gesture sets off from there
       if (under?.at && keep > 0.001) {
         const p = placed(side, under), hips = (bone(under.from) || bone('hips')).getWorldQuaternion(Q()); hips.normalize();
-        for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips);
+        for (const n of ['elbow', 'fingers', 'palm']) p[n].applyQuaternion(hips); p.lap = base.soft;
         reach(root, side, p, much < 1 && under.back ? keep * keep * (3 - 2 * keep) : keep, true, 0, under.back, under.back && much < 1 ? 0.16 : 0); ready = false;
       }
       if (pose && !pose.free && a.w > 0.001) {
         if (!ready) { root.updateMatrixWorld(true); ready = true; }
         const s = side === 'right' ? -1 : 1, p = aim(side, pose, dt, a.w > 0.05), q = {};
-        for (const n of KEYS) q[n] = p[n].clone();
+        for (const n of KEYS) q[n] = p[n].clone(); q.lap = pose.lap;
         q.at.x += -s * (a.dx || 0); q.at.y += a.dy || 0;
         const over = V().crossVectors(q.fingers, q.palm).normalize();
         if (a.bend) { q.fingers.applyAxisAngle(over, a.bend); q.palm.applyAxisAngle(over, a.bend); }
+        if (a.roll) q.palm.applyAxisAngle(q.fingers.clone().normalize(), a.roll); // turning a knob
         if (a.twist) q.fingers.applyAxisAngle(q.palm.clone().normalize(), a.twist * s);
         q.fingers.addScaledVector(flow[side].v, -0.6).normalize();
         const w = Math.min(1, a.w), far = under?.back; // from behind her back the way is longer, so the hand sets off more gently
         reach(root, side, q, far ? w * w * (3 - 2 * w) : w, !!pose.from, pose.swing, false, far ? 0.16 : 0);
         bone(side + 'Hand')?.updateMatrixWorld(true); if (dt) follow(side, dt);
       } else { held[side] = null; flow[side].p = null; flow[side].v.set(0, 0, 0); flow[side].a.set(0, 0, 0); }
+      if (base?.soft) roll(side, dt); else rolled[side] = null;
       fingers(side, under?.shape && much > 0.5 ? flat(under.shape) : much < 1 ? (run ? closed : carried) : loose, pose?.shape, pose ? smooth(a.w * 1.15 - 0.15) : 0, dt, Math.min(0.22, flow[side].v.length() * 0.3));
     }
   }
