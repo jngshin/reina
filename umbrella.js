@@ -1,10 +1,10 @@
 // Reina's umbrella: clear vinyl, so that her face and hair still show from above and she stays lit. It hangs on the bone of her
 // right hand, which avatar.js holds still in the GRIP pose, and unfolds by itself once the hand is up.
-import { POSES } from './hands.js?v=20261230061529';
+import { POSES } from './hands.js?v=20261230062213';
 
 const RIBS = 8, STEPS = 9, PART = 4; // points along a rib, and between two ribs
 const BEND = 1.12; // how far a rib turns from the middle to its tip, in radians
-const R = 0.5, DROP = 0.2, POLE = 0.76, SHORT = 0.25, HANDLE = 0.05; // metres: half its width, how deep it is, the pole above her hand, drawn out and pushed together, and what is below it
+const R = 0.5, DROP = 0.2, LONG = 0.76, SHORT = 0.25, HANDLE = 0.05; // metres: half its width, how deep it is, the pole above her hand, drawn out and pushed together, and what is below it
 const GRIP = { in: 0.02, out: -0.01 }, THICK = 0.0098; // where the handle runs in her closed hand, from the knuckles, and how thick it is
 const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // Her hand around the handle, in the three places it goes to (see POSES in hands.js): READY, folded in front of her; UP, pushed up
@@ -68,16 +68,17 @@ export function makeUmbrella(THREE, vrm) {
   /* taking it out: her hand brings it from behind her back, folded short, to the front; a little dip; then the pole shoots out,
      the cover springs open a touch too far, and she lowers it to where she holds it. Putting it away is the same, calmer, backwards.
      Each runs to its end before the next one starts. */
-  const OPEN = 2.7, SHUT = 2.3; let on = false, up = false, t = 9, wet = 0, rainy = false, spread = false; const now = { w: 0, name: 'umbrella', dy: 0, look: 0, high: 0 };
+  const OPEN = 2.7, SHUT = 2.3; let on = false, up = false, t = 9, wet = 0, rainy = false, spread = false, room = 0, more = 0; const now = { w: 0, name: 'umbrella', dy: 0, look: 0, high: 0 };
   return {
-    set(v) { on = !!v; if (on && !unfold) build(); }, rain(v) { rainy = !!v; }, get on() { return on; },
+    set(v) { on = !!v; if (on && !unfold) build(); }, rain(v) { rainy = !!v; }, room(m) { room = m; }, // room: metres of extra pole, so that a hat fits under it
+    get on() { return on; },
     // where it keeps the rain off, while it's open (shower.js)
     get cover() { if (!spread || !all.visible) return null; top.updateWorldMatrix(true, false); return { m: top.matrixWorld, r: R, top: (r) => -DROP * (1 - Math.cos(Math.asin(Math.min(1, r / R) * Math.sin(BEND)))) / (1 - Math.cos(BEND)) }; },
     // hide: no room for it right now (in the car). Gives what her arm does: how far up it is (w), its pose, a dip (dy), and how much
     // she looks at the umbrella (look), or up at it (high).
     update(dt, hide) {
       if (t >= (up ? OPEN : SHUT) && up !== (on && !hide)) { up = !up; t = 0; } t += dt; if (!up && t >= SHUT) { all.visible = false; now.w = now.look = 0; return now; }
-      let len, out;
+      let len, out; more += (room - more) * (1 - Math.exp(-dt / 0.15)); const POLE = LONG + more;
       if (up) {
         const x = t - 1.52; now.w = smooth(0, 0.85, t); now.name = t < 1.05 ? 'umbrellaReady' : t < 1.95 ? 'umbrellaUp' : 'umbrella'; now.dy = -0.022 * Math.sin(Math.PI * smooth(0.75, 1.15, t));
         len = SHORT + (POLE - SHORT) * smooth(1.34, 1.56, t); out = x < 0 ? 0 : 1 - Math.exp(-9 * x) * Math.cos(11 * x);

@@ -3,25 +3,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
-import { SHAPES } from './lipsync.js?v=20261230061529';
-import { makeHabits } from './habits.js?v=20261230061529';
-import { makeHands, makeTalk } from './hands.js?v=20261230061529';
-import { makeCreases } from './creases.js?v=20261230061529';
-import { makeMouth, EXTRA } from './mouth.js?v=20261230061529';
-import { makeLayers } from './layers.js?v=20261230061529';
-import { makeRoomLight } from './roomlight.js?v=20261230061529';
-import { makeHair } from './hair.js?v=20261230061529';
-import { makeTie } from './tie.js?v=20261230061529';
-import { makeStance, STAND } from './stance.js?v=20261230061529';
-import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261230061529';
-import { makeGait, JOG } from './gait.js?v=20261230061529';
-import { makeEyes } from './eyes.js?v=20261230061529';
-import { makeReactions } from './reactions.js?v=20261230061529';
-import { makeFeel } from './feel.js?v=20261230061529';
-import { makeUmbrella } from './umbrella.js?v=20261230061529';
-import { makeShower } from './shower.js?v=20261230061529';
-import { makeGlasses, glassesOn } from './glasses.js?v=20261230061529';
-import { PLAIN_LIGHT } from './rooms.js?v=20261230061529';
+import { SHAPES } from './lipsync.js?v=20261230062213';
+import { makeHabits } from './habits.js?v=20261230062213';
+import { makeHands, makeTalk } from './hands.js?v=20261230062213';
+import { makeCreases } from './creases.js?v=20261230062213';
+import { makeMouth, EXTRA } from './mouth.js?v=20261230062213';
+import { makeLayers } from './layers.js?v=20261230062213';
+import { makeRoomLight } from './roomlight.js?v=20261230062213';
+import { makeHair } from './hair.js?v=20261230062213';
+import { makeTie } from './tie.js?v=20261230062213';
+import { makeStance, STAND } from './stance.js?v=20261230062213';
+import { makeSit, makeSquat, makeRide, makeBelt, SEAT, SQUAT, RIDE } from './sit.js?v=20261230062213';
+import { makeGait, JOG } from './gait.js?v=20261230062213';
+import { makeEyes } from './eyes.js?v=20261230062213';
+import { makeReactions } from './reactions.js?v=20261230062213';
+import { makeFeel } from './feel.js?v=20261230062213';
+import { makeUmbrella } from './umbrella.js?v=20261230062213';
+import { makeHat } from './hat.js?v=20261230062213';
+import { makeShower } from './shower.js?v=20261230062213';
+import { makeGlasses, glassesOn } from './glasses.js?v=20261230062213';
+import { PLAIN_LIGHT } from './rooms.js?v=20261230062213';
 
 // mood tag -> VRM expression weights (VRM 1.0 presets; custom ones used if the model has them)
 const MOOD = {
@@ -67,7 +68,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
   }
   shine(lit, 1);
 
-  let umbrella = null, holds = 0, brolly = null, shower = null, pours = 0; // her umbrella (umbrella.js), and how far that arm is up
+  let umbrella = null, holds = 0, brolly = null, shower = null, pours = 0, hat = null; // her umbrella (umbrella.js), and how far that arm is up
   let intensity = 1, hasTie = false;
   let vrm = null, hair = null, tie = null, specs = null, specsT = 0, mood = 'neutral', head = null, frameY = 1.35;
   // spin her by dragging (finger or mouse); a tap still goes through as a tap
@@ -154,6 +155,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     hair = makeHair(vrm, !!space); tie = makeTie(vrm, { light: lamps.key });
     specs = makeGlasses(THREE, vrm); specs.show(glassesOn());
     if (!manual) try { umbrella = makeUmbrella(THREE, vrm); } catch (e) { console.warn('umbrella', e); }
+    if (space) try { hat = makeHat(THREE, vrm); } catch (e) { console.warn('hat', e); } // for New Year's Eve, on the Camera page only
     for (const make of [makeCreases, makeLayers]) try { make(THREE, vrm); } catch (_) {} // drawing touches only: she is fine without them
     try { roomLight.wear(vrm, frameY); } catch (_) {} // after the others, so it lights their work too
     restPose(); stance = makeStance(THREE, bone, Math.random, manual ? -1 : 1);
@@ -412,6 +414,7 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     if (idle.up > 0.002) for (const side of ['left', 'right']) arms[side] ||= { name: 'stretch', w: Math.min(1, idle.up) };
     if (sit?.now.ride) for (const side in handFree) { const m = sit.now.arms[side], busy = m?.w > 0.02; handFree[side] = busy ? 0 : Math.min(1, handFree[side] + dt / 0.5); if (busy || m && !arms[side]) arms[side] = m; else if (arms[side] && handFree[side] < 1) arms[side] = { ...arms[side], w: arms[side].w * handFree[side] ** 2 }; } // riding along: her chin on her hand, a knob on the dash
     if (umbrella) carryUmbrella(dt, arms);
+    hat?.update(dt);
     const spin = vrm.scene.rotation.y; vrm.scene.rotation.y = 0; hands.update(vrm.scene, dt, arms, sit && sit.now.lap > 0 ? (sit.now.squat ? { left: 'knee', right: 'knee' } : { left: 'under', right: 'lap', soft: sit.now.ride }) : STAND.arms, sit ? Math.max(sit.now.lap, sit.now.behind) : hung, trip?.now.gait.run > 0.5); vrm.scene.rotation.y = spin;
     if (idle.trail) for (const [s, side] of [[1, 'left'], [-1, 'right']]) { const h = bone(side + 'Hand'); if (h) h.rotation.z += s * idle.trail * 0.6; }
   }
@@ -800,6 +803,6 @@ export function startAvatar({ canvas, url, data, onProgress, onReady, onFail, on
     const meta = vrm.meta || {};
     return { ...shots, height: height(), hints: { name: meta.name || meta.title || '', materials: [...mats].slice(0, 40) } };
   }
-  const inRoom = space && { frame, stroll, landings, rescale, get strolling() { return !!trip?.steer; }, walkTo(...a) { offSeat(); return walkTo(...a); }, sitOn, settle, standUp() { offSeat(); sit?.stand(); }, get chair() { return chair; }, get sitting() { return !!sit && !sit.now.squat && !sit.now.ride && !sit.leaving; }, get seating() { return !!(seat && !seat.squat); }, squat, ride, get riding() { return !!sit?.now.ride; }, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, THREE, headAt: () => frameY, get walking() { return !!trip; }, get brisk() { return brisk; }, set brisk(k) { brisk = k; }, get felt() { return feel && { did: feel.log.slice(-6), close: +feel.close.toFixed(2), sun: +(felt?.squint || 0).toFixed(2) }; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on, umbrella(on) { umbrella?.set(on); }, rainOn(on, falls = 0) { umbrella?.rain(on); pours = falls; }, get umbrellaUp() { return !!umbrella?.on; } };
+  const inRoom = space && { frame, stroll, landings, rescale, get strolling() { return !!trip?.steer; }, walkTo(...a) { offSeat(); return walkTo(...a); }, sitOn, settle, standUp() { offSeat(); sit?.stand(); }, get chair() { return chair; }, get sitting() { return !!sit && !sit.now.squat && !sit.now.ride && !sit.leaving; }, get seating() { return !!(seat && !seat.squat); }, squat, ride, get riding() { return !!sit?.now.ride; }, get squatting() { return !!(sit?.now.squat || seat?.squat); }, putAt, spot: spotNow, rig, camera, renderer, scene, THREE, headAt: () => frameY, get walking() { return !!trip; }, get brisk() { return brisk; }, set brisk(k) { brisk = k; }, get felt() { return feel && { did: feel.log.slice(-6), close: +feel.close.toFixed(2), sun: +(felt?.squint || 0).toFixed(2) }; } }, all = { step, draw() { renderer.render(scene, camera); finish?.(); }, setMood(m) { m = MOOD[m] ? m : 'neutral'; if (m !== mood) { mood = m; moodAge = t < 1 ? 99 : 0; } }, setIntensity(k) { intensity = k; }, react(name, after) { reactions.mark(name, after); }, setClipZoom(z) { clipZ = Math.min(2.2, Math.max(0.6, z)); fit(); return clipZ; }, perform(name, n) { return reactions.start(name, 'asked', n); }, get moves() { return movesAt.slice(); }, dropReactions() { reactions.clear(); }, setLight(l) { lit = l; if (vrm) litFor = 1.2; else shine(l, 1); }, snapshot, height, stats, glasses: () => !!specs?.on, umbrella(on) { umbrella?.set(on); }, rainOn(on, falls = 0) { umbrella?.rain(on); pours = falls; }, get umbrellaUp() { return !!umbrella?.on; }, hat(on) { hat?.set(on); umbrella?.room(on ? 0.065 : 0); } };
   return space ? Object.defineProperties(all, Object.getOwnPropertyDescriptors(inRoom)) : all; // not a spread: that would read each getter once and keep it
 }
