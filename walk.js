@@ -2,7 +2,7 @@
 // and says, for any moment, where her body and feet are. No 3D in it: stance.js bends her legs to match.
 //
 // The floor is x and z in metres. A heading is an angle in radians: 0 faces +z, and it grows toward her left.
-import { WALK, tip, along, above, hipsAt } from './gait.js?v=20261231173958';
+import { WALK, tip, along, above, hipsAt } from './gait.js?v=20261231212717';
 const DEG = Math.PI / 180, RATE = 60;
 const ss = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * k * (k * (6 * k - 15) + 10); };
 const mix = (a, b, k) => a + (b - a) * k;
@@ -25,7 +25,7 @@ export function makeWalk(feet, G = WALK) {
     const p = { ...from }, plants = { left: [{ t: -9, m: 0, ...resting('left', p) }], right: [{ t: -9, m: 0, ...resting('right', p) }], all: [] };
     const far = Math.hypot(to.x - p.x, to.z - p.z), first = wrap((far > 0.45 ? Math.atan2(to.x - p.x, to.z - p.z) : to.h) - p.h);
     let side = first > 0.1 ? 'left' : 'right', t = 0.36 + SWING * 0.8, there = false, last = false, straight = 0; // straight: steps taken since she faced the right way
-    for (let n = 0; n < 80 && !last; n++) {
+    for (let n = 0; n < 99 && !last; n++) {
       const dx = to.x - p.x, dz = to.z - p.z, left = Math.hypot(dx, dz), way = left > 1e-4 ? Math.atan2(dx, dz) : to.h;
       last = there;
       if (!there) {

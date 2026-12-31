@@ -38,7 +38,7 @@ export function makeHide(note = () => {}) {
         void main() { vec3 r = turn * vec3((uv.x * 2. - 1. + lens.z) / lens.x, (uv.y * 2. - 1. + lens.w) / lens.y, -1.); vAt = (eye + r * far) * size; vSkin = skin; vFar = far;
           vec4 p = modelViewMatrix * vec4(vAt, 1.); p.xyz *= 1. + gap / max(.2, -p.z); gl_Position = projectionMatrix * p; }`, // gap: how much nearer than her it has to be, because the lengths are never exact
       fragmentShader: `uniform float on, moved; uniform vec3 seat; varying float vSkin, vFar; varying vec3 vAt;
-        void main() { float a = on * smoothstep(.04, .1, vAt.y) * smoothstep(.4, .5, vFar) * (1. - vSkin * moved); if (seat.z > 0.) a *= smoothstep(.75, .95, distance(vAt.xz, seat.xy)); if (a < .01) discard; gl_FragColor = vec4(0., 0., 0., a); }`,
+        void main() { float a = on * smoothstep(.04, .1, vAt.y) * smoothstep(.4, .5, vFar) * (1. - smoothstep(9., 11., vFar)) * (1. - vSkin * moved); if (seat.z > 0.) a *= smoothstep(.75, .95, distance(vAt.xz, seat.xy)); if (a < .01) discard; gl_FragColor = vec4(0., 0., 0., a); }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     const far = new THREE.BufferAttribute(new Float32Array(W * H), 1), skin = new THREE.BufferAttribute(new Float32Array(W * H), 1); far.usage = skin.usage = THREE.DynamicDrawUsage; g.setAttribute('far', far); g.setAttribute('skin', skin); g.deleteAttribute('normal');
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 1000; o.visible = false; her.rig.add(o); return { o, far, skin, u: m.uniforms, size: 1, to: 0 };
@@ -48,7 +48,7 @@ export function makeHide(note = () => {}) {
   const call = (fn) => (...a) => { try { return fn(...a); } catch (e) { stop('hide', e); } };
   function open() {
     if (worker) return; state = 'opening'; openAt = performance.now(); flag(true);
-    worker = new Worker(new URL('./hide-worker.js?v=20261231173958', import.meta.url), { type: 'module' }); const mine = worker;
+    worker = new Worker(new URL('./hide-worker.js?v=20261231212717', import.meta.url), { type: 'module' }); const mine = worker;
     worker.onerror = (e) => mine === worker && stop('its worker didn’t start', e); worker.onmessage = call(({ data: m }) => {
       if (mine !== worker) return; if (m.error) return stop(m.error, new Error(m.error)); if (m.ready) { state = 'on'; return; }
       const a = asked; asked = null; at = performance.now(); lastMs = Math.round(m.ms); looks++; cost.took(m.ms); if (cost.over) return stop('too slow on this phone');
