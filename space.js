@@ -8,16 +8,16 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261230203132';
-import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261230203132';
-import { makeHold } from './hold.js?v=20261230203132';
-import { findSeat, slide } from './seat.js?v=20261230203132';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261230203132';
-import { makeSense, lightOn } from './sense.js?v=20261230203132';
-import { makeDusk } from './feel.js?v=20261230203132';
-import { makeHide } from './hide.js?v=20261230203132';
-import { PLAIN_LIGHT } from './rooms.js?v=20261230203132';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261230203132';
+import { makeWalk } from './walk.js?v=20261230233801';
+import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261230233801';
+import { makeHold } from './hold.js?v=20261230233801';
+import { findSeat, slide } from './seat.js?v=20261230233801';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261230233801';
+import { makeSense, lightOn } from './sense.js?v=20261230233801';
+import { makeDusk } from './feel.js?v=20261230233801';
+import { makeHide } from './hide.js?v=20261230233801';
+import { PLAIN_LIGHT } from './rooms.js?v=20261230233801';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261230233801';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -94,7 +94,7 @@ export function makeSpace({ width, height, note }) {
      u, v: where in the picture her chest is (0 to 1). d: metres from the phone. turn: degrees the phone is round toward her left from straight ahead of her. */
   const CHEST = 0.78; let seat = null, push = null, selfie = false; const SEATED = () => 'reina.space.seat' + (selfie ? '.selfie' : ''); // selfie: the front camera, for a mount on the dash. It has a place for her of its own
   const firstSeat = (side) => (selfie ? { side, u: side === 'left' ? 0.7 : 0.3, v: 0.62, d: 1.1, turn: side === 'left' ? 12 : -12 } : { side, u: 0.5, v: 0.5, d: 1.05, turn: side === 'left' ? -40 : 40 }); // the front camera looks back at her, so she's nearly face on
-  function ride(side = '') { // side: which side of the car she sits on; left out: as it was last time. restart() ends it
+  function ride(side = '') { if (her) her.fixed = false; // side: which side of the car she sits on; left out: as it was last time. restart() ends it
     beside(false); hide.shut(); hide.forget(); let old = null; try { old = JSON.parse(localStorage[SEATED()] || 'null'); } catch (_) {}
     seat = side ? { ...firstSeat(side), ...(seat && !selfie && { d: seat.d, u: seat.u, v: seat.v }) } : old && ['u', 'v', 'd', 'turn'].every((k) => Number.isFinite(old[k])) ? old : firstSeat('right'); push = { side: 0, ahead: 0 }; seat.on = false; sense.reset(); seatAt({});
   }
@@ -371,13 +371,14 @@ export function makeSpace({ width, height, note }) {
   function holding() { // how the phone is held just now, for knowing when it sits on your head: degrees up or down, degrees tilted to a side, and how fast it turns
     if (!felt) return null; const q = felt, up = Math.asin(Math.max(-1, Math.min(1, -2 * (q.y * q.z - q.w * q.x)))) * 57.3, tilt = Math.atan2(2 * (q.x * q.y + q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z)) * 57.3; return { up, tilt, turning: turning0 };
   }
-  function restart(how) { hide.forget(); head = how === 'head'; wentBlind = 0; if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = locked = false; level = standard = slid = null; sane = []; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); bearing.reset(); trust.reset(); sense.reset(); dusk.reset(); was = plain = seenNow = null; dimmed = 1; lostAt = -1e9; pin = pinned = null; floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); if (selfie && how !== 'ride') flip(false); }
+  function restart(how) { if (her) her.fixed = false; hide.forget(); head = how === 'head'; wentBlind = 0; if (seat) { seat = null; her?.ride?.(null); } beside(false); byHand = locked = false; level = standard = slid = null; sane = []; toSize = 0; ruler.reset(); steady.reset(); ground.reset(); bearing.reset(); trust.reset(); sense.reset(); dusk.reset(); was = plain = seenNow = null; dimmed = 1; lostAt = -1e9; pin = pinned = null; floor = toFloor = base = sized = 0; map = null; hold(how); placed = false; tracking = ''; started = now(); again(); if (selfie && how !== 'ride') flip(false); }
 
   return {
     body, front, squatNow(on) { if (on) beside(false); her?.squat?.(on); }, aloft(on) { if (her) her.aloft = on; }, view, wear, begin, load, touch, go, near, light, where, steps, hasHeadset,
     get jogs() { return jogs; }, set jogs(on) { jogs = !!on; }, // while it's on she jogs wherever she's sent
     get brisk() { return brisk; }, set brisk(k) { brisk = k; if (her) her.brisk = k; try { localStorage[BRISK] = k; } catch (_) {} }, // how fast she walks where she's sent: 1 is her usual walk
     get beside() { return !!pace; }, set beside(on) { beside(on); }, 
+    get fixed() { return !!her?.fixed; }, set fixed(on) { if (her && (!on || placed && !seat)) her.fixed = on; }, turn(a) { her?.turn(a); }, // she keeps facing one way, to be filmed from behind
     sitAt, sitDown, nudge, get chair() { return her?.chair || null; }, get sitting() { return !!her?.sitting; }, get seating() { return !!her?.seating; }, getUp() { her?.standUp(); },
     ride, seatAt, buckle, flip, get selfie() { return selfie; }, get seat() { return seat; }, get canRide() { return !!her?.ride; },
     get canSquat() { return !!her?.squat; }, get squatting() { return !!her?.squatting; }, squat(on) { if (on) beside(false); return !!her?.squat?.(on); }, // half down, to look closely at the floor in front of her
