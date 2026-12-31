@@ -8,11 +8,11 @@ export const UMBRELLA = {
   name: 'Umbrella mode', button: 'Umbrella', about: 'She holds a clear umbrella. Made for rainy days.', mood: 'smug',
   is: 'she opens a clear umbrella and holds it over herself until she is told to put it away.',
   say: /\bumbrella[- ]?(?:mode|mood)\b/i,
-  also: /\b(?:open|get|grab|hold|use|bring|take out|pull out|put up|pop|raise|whip out|where'?s|(?:do )?you (?:got|have|need))(?: up| out)? (?:out |up )?(?:your|the|an|that|a) (?:clear |little )?umbrella\b(?! (?:term|company|corp|academy|insurance|stand|holder))/i,
+  also: /\b(?:open|get|grab|hold|use|bring|take out|pull out|put up|pop|raise|whip out|where'?s|(?:do )?you (?:got|have|need))(?: up| out)? (?:out |up )?(?:your|the|an|that|a) (?:clear |little )?umbrella\b(?! (?:term|company|corp|academy|insurance|stand|holder))|\b(?:put|get) (?:your|the) (?:clear |little )?umbrella (?:on|up|out)\b/i,
   off: /\bumbrella (?:away|down|off)\b|\b(?:put|fold|lose|ditch|lower|hide|close|shut) (?:away |up |down )?(?:your|the|that) umbrella\b(?! (?:up|on|over))|\b(?:don'?t|do not) need (?:the|your|that|an) umbrella\b/i,
   on: ['Fine. If my hair gets wet, I\'m blaming you.', 'Umbrella\'s up. No, you can\'t share it.', 'I came prepared. Did you?', 'Good call. This blazer is not meant to get wet.'],
   away: ['Okay, umbrella\'s away.', 'All right, putting it away.'],
-  note: ({ rain }) => ` You are holding an open umbrella in your right hand: clear vinyl, white rim, dark blue handle. They see it, and it's yours, so you do carry this one thing. It stays up until they tell you to put it away. Don't bring it up every time.${rain ? '' : ' You don\'t know that it is raining, so don\'t say it is: you may just like the umbrella.'}`,
+  note: ({ rain }) => ` You are holding an open umbrella in your right hand: clear vinyl, white rim, dark blue handle. They see it, and it's yours, so you do carry this one thing. It stays up until they tell you to put it away. Don't mention it unless they do.${rain ? '' : ' You don\'t know that it is raining, so don\'t say it is: you may just like the umbrella.'}`,
 };
 
 // they ask about the rain or the weather, here and now
@@ -21,6 +21,12 @@ const ASKS = /\b(?:is|was|will|does|do|did|gonna|going to|think|know|see|look|he
 const TELLS = /\b(?:it'?s|it is|it started|it'?s started|started|we'?re getting|look at (?:this|that|the|all)|love (?:this|the)|this) (?:\w+ ){0,3}(?:rain(?:ing)?|pouring|drizzl\w+|storm(?:ing)?|downpour)\b|\bstuck in the rain\b/i, NOT = /\b(?:not|never|isn'?t|stopped|if|when|tomorrow|yesterday|last|movie|song|used to|would|later)\b|\?/i, STOPPED = /\b(?:it'?s not|it isn'?t|it'?s stopped|it stopped|stopped|no longer|not even|not) (?:\w+ )?(?:rain|pour|drizzl)\w*/i;
 const HARD = /\b(?:pouring|downpour|heavy|hard|storm(?:ing)?|crazy|insane)\b/i;
 export const asksRain = (t) => ASKS.test(t || ''), tellsRain = (t) => (STOPPED.test(t || '') ? 'no' : TELLS.test(t || '') && !NOT.test(t || '') ? 'yes' : '');
+
+// Rain is said once and then it is old news (Shin, Dec 30 2026: "she wont stop mentioning its raining"). RAINY: words about it. ABOUT: their message has to do with it
+const RAINY = /\brain(?:s|ed|ing|y|drops?|fall|storms?|coats?)?\b|\bdrizzl\w+|\bdownpours?\b|\bumbrellas?\b/i, ABOUT = new RegExp(RAINY.source + '|\\b(?:weather|forecast|wet|soak\\w*|storm\\w*|pouring|slippery|hydroplan\\w*)\\b', 'i'), MORE = /^\W*(?:why|how|really|and|so|but|what if|what about)\b/i;
+const parts = (t) => t.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)\s*/g) || [];
+// takes the sentences about rain out of her reply. The first one stays, it is the answer; so does one with a dash, which may be half spoken already
+export function dropRain(t) { const all = parts(t), kept = all.filter((x, i) => !i || /—/.test(x) || !RAINY.test(x)); return kept.length === all.length ? t : kept.join('').trim(); }
 
 const WET = /\b(?:rain|drizzle|showers?|thunderstorms?|t-?storms?)\b/i, MIN = 60e3;
 export const roughly = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: +p.lat.toFixed(1), lon: +p.lon.toFixed(1) } : null;
@@ -46,16 +52,17 @@ const EYES = `You check one photo from a phone for rain, for Reina, who is there
 const LOOK = { type: 'object', properties: { outside: { type: 'boolean' }, rain: { type: 'string', enum: ['falling', 'wet', 'none', 'unknown'] }, seen: { type: 'string' }, say: { type: 'string' } }, required: ['outside', 'rain', 'seen', 'say'], additionalProperties: false };
 // when only the weather service says so: she doesn't claim to see it
 const HEARD = ['It\'s raining around here, by the way. You\'re welcome.', 'They\'ve got rain on the radar right around us. I hope you own a jacket.', 'Apparently it\'s raining around here. Finally, some decent weather.'];
-const LOOKS = 14, EVERY = 3 * MIN, AGAIN = 5 * MIN; // photos a visit at most, how far apart, and how long before she may bring the rain up again
-const alike = (a, b) => { const w = (s) => new Set(s.toLowerCase().match(/[a-z']{4,}/g) || []), A = w(a), B = w(b); let n = 0; for (const x of A) if (B.has(x)) n++; return n >= Math.max(2, Math.min(A.size, B.size) * 0.6); };
+const LOOKS = 14, EVERY = 3 * MIN, ONCE = 8 * 60 * MIN; // photos a visit at most, how far apart, and how long the rain is old news once either of them has mentioned it
 
-/* S, save     the app's memory (S.area: the last area she knew, and its weather)
+/* S, save     the app's memory (S.area: the last area she knew, and its weather; S.rainAt: when the rain last came up, S.wetAt: when it last rained. Every take loads the page anew, so they can't live here)
    get(url)    resolves to JSON
    place(ask)  {lat, lon} or null; ask: may the phone ask permission for it
    eyes(), photo(), ask({sys, prompt, schema, photo}), live(), free(), quiet(), speak(text, mood): as in cook.js
+   open()      her umbrella is up, so the rain is no news
    may()       whether this is a moment for a remark of her own; onRain(on): it started or stopped */
-export function createRain({ S, save, get, place, eyes, photo, ask, live, free, quiet, speak, may = () => true, onRain = () => {}, log = () => {}, err = () => {}, now = Date.now }) {
-  let sky = null, skyAt = 0, asking = null, seen = null, looking = null, looks = 0, nextLook = 0, told = null, lost = false, clock = 0, since = 0, held = null, saidAt = 0, count = 0, was = 'false 0', sure = 0, inside = 0; const said = [];
+export function createRain({ S, save, get, place, eyes, photo, ask, live, free, quiet, speak, may = () => true, open = () => false, onRain = () => {}, log = () => {}, err = () => {}, now = Date.now }) {
+  let sky = null, skyAt = 0, asking = null, seen = null, looking = null, looks = 0, nextLook = 0, told = null, lost = false, clock = 0, since = 0, held = null, was = 'false 0', sure = 0, inside = 0; const said = [];
+  const known = () => now() - (S.rainAt || 0) < ONCE, came = () => { S.rainAt = now(); held = null; save(); }, wet = () => !!how() || now() - (S.wetAt || 0) < 2 * 60 * MIN;
   const fresh = (x, ms) => (x && now() - x.at < ms ? x : null);
   // the area's own addresses are kept for half a day, so most checks are two small requests
   async function weather(force, may) {
@@ -86,27 +93,32 @@ export function createRain({ S, save, get, place, eyes, photo, ask, live, free, 
   // How hard it falls right where they are, 0 for not: that's what is drawn in front of her, so a station a few miles off isn't enough.
   // They said so or a photo showed it, in the last 45 minutes, and since then nobody said it stopped, no photo showed it dry, and no two in a row showed a room.
   const falls = () => { const s = fresh(sky, 40 * MIN)?.station; return !sure || now() - sure > 45 * MIN && !s?.rain ? 0 : told?.hard || s?.hard ? 1.5 : s?.light ? 0.65 : 1; };
-  const turn = () => { const on = !!how(), f = falls(); if (on + ' ' + f !== was) { was = on + ' ' + f; onRain(on, f); } return on; };
+  const turn = () => { const on = !!how(), f = falls(); if (on && now() - (S.wetAt || 0) > 10 * MIN) { S.wetAt = now(); save(); } else if (!on && S.wetAt && (fresh(told, 30 * MIN) || seen?.outside && seen.rain === 'none')) { S.wetAt = 0; save(); } if (on + ' ' + f !== was) { was = on + ' ' + f; onRain(on, f); } return on; };
   function tick() {
     turn(); if (!live()) { held = null; since = 0; return; } const t = now(); since ||= t; weather();
     const wet = sky?.rain || fresh(told, 30 * MIN)?.rain || sky?.hours?.wet; // no photo for nothing: only when rain is about, or when nobody could say
     if (may() && t - since > 8000 && t >= nextLook && (wet || !sky && !asking)) look();
     if (held && t > held.till) held = null;
-    if (!held && may() && count < 6 && t - saidAt > AGAIN) { const h = how(), s = fresh(seen, 20e3);
-      if (h === 'seen' && s?.say && !said.some((x) => alike(x, s.say))) held = { text: s.say, till: t + 15e3 };
-      else if (h === 'station' && !count && t - since > 20e3 && !looking && !told) held = { text: HEARD[Math.floor(Math.random() * HEARD.length)], till: t + 60e3 }; }
-    if (held && may() && free() && quiet() > 3500) { const x = held.text; held = null; saidAt = t; count++; said.push(x); log({ at: new Date(t).toISOString(), said: x }); speak(x, 'smug'); }
+    if (open() && !known()) came();
+    if (!held && may() && !known()) { const h = how(), s = fresh(seen, 20e3);
+      if (h === 'seen' && s?.say) held = { text: s.say, till: t + 15e3 };
+      else if (h === 'station' && t - since > 20e3 && !looking && !told && !seen?.outside) // out in it with them, a radar report is silly
+        held = { text: HEARD[Math.floor(Math.random() * HEARD.length)], till: t + 60e3 }; }
+    if (held && may() && free() && quiet() > 3500) { const x = held.text; came(); said.push(x); log({ at: new Date(t).toISOString(), said: x }); speak(x, 'smug'); }
   }
   const hour = (at) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric' });
   return {
     start() { clock ||= setInterval(tick, 1000); }, stop() { clearInterval(clock); clock = 0; }, tick, weather, look, how, get on() { return !!how(); }, get falls() { return falls(); },
     // one message from them, before she answers it
     async turn(t) {
-      const x = tellsRain(t); if (x) { told = { at: now(), rain: x === 'yes', hard: HARD.test(t) }; sure = x === 'yes' ? now() : 0; inside = 0; saidAt = Math.max(saidAt, now() - AGAIN + 60e3); held = null; if (x === 'yes') nextLook = Math.min(nextLook, now() + 1500); turn(); }
-      if (!asksRain(t)) return; held = null; saidAt = now();
+      if (RAINY.test(t)) came(); const x = tellsRain(t); if (x) { told = { at: now(), rain: x === 'yes', hard: HARD.test(t) }; sure = x === 'yes' ? now() : 0; inside = 0; if (x === 'yes') nextLook = Math.min(nextLook, now() + 1500); turn(); }
+      if (!asksRain(t)) return; came();
       await Promise.race([Promise.all([weather(true, true), looks < LOOKS + 6 && !fresh(seen, 25e3) && eyes() ? look() : null]), new Promise((r) => setTimeout(r, 6500))]); turn();
     },
-    note(t) {
+    // the rain is known and this message is about something else. before: their message before this one, which a short follow-up may still be about
+    old: (t, before = '') => wet() && !ABOUT.test(t) && !(ABOUT.test(before) && (MORE.test(t) || t.trim().split(/\s+/).length < 5)),
+    note(t, before) {
+      if (this.old(t, before)) return ' It is raining, or was a moment ago. You both know, and it has been said: old news. Don\'t bring up the rain, the weather, anything wet, a jacket or an umbrella, not in passing and not as a joke. Answer what they said.';
       const h = how(), asks = asksRain(t), s = fresh(sky, 40 * MIN), e = fresh(seen, 6 * MIN), where = s?.city ? ` around ${s.city}` : ' in their area', st = s?.station; if (!h && !asks) return '';
       const force = st?.rain ? (st.storm ? 'a thunderstorm' : st.hard ? 'heavy rain' : st.light ? 'light rain' : 'rain') : '';
       let n = h === 'seen' ? ` It is raining where you both are, and you can see it${e.what ? `: ${e.what}` : ''}.${force ? ` The weather station says ${force}.` : ''}`
@@ -116,7 +128,7 @@ export function createRain({ S, save, get, place, eyes, photo, ask, live, free, 
         if (!h) n += e?.outside && e.rain === 'none' ? ' You looked, and it isn\'t raining there right now.' : e?.rain === 'wet' ? ` You looked: ${e.what || 'it\'s wet out'}, but you can't tell whether it's still raining.` : st ? ` The nearest weather station reports no rain${where} right now (${st.text || 'dry'}).` : ' You can\'t tell whether it is raining: you see no sign of it, and you have no weather report. Say so in a few words, and don\'t guess.';
         const f = s?.hours; if (f) n += ` Forecast: ${f.text.toLowerCase()} this hour, ${f.odds}% chance of rain, ${f.deg} degrees.${f.next ? ` Rain is likely from about ${hour(f.next.at)}.` : f.until ? ` It should let up around ${hour(f.until)}.` : !f.wet ? ' No rain likely in the next 12 hours.' : ''}`;
         n += ' Answer from this alone, short, like someone who looked out of the window, not like a weather report.';
-      } else n += ' You like rain. It may color what you say, but don\'t bring it up each time.';
+      } else n += ' You like rain. Answer what they said about it, once, without a weather report.';
       return n;
     },
   };
