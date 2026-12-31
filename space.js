@@ -8,18 +8,18 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261231173958';
-import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261231173958';
-import { makeHold } from './hold.js?v=20261231173958';
-import { findSeat, slide } from './seat.js?v=20261231173958';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261231173958';
-import { makeSense, lightOn } from './sense.js?v=20261231173958';
-import { makeDusk } from './feel.js?v=20261231173958';
-import { makeHide } from './hide.js?v=20261231173958';
-import { PLAIN_LIGHT } from './rooms.js?v=20261231173958';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261231173958';
+import { makeWalk } from './walk.js?v=20261231212717';
+import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261231212717';
+import { makeHold } from './hold.js?v=20261231212717';
+import { findSeat, slide } from './seat.js?v=20261231212717';
+import { bestShot, SHOTS, APART } from './tour.js?v=20261231212717';
+import { makeSense, lightOn } from './sense.js?v=20261231212717';
+import { makeDusk } from './feel.js?v=20261231212717';
+import { makeHide } from './hide.js?v=20261231212717';
+import { PLAIN_LIGHT } from './rooms.js?v=20261231212717';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261231212717';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
-const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5; // metres: what the camera draws between, how far off she first stands, how high a phone is held
+const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5, REACH = 40; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
 // the same light with a lamp gone: k of it is left
 const dimLight = (l, k) => ({ ...l, key: [l.key[0], l.key[1] * k, l.key[2]], rim: [l.rim[0], l.rim[1] * k, l.rim[2]], fill: [l.fill[0], l.fill[1] * k, l.fill[2]], hemi: [l.hemi[0], l.hemi[1], l.hemi[2] * k], fall: { ...l.fall, edge: [l.fall.edge[0], l.fall.edge[1] * k], back: [l.fall.back[0], l.fall.back[1] * k], shine: l.fall.shine.map((x) => x * k) }, cast: { ...l.cast, dark: l.cast.dark * k } });
@@ -140,8 +140,14 @@ export function makeSpace({ width, height, note }) {
   function put(d = FIRST) { // straight ahead of you, facing you
     const [x, z] = forward(), c = her.camera.position; her.putAt(c.x + x * d, c.z + z * d, Math.atan2(-x, -z)); placed = true; onState();
   }
-  // where a line from the camera meets the floor, if it does within reach
-  function floorAt(o, d) { if (d.y > -0.03) return null; const k = -o.y / d.y, x = o.x + d.x * k, z = o.z + d.z * k; return Math.hypot(x - o.x, z - o.z) < 9 ? { x, z } : null; }
+  // where a line from the camera meets the floor. Toward the horizon it's as far as she goes: REACH
+  function floorAt(o, d) { if (d.y > 0.02) return null; const l = Math.hypot(d.x, d.z) || 1e-6, far = d.y < 0 ? Math.min(REACH, o.y * l / -d.y) : REACH; return { x: o.x + d.x / l * far, z: o.z + d.z / l * far, far }; }
+  // A tap on a wall across the room also meets the floor, far behind that wall. What the tracking has seen that way tells the two apart
+  function walled(o, d, far) {
+    let before = 0, beyond = 0; const l = Math.hypot(d.x, d.z) || 1e-6;
+    for (const p of spots()) { const x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, k = x * d.x + y * d.y + z * d.z; if (k < 0.5 || Math.hypot(x, y, z) ** 2 - k * k > (k * 0.12) ** 2) continue; if (p.y > 0.35 && k * l < far * 0.6) before++; else beyond++; }
+    return before > 3 && before > beyond * 3;
+  }
   // a touch at (u, v), each 0 to 1 across and down the picture: {on: 'her'} , {on: 'floor', x, z} or null
   function touch(u, v) {
     if (!placed) return null; if (seat) return { on: 'her' }; const o = vec.O.copy(her.camera.position); return hit(o, ray(u, v));
@@ -169,7 +175,7 @@ export function makeSpace({ width, height, note }) {
     if (her.sitting) { const s = her.chair, l = d.x * d.x + d.z * d.z, k = l ? ((s.x - o.x) * d.x + (s.z - o.z) * d.z) / l : 0, y = o.y + d.y * k; if (k > 0 && Math.hypot(o.x + d.x * k - s.x, o.z + d.z * k - s.z) < 0.27 && y > s.height - 0.1 && y < s.height + 0.95) return { on: 'her' }; }
     const s = her.spot, l = d.x * d.x + d.z * d.z, k = l ? ((s.x - o.x) * d.x + (s.z - o.z) * d.z) / l : 0; // how near the line passes her
     if (k > 0 && Math.hypot(o.x + d.x * k - s.x, o.z + d.z * k - s.z) < 0.27) { const y = o.y + d.y * k; if (y > 0.12 && y < her.headAt() + 0.3) return { on: 'her' }; }
-    const f = floorAt(o, d); return f && { on: 'floor', ...f };
+    const f = floorAt(o, d); if (!f) return null; return f.far > 9 && !session && walled(o, d, f.far) ? { on: 'wall' } : { on: 'floor', x: f.x, z: f.z };
   }
   function go(x, z) { // never right on top of you
     if (seat) return false;
