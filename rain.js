@@ -25,8 +25,8 @@ export const asksRain = (t) => ASKS.test(t || ''), tellsRain = (t) => (STOPPED.t
 // Rain is said once and then it is old news (Shin, Dec 30 2026: "she wont stop mentioning its raining"). RAINY: words about it. ABOUT: their message has to do with it
 const RAINY = /\brain(?:s|ed|ing|y|drops?|fall|storms?|coats?)?\b|\bdrizzl\w+|\bdownpours?\b|\bumbrellas?\b/i, ABOUT = new RegExp(RAINY.source + '|\\b(?:weather|forecast|wet|soak\\w*|storm\\w*|pouring|slippery|hydroplan\\w*)\\b', 'i'), MORE = /^\W*(?:why|how|really|and|so|but|what if|what about)\b/i;
 const parts = (t) => t.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)\s*/g) || [];
-// takes the sentences about rain out of her reply. The first one stays, it is the answer; so does one with a dash, which may be half spoken already
-export function dropRain(t) { const all = parts(t), kept = all.filter((x, i) => !i || /—/.test(x) || !RAINY.test(x)); return kept.length === all.length ? t : kept.join('').trim(); }
+// takes the sentences about rain (or another subject she should leave) out of her reply. The first one stays, it is the answer; so does one with a dash, which may be half spoken already
+export function dropRain(t, re = RAINY) { const all = parts(t), kept = all.filter((x, i) => !i || /—/.test(x) || !re.test(x)); return kept.length === all.length ? t : kept.join('').trim(); }
 
 const WET = /\b(?:rain|drizzle|showers?|thunderstorms?|t-?storms?)\b/i, MIN = 60e3;
 export const roughly = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: +p.lat.toFixed(1), lon: +p.lon.toFixed(1) } : null;

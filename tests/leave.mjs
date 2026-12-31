@@ -1,0 +1,17 @@
+// node tests/leave.mjs : she lets a subject go. The lines are from the lake chat of Dec 30 2026.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const root = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leave-')); for (const f of ['leave.js', 'rain.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f)); fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
+const { fedUp, leave } = await import(path.join(dir, 'leave.js')), { dropRain } = await import(path.join(dir, 'rain.js')), { pointsAt } = await import('../lookups.js');
+let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', m); } };
+for (const [t, w] of [['Why do you keep talking about tea?', 'tea'], ['why are you always talking about tea', 'tea'], ['stop talking about tea', 'tea'], ['Can you stop bringing up the rain?', 'rain'], ['you keep mentioning poker', 'poker'], ['enough with the tea already', 'tea'], ['Why do you keep saying that?', 'that']]) ok(fedUp(t) === w, `fed up: ${t} -> "${fedUp(t)}"`);
+for (const t of ['What do you think about tea?', 'Why do people drink tea?', 'Why do you like tea?', 'Why did you say that?', 'why do they keep talking about AI', 'I keep talking about work', 'talk about tea', 'stop', 'Why is it raining so much?']) ok(!fedUp(t), `not fed up: ${t} -> "${fedUp(t)}"`);
+const U = ['Something tells me tomorrow nobody\'s going to be allowed to party.', 'You think the park is gonna be closed?', 'No, we\'re just going to a local park.'], H = ['Oh, I\'d bet on it. Nobody\'s getting near the good tea until the roads dry out.', 'Hold on, let me think... Some, yes.'];
+let r = leave(U, H); ok(/tea/.test(r.note) && r.re.test('the good tea'), 'the second tea joke: told to leave it');
+ok(dropRain("Oh, a local park! Then it's probably fine. Just don't expect the good tea to be waiting for you when you get back.", r.re) === "Oh, a local park! Then it's probably fine.", 'and it is taken out');
+r = leave([...U, 'Why do you keep talking about tea?'], [...H, 'the good tea']); ok(/complaint, not a question/.test(r.note), 'asked why: a complaint'); ok(dropRain('Fair, I\'ll stop. Steep green tea at 80 degrees. Moving on.', r.re) === 'Fair, I\'ll stop. Moving on.', 'no lecture');
+r = leave([...U, 'Why do you keep talking about tea?', 'The park is open. Wow.'], [...H, 'Fair.']); ok(r.re?.test('tea'), 'still left alone afterwards');
+r = leave([...U, 'Why do you keep talking about tea?', 'Okay.', 'What tea should I buy?'], [...H, 'Fair.', 'Good.']); ok(!r.re && !r.note, 'they bring it up: free again');
+r = leave(['What are you into?', 'Are you any good?'], ['Poker, mostly.']); ok(!r.re, 'what she just answered is not cut off'); r = leave(['hey', 'you like sushi?', 'what kind'], ['Hey.', 'I love sushi.']); ok(!r.re, 'they asked about it');
+r = leave(['hey'], []); ok(!r.re && !r.note, 'nothing said yet'); r = leave([], []); ok(!r.note, 'empty'); r = leave(['Why do you keep saying that?'], ['x']); ok(r.note && !r.re, 'no subject named');
+for (const t of ['You see those lawn boats?', 'Do you see these ducks?', 'can you see that']) ok(pointsAt(t), 'points: ' + t); for (const t of ['did you see that movie', 'I see', 'Tell me about Rome', 'you see the news today?']) ok(!pointsAt(t), 'does not point: ' + t);
+fs.rmSync(dir, { recursive: true }); console.log(bad ? bad + ' FAILED' : 'PASS ' + n); process.exit(bad ? 1 : 0);
