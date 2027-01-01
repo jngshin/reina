@@ -148,7 +148,7 @@ export function createHop(o) {
   function talks() { if (gone || busy || !o.live()) return; if (note?.place !== here || clock.now() - note.at > FRESH / 2) claim(here).catch((e) => o.note('hop', e)); }
   setInterval(talks, 60e3); round();
   if (!o.lens) document.addEventListener('pointerdown', () => { if (gone && !armed) { armed = true; o.open(); } }, true); // sound and microphone have to be opened by a touch, before she comes
-  return { asked, tap, talks, get gone() { return gone; }, get busy() { return busy; }, get left() { return left; }, look };
+  return { asked, hears: (t) => !gone && !busy && !!asksToHop(t, here), tap, talks, get gone() { return gone; }, get busy() { return busy; }, get left() { return left; }, look };
 }
 
 /* ---------- the place she leaves or lands in ---------- */
