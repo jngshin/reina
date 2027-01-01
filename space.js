@@ -8,16 +8,16 @@
 //
 // 8th Wall's engine is Niantic Spatial's, free to use under their licence but not open source, and not for a product people
 // pay for whose value comes mostly from it: https://github.com/8thwall/engine/blob/main/LICENSE
-import { makeWalk } from './walk.js?v=20261231230212';
-import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20261231230212';
-import { makeHold } from './hold.js?v=20261231230212';
-import { findSeat, slide } from './seat.js?v=20261231230212';
-import { bestShot, SHOTS, APART } from './tour.js?v=20261231230212';
-import { makeSense, lightOn } from './sense.js?v=20261231230212';
-import { makeDusk } from './feel.js?v=20261231230212';
-import { makeHide } from './hide.js?v=20261231230212';
-import { PLAIN_LIGHT } from './rooms.js?v=20261231230212';
-import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20261231230212';
+import { makeWalk } from './walk.js?v=20270101060758';
+import { makePace, makeBearing, makeStroll, makeSteps, AHEAD, PLACE } from './beside.js?v=20270101060758';
+import { makeHold } from './hold.js?v=20270101060758';
+import { findSeat, slide } from './seat.js?v=20270101060758';
+import { bestShot, SHOTS, APART } from './tour.js?v=20270101060758';
+import { makeSense, lightOn } from './sense.js?v=20270101060758';
+import { makeDusk } from './feel.js?v=20270101060758';
+import { makeHide } from './hide.js?v=20270101060758';
+import { PLAIN_LIGHT } from './rooms.js?v=20270101060758';
+import { makeSteady, makeRuler, makeGround, makeTrust, worktop, likely, makeEase, makeLevel, makeStandard, makePin, takeSize } from './steady.js?v=20270101060758';
 const ENGINE = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const NEAR = 0.05, FAR = 60, FIRST = 2.1, EYE = 1.5, REACH = 40; // metres: what the camera draws between, how far off she first stands, how high a phone is held
 
@@ -105,7 +105,7 @@ export function makeSpace({ width, height, note }) {
     if (!on) { // she can be moved again, from where she's in the picture now
       const q = seat.look || seat.q; vec.D.set(0, 0, -1).applyQuaternion(q); const way = Math.atan2(-vec.D.x, -vec.D.z);
       const p = vec.V.set(seat.u * 2 - 1, 1 - seat.v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(seat.q).applyQuaternion(vec.Q.copy(q).invert()), front = p.z < 0; p.applyMatrix4(c.projectionMatrix); // the same spot, as the phone sees it now
-      let turn = (seat.round + way) * 180 / Math.PI; turn -= 360 * Math.round(turn / 360); seat.hold = seat.look = null; seat.q = q.clone(); seatAt(front ? { u: (p.x + 1) / 2, v: (1 - p.y) / 2, turn } : { turn }); return false;
+      let turn = (seat.round + way) * 180 / Math.PI; turn -= 360 * Math.round(turn / 360); const d = seat.d / seat.hold.big; seat.hold = seat.look = null; seat.q = q.clone(); seatAt(front ? { u: (p.x + 1) / 2, v: (1 - p.y) / 2, turn, d } : { turn, d }); return false;
     }
     if (!felt) return false; const P = c.projectionMatrix.elements, w = width > height ? 64 : 36, h = width > height ? 36 : 64; small ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true }); small.canvas.width = w; small.canvas.height = h;
     seat.look = seat.q.clone(); return seat.hold = makeHold(w, h, P[0] * w / 2, P[5] * h / 2, [seat.u * w, seat.v * h]), true;
@@ -115,13 +115,13 @@ export function makeSpace({ width, height, note }) {
     if (fw && odd++ % 2) { const k = Math.max(width / fw, height / fh); small.drawImage(feed, (fw - width / k) / 2, (fh - height / k) / 2, width / k, height / k, 0, 0, w, h); const px = small.getImageData(0, 0, w, h).data; grey = new Float32Array(w * h); for (let i = 0; i < grey.length; i++) grey[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.6 + px[i * 4 + 2] * 0.1; }
     seat.look.set(...seat.hold.step(now() / 1000, [felt.x, felt.y, felt.z, felt.w], grey, seat.q.toArray()));
   }
-  function seatAt(p) { if (!seat || seat.hold) return; const in01 = (x) => Math.max(0.05, Math.min(0.95, x)); Object.assign(seat, p); seat.u = in01(seat.u); seat.v = in01(seat.v); seat.d = Math.max(0.45, Math.min(2.6, seat.d)); try { localStorage[SEATED()] = JSON.stringify({ side: seat.side, u: seat.u, v: seat.v, d: seat.d, turn: seat.turn }); } catch (_) {} }
+  function seatAt(p) { if (!seat || seat.hold) return; const in01 = (x) => Math.max(0.05, Math.min(0.95, x)); Object.assign(seat, p); seat.u = in01(seat.u); seat.v = in01(seat.v); seat.d = Math.max(0.45, Math.min(4, seat.d)); try { localStorage[SEATED()] = JSON.stringify({ side: seat.side, u: seat.u, v: seat.v, d: seat.d, turn: seat.turn }); } catch (_) {} }
   function seated() { // the camera around her, instead of her in the room
     const c = her.camera; if (!seat.q) { if (!eye.q || tracking !== 'NORMAL' && now() - started < 4000 || now() - started < 1200) return false; seat.q = eye.q.clone(); }
     if (!seat.on) { if (!her.ride?.({ x: 0, z: 0, h: 0, side: seat.side, pull: () => push })) return false; seat.on = true; if (!placed) { placed = true; onState(); } }
     vec.D.set(0, 0, -1).applyQuaternion(seat.q); const way = Math.atan2(-vec.D.x, -vec.D.z); seat.round = seat.turn * Math.PI / 180 - way; // how the car's own directions lie to the phone's
     c.quaternion.copy(seat.q).premultiply(vec.Q.setFromAxisAngle(vec.O.set(0, 1, 0), seat.round));
-    vec.D.set(seat.u * 2 - 1, 1 - seat.v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(c.quaternion).normalize(); c.position.set(0, CHEST, 0).addScaledVector(vec.D, -seat.d); if (seat.hold) { held1(); c.quaternion.copy(seat.look).premultiply(vec.Q); } c.updateMatrixWorld(true); return true;
+    vec.D.set(seat.u * 2 - 1, 1 - seat.v * 2, 0.5).applyMatrix4(c.projectionMatrixInverse).applyQuaternion(c.quaternion).normalize(); if (seat.hold) held1(); c.position.set(0, CHEST, 0).addScaledVector(vec.D, -seat.d / (seat.hold?.big || 1)); if (seat.hold) { c.quaternion.copy(seat.look).premultiply(vec.Q); } c.updateMatrixWorld(true); return true;
   }
   // how the car throws her about: against its own pull, which the phone feels with it (an iPhone gives that the other way round already)
   function thrown(a, dt) {
