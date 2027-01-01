@@ -29,5 +29,23 @@ const busy = (t) => [-0.4 + 0.09 * S(t * 2.1) + 0.05 * S(t * 5), -0.1 + 0.05 * S
 go('selfie', () => { const r = drive(24, still, corner, { speed: 0.5, driver: busy }), h = drive(15, wave, () => 0, { driver: busy }); ok(r.most < 2 && r.end < 1, 'selfie, in a mount: the driver moves about next to her', r); ok(h.usual < 1.5 && h.most < 10, 'selfie, in the hand: near the seat, though less exact when only the driver is in view', h); });
 go('light', () => { const r = drive(15, wave, () => 0, { light: (t) => 0.75 + 0.5 * S(t * 1.3), speed: 0.5 }); ok(r.most < 4.5, 'sun and shade', r); });
 go('lean', () => { const r = drive(12, still, () => 0, { shift: (t) => 5 * Math.min(1, t / 6) }); ok(Math.abs(r.end - 5) < 1, 'your hand moves aside without turning: she follows the seat in the picture', r); });
+// The same with real depth: her seat 1.1 m off, the back seat, the doors and the roof around it, a street behind the glass. move(t): the phone's place, metres to the right, up and back
+function cabin(q, p, gone) {
+  const out = new Float32Array(W * H), planes = [[2, -1.1, (x, y) => Math.abs(x) < 0.27 && y < 0.3 || Math.abs(x) < 0.13 && y < 0.5], [2, -2.1], [0, -0.75], [0, 0.95], [1, -0.85], [1, 0.62]];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (const [i, j] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+    const d = turn(q, [(x + i - W / 2) / F, (H / 2 - y - j) / F, -1]); let best = 1e9, g = 100;
+    planes.forEach(([ax, at, has], n) => { const k = (at - p[ax]) / d[ax]; if (!(k > 0.02) || k >= best) return; const [a, b] = [0, 1, 2].filter((o) => o !== ax).map((o) => p[o] + d[o] * k); if (has && !has(a, b)) return; best = k; const glass = n === 1 && b > 0.1 || n === 2 && b > 0 && a < -0.5; g = glass ? outside(Math.atan2(-d[0], -d[2]) + gone, Math.atan2(d[1], Math.hypot(d[0], d[2]))) * 1.1 : inside(a * 1.6 + n * 0.9 + 1, b * 1.1); }); v += g; } out[y * W + x] = v / 4 + (noise() - 0.5) * 5; } return out;
+}
+function back(secs, move, phone = still, speed = 0) { // how far off her size is, in per cent, and where she is, in degrees from her seat
+  const h = makeHold(W, H, F, F), size = [], off = []; let n = 0; const at = (t) => Q(...phone(t).map((x) => x * D)), S0 = [0, -0.1, -1.1];
+  for (let t = 0; t < secs; t += 1 / 30) { const u = Math.max(0, t - 0.06), p = move(u), q = at(u), c = h.step(t, at(t), n++ % 2 ? null : cabin(q, p, speed * t), at(0)); const s = S0.map((x, i) => x - p[i]), real = 1.1 / -s[2], inv = (q) => [-q[0], -q[1], -q[2], q[3]], a = turn(inv(q), s), b = turn(inv(c), S0), la = Math.hypot(...a), lb = Math.hypot(...b); size.push(Math.abs(h.big / real - 1) * 100); off.push(Math.acos(Math.min(1, a.reduce((m, x, i) => m + x * b[i], 0) / la / lb)) / D); }
+  const r = (l) => { const s = [...l].sort((a, b) => a - b); return [+s[s.length >> 1].toFixed(1), +s[s.length * 0.95 | 0].toFixed(1), +l.at(-1).toFixed(1)]; }; return { size: r(size), off: r(off), ...h.log };
+}
+const ease = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+go('back', () => { const r = back(9, (t) => [0, 0, 0.6 * ease(t, 1, 3) - 0.6 * ease(t, 5, 7)]); ok(r.size[1] < 14 && r.size[2] < 3 && r.off[1] < 3, 'the phone backs off 60 cm and returns: she gets smaller with her seat', r); });
+go('far', () => { const r = back(6, (t) => [0, 0, 0.6 * ease(t, 1, 3)]); ok(r.size[2] < 8, 'and stays that small', r); });
+go('close', () => { const r = back(6, (t) => [0, 0, -0.4 * ease(t, 1, 3)]); ok(r.size[2] < 9, 'it comes 40 cm nearer: she gets bigger', r); });
+go('walkabout', () => { const r = back(12, (t) => [0.12 * S(t * 0.7), 0.05 * S(t), 0.3 - 0.3 * Math.cos(t * 0.8)], (t) => [8 * S(t * 0.9), 4 * S(t * 1.3), 2 * S(t * 0.6)], 0.5); ok(r.size[0] < 7 && r.size[1] < 16 && r.off[1] < 5, 'in the hand, near and far, while the street goes by', r); });
+go('steady', () => { const r = back(20, () => [0, 0, 0], still, 0.5); ok(r.size[1] < 1.5, 'in a mount, driving: her size stays as it was', r); });
 { const h = makeHold(W, H, F, F), g = see(Q(0, 0), 0, 0, 1); const t0 = performance.now(); for (let i = 0; i < 60; i++) h.step(i / 15, Q(S(i / 5) * 0.2, 0), g, Q(0, 0)); console.log('ms a look', ((performance.now() - t0) / 60).toFixed(1)); }
 console.log(bad ? bad + ' FAILED' : 'PASS'); process.exit(bad ? 1 : 0);
